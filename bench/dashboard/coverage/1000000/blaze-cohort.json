@@ -1,0 +1,77 @@
+{
+  "version": "1.14.0",
+  "files": {
+    "Patient.ndjson": {
+      "rows": 1000000,
+      "bytes": 45000000,
+      "sha256": "a0457a14a5362ea3dcb408df45fd148866692abf07662f55e1ef105afa68d0df"
+    },
+    "Observation.ndjson": {
+      "rows": 8910746,
+      "bytes": 2650045419,
+      "sha256": "8cc8bf3ce6e875ecddb214e38acca969d4012f0a4baa0bd95bda177fe13fe750"
+    }
+  },
+  "queries": {
+    "original": {
+      "samples_ns": [
+        15359981728,
+        8659016800,
+        23783941088
+      ],
+      "ids_sha256": "b9b4ac6e86b3106cc6c8ee60e966ef16bb8dd7955c30c2d7721b30b1df077a0b"
+    },
+    "rare": {
+      "samples_ns": [
+        5684613836,
+        9775374697,
+        12181216906
+      ],
+      "ids_sha256": "992215bd01d9e8fbc5ebf0bf8dfb621f0908361e3eff75f6c47484d41bf7f95e"
+    },
+    "frequent": {
+      "outcome": "oom"
+    },
+    "absent": {
+      "samples_ns": [
+        1692567450,
+        2717261693,
+        1160646197
+      ],
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "calcium_date": {
+      "samples_ns": [
+        51522954182,
+        46949616548,
+        19269195786
+      ],
+      "ids_sha256": "9c397949c372b7f3fc03c23ccebe666d9dccb6944128a34aa16f14ad332015ad"
+    },
+    "calcium_high": {
+      "samples_ns": [
+        22162490914,
+        23036776039,
+        30515663546
+      ],
+      "ids_sha256": "ef0607c70563734007e1ebb06a56220167ddd31c102e4173defef6ed4869d518"
+    },
+    "weight_date": {
+      "samples_ns": [
+        183315305360,
+        186640344344,
+        151435795240
+      ],
+      "ids_sha256": "5771cd434584f4a9fbcbb8b171b634e0effc0abe82707fd4552bb35c471133d5"
+    },
+    "weight_high": {
+      "samples_ns": [
+        217108412164,
+        216249371752,
+        222167114030
+      ],
+      "ids_sha256": "51864ce733e27ffb553d912bf4843daf6854d060992361a3444562e581e68ff7"
+    }
+  },
+  "peak_bytes": 3432386560
+}

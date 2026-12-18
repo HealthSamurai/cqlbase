@@ -25,10 +25,11 @@
         (loop for (key title pic file clinical) in (if (population-p ds) *population-examples* *examples*)
               for target = (if clinical (find-dataset "clinical") ds)
               do (htm
-                  (:a :href (query-link target key)
+                  (:a :href (query-link target key) :data-example key :data-file file
                       :aria-current (when (equal key selection) "page")
                       :title (when clinical "Use the 12-patient clinical dataset")
-                    (str (icon pic)) (esc title)))))
+                    (str (icon pic)) (esc title)
+                    (:template (esc (program-source (cdr (assoc key *templates* :test #'equal)))))))))
        (when (and (not (population-p ds)) (find-if #'population-p *datasets*))
          (htm (:a :class "page-link" :href "/?dataset=million"
                 (str (icon "layers-3")) "1M patient queries" (str (icon "chevron-right")))))
@@ -114,6 +115,7 @@
        (htm (:h3 "Population · 1,000,000")
             (:p "Select Weight distribution to group patients by event count. Edit 90.0 to 91.0, or append >= 2 to count patients with repeated matches. Population queries use one Observation code. The other datasets support individual rows and CSV export.")))
      (:h3 "Try a query")
+     (:p "Choosing an example loads its CQL and clears the previous results. Click Run query to execute it.")
      (:p "Change the code in Calcium test from " (:code "17861-6") " to "
          (:code "14804-9") " and run it on Synthea. The number of matches changes from 129 to 11.")
      (:p "Keep the first three lines and name the expression " (:code "Result") ". Use up to four definitions. Press Ctrl or ⌘ + Enter to run.")
@@ -326,10 +328,10 @@
        (:div :class "workspace"
          (str (sidebar ds key))
          (:main (str (editor ds example source))
-                (str (handler-case (render-results (execute-query ds source))
-                       (query-error (e) (render-error (princ-to-string e)))
-                       (error () (render-error (if (population-p ds) "Could not run the population query."
-                                                   "This example requires the Clinical cases dataset.")))))))
+                (:section :id "results" :class "ready"
+                  (:div (str (icon "square-terminal"))
+                        (:h3 "Ready to run")
+                        (:p "Run the query to see results, the plan and ELM.")))))
        (str (guide))
        (:dialog :id "person" (:div :id "person-content" ""))
        (:div :role "status" :id "toast" :hidden t ""))))))

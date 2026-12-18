@@ -13,7 +13,8 @@ function paint() {
   });
   $('highlight').replaceChildren(...tokens, '\n');
   $('lines').textContent = source.value.split('\n').map((_, i) => i + 1).join('\n');
-  $('pending').textContent = source.value.trim() === $('filters')?.elements.source.value.trim() ? '' : 'Edited';
+  const baseline = $('filters')?.elements.source.value ?? source.defaultValue;
+  $('pending').textContent = source.value.trim() === baseline.trim() ? '' : 'Edited';
   sync();
 }
 function sync() {
@@ -29,7 +30,44 @@ for (const name of ['responseError', 'sendError', 'timeout'])
   if (name !== 'responseError' || !document.body.classList.contains('live'))
     document.addEventListener('htmx:' + name, () => toast('Request failed. Please try again.'));
 
+function startExamples() {
+  const links = [...document.querySelectorAll('#sidebar nav a[data-example]')];
+  const example = $('dataset-picker').elements.example;
+  const initial = example.value;
+  const empty = $('results').cloneNode(true);
+
+  function select(link) {
+    // Drop the previous response even if its query is still running.
+    htmx.trigger($('editor'), 'htmx:abort');
+    $('results').replaceWith(empty.cloneNode(true));
+    document.querySelector('#sidebar [aria-current]')?.removeAttribute('aria-current');
+    link.setAttribute('aria-current', 'page');
+    example.value = link.dataset.example;
+    source.defaultValue = source.value = link.querySelector('template').content.textContent;
+    source.setSelectionRange(0, 0);
+    source.scrollTo(0, 0);
+    document.querySelector('.filename').lastChild.textContent = link.dataset.file + '.cql';
+    if (matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
+    paint();
+  }
+
+  for (const link of links) link.addEventListener('click', event => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (new URL(link.href).searchParams.get('dataset') !== $('editor').elements.dataset.value) return;
+    event.preventDefault();
+    if (location.href !== link.href) history.pushState(null, '', link.href);
+    select(link);
+  });
+  window.addEventListener('popstate', () => {
+    const params = new URLSearchParams(location.search);
+    const link = links.find(item => item.dataset.example === (params.get('example') || initial));
+    if (!link || params.has('bench')) return location.reload();
+    select(link);
+  });
+}
+
 function startEditor() {
+  startExamples();
   source.addEventListener('scroll', sync);
   source.addEventListener('input', paint);
   document.addEventListener('selectionchange', () => {
@@ -118,20 +156,19 @@ function startPlayer() {
 async function openBenchmark() {
   const params = new URLSearchParams(location.search);
   if (!params.has('bench') || !params.has('case')) return;
-  const original = source.value;
+  const original = source.value, url = location.href;
   try {
     const data = await (await fetch('/assets/benchmarks.json')).json();
     const query = data.cohorts[params.get('bench')]?.queries?.[params.get('case')];
     if (typeof query?.cql !== 'string' || $('editor').elements.dataset.value !== 'synthea') {
       return toast('This benchmark is unavailable in this sandbox.');
     }
-    if (source.value !== original) return;
+    if (location.href !== url || source.value !== original) return;
     source.defaultValue = source.value = query.cql.replace(/^library \w+ /, 'library Playground ')
       .replace('define InInitialPopulation:', 'define Result:').trim();
     document.querySelector('.filename').lastChild.textContent = 'Benchmark.cql';
     document.querySelector('#sidebar [aria-current]')?.removeAttribute('aria-current');
     paint();
-    $('editor').requestSubmit();
   } catch {
     toast('Could not load the benchmark query.');
   }

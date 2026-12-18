@@ -6,6 +6,14 @@ const {createHash} = require('node:crypto');
 const base = new URL(process.env.CQLBASE_URL || 'https://cqlbase.5-222-102-166.sslip.io');
 const example = name => fs.readFile('examples/' + name + '.cql', 'utf8');
 
+async function runExample(page) {
+  await page.locator('.code.enhanced #source').waitFor();
+  await page.locator('#results.ready').waitFor();
+  assert.equal(await page.locator('#results .badge, #plan, #elm, #filters').count(), 0);
+  assert.equal(await page.locator('#pending').textContent(), '');
+  await page.locator('#run').click();
+}
+
 async function checkBenchmarks(page) {
   await page.goto('/');
   await page.getByRole('link', {name:'Benchmarks'}).click();
@@ -138,6 +146,8 @@ async function checkBenchmarks(page) {
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByRole('link', {name:'Try in console'}).click();
+  await page.locator('.filename').filter({hasText:'Benchmark.cql'}).waitFor();
+  await runExample(page);
   await page.locator('.badge').filter({hasText:/^14$/}).waitFor();
   assert.match(await page.locator('#source').inputValue(), /@2025-01-01/);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByLabel('Export CSV').click()]);
@@ -153,12 +163,26 @@ async function checkPopulation(page) {
   await page.goto('/');
   if (!await page.locator('#dataset-picker option[value="million"]').count()) return;
   await page.getByRole('link', {name:'1M patient queries'}).click();
+  await runExample(page);
   await page.locator('.figure strong').filter({hasText:/^620,260$/}).waitFor();
   assert.match(await page.locator('.dataset').innerText(), /8,910,746/);
+  const requests = [];
+  const track = request => requests.push(request.url());
+  page.on('request', track);
   await page.getByRole('link', {name:'Weight distribution'}).click();
-  // Server-rendered bins appear before the deferred editor and HTMX initialize.
-  await page.waitForURL(/example=distribution/, {waitUntil:'load'});
-  await page.locator('.code.enhanced #source').waitFor();
+  await page.locator('#results.ready').waitFor();
+  assert.equal(await page.locator('.figure').count(), 0);
+  await page.getByRole('link', {name:'Rare code'}).click();
+  await page.goBack();
+  assert.equal(await page.locator('#source').inputValue(), (await example('distribution')).trim());
+  assert.equal(await page.locator('.filename').innerText(), 'Distribution.cql');
+  await page.goForward();
+  assert.match(await page.locator('#source').inputValue(), /2857-1/);
+  await page.goBack();
+  page.off('request', track);
+  assert.deepEqual(requests, [], 'Selecting local examples and browsing history must not send requests');
+  await runExample(page);
+  await page.locator('.bins').waitFor();
   const buckets = page.locator('.bins div span:last-child');
   // Group the independently checked 2025 FHIR observations by patient, including zeros.
   assert.deepEqual(await buckets.allTextContents(), ['379,740','344,900','179,433','69,992','20,307','5,628']);
@@ -188,7 +212,7 @@ async function checkPopulation(page) {
   await run(totals, '1,000,000');
   assert.match(await page.locator('.summary').textContent(), /8,910,746 matching observations/);
   const responses = await Promise.all(Array.from({length:3}, () =>
-    page.request.get('/?dataset=million&example=distribution')));
+    page.request.post('/query', {form:{dataset:'million',source:original}})));
   for (const response of responses) {
     assert.equal(response.status(), 200);
     const html = await response.text();
@@ -309,7 +333,9 @@ async function main() {
     const response = await page.goto('/');
     assert.equal(response.status(), 200);
     assert.ok(response.headers()['content-security-policy'].includes("script-src 'self'"));
-    assert.equal(await page.locator('.badge').textContent(), '129');
+    assert.doesNotMatch(await response.text(), /id=['"](?:filters|plan|elm)['"]/);
+    await runExample(page);
+    await expectText('.badge', /^129$/);
     assert.equal(await page.locator('tbody tr').count(), 12);
     await source.fill('// Unsaved edit');
     const [feed] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', {name:'Change feed'}).click()]);
@@ -353,6 +379,7 @@ async function main() {
     await expectText('.badge', /^129$/);
     await control('Dataset').selectOption('fixture');
     await page.waitForURL(/dataset=fixture/, {waitUntil:'load'});
+    await runExample(page);
     await expectText('.badge', /^2$/);
     assert.deepEqual(await page.locator('.patient').allTextContents(), ['Patient A','Patient D']);
     await control('Patient filter').selectOption('all');
@@ -365,10 +392,12 @@ async function main() {
     await expectText('.unknown', 'null');
     assert.equal(await page.locator('.unknown').count(), 3);
     await page.getByText('Observation count', {exact:true}).click();
+    await runExample(page);
     await expectText('.number', /^0$/);
     assert.deepEqual(await page.locator('.number').allTextContents(), ['2','1','0','1','1']);
     await page.getByText('Diabetes care gap', {exact:true}).click();
     await page.waitForURL(/example=gap/, {waitUntil:'load'});
+    await runExample(page);
     await expectText('.badge', /^4$/);
     assert.deepEqual(await page.locator('.patient').allTextContents(), ['B','C','G','H'].map(id => 'Patient ' + id));
     await control('Query guide').click();
@@ -381,6 +410,7 @@ async function main() {
     assert.ok(await page.getByRole('link', {name:'Change feed'}).isVisible());
     await page.getByText('Missing calcium test', {exact:true}).click();
     await page.waitForURL(/example=missing/, {waitUntil:'load'});
+    await runExample(page);
     await expectText('.badge', /^871$/);
     assert.equal(await page.locator('aside').isVisible(), false);
     await page.locator('label[for=plan-view]').click();

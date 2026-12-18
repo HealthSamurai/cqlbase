@@ -1,6 +1,6 @@
 # Playground benchmarks
 
-Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) or [build the web application](../../web/README.md#build). **Patients** chooses one of five exports. **Compare** changes the metric for all 16 rows. Select a row to inspect the query, versions and timings. **Try in console** runs the expression on the smaller 1,000-patient sandbox.
+Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) or [build the web application](../../web/README.md#build). **Patients** chooses one of five exports. **Compare** changes the metric for all 16 rows. Select a row to inspect the query, versions and timings. **Try in console** opens the expression in the 1,000-patient sandbox. Click **Run query** to execute it.
 
 ## Four products on one VM
 

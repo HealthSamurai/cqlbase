@@ -364,3 +364,8 @@ nav + .page-link { margin-top: 12px; }
 .population .bins span:last-child { color: var(--ink); text-align: right; }
 .population .bins > div:first-of-type progress { accent-color: var(--color-neutral-400); }
 .population .summary p strong { color: var(--ink); }
+
+#results.ready { align-items: center; justify-content: center; padding: 18px; text-align: center; color: var(--muted); }
+.ready .icon { width: 26px; height: 26px; stroke-width: 1.5; }
+.ready h3 { margin: 8px 0 4px; font-size: 15px; font-weight: 550; color: var(--ink); }
+.ready p { font-size: 13px; }

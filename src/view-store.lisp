@@ -101,11 +101,11 @@
 
 (defun restored-rows (reader query rows)
   (unless (and (hash-table-p rows)
-               (= (hash-table-count rows) (hash-table-count (database-patients reader))))
+               (= (hash-table-count rows) (totals-patients (database-counts reader))))
     (error "Invalid view checkpoint population"))
   (maphash
    (lambda (id raw)
-     (unless (nth-value 1 (gethash id (database-patients reader))) (error 'unknown-patient :id id))
+     (unless (nth-value 1 (patient-total reader id)) (error 'unknown-patient :id id))
      (setf (gethash id rows)
            (cond ((eq raw :null) :null)
                  ((eq (query-result-type query) :boolean)

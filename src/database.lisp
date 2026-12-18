@@ -38,8 +38,8 @@
     (when (database-stream db)
       (close (database-stream db))
       (setf (database-stream db) nil (database-seek-buffer db) nil)
-      (clrhash (database-patients db))
-      (clrhash (database-groups db))))
+      ;; A live successor can share the immutable base catalog.
+      (setf (database-patients db) nil (database-groups db) nil (database-overlay db) nil)))
   t)
 
 (defmacro with-database ((name path) &body body)
@@ -92,6 +92,9 @@
 
 (defun patient-hits (db plan patient count-p)
   "Search one pinned coding group and evaluate only this patient's rows."
+  (when (group-edit-for db plan)
+    (let ((n (map-edited-matches db plan nil count-p nil patient)))
+      (return-from patient-hits (if count-p n (plusp n)))))
   (let ((group (indexed-group db plan)) (matches 0))
     (when group
       (let* ((in (database-stream db)) (fd (sb-sys:fd-stream-fd in))

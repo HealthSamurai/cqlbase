@@ -48,8 +48,8 @@
       (nreverse reads))))
 
 (defun posting-cardinality (db group)
-  (let ((entry (indexed-group db group)))
-    (if entry (posting-group-rows entry) 0)))
+  (let ((entry (indexed-group db group)) (edit (group-edit-for db group)))
+    (+ (if entry (posting-group-rows entry) 0) (if edit (group-edit-adjustment edit) 0))))
 
 (defun choose-scan (db expr)
   "Choose the smallest mandatory group when it bounds work below a patient scan."
@@ -128,7 +128,7 @@
     (error "Choose one result mode: patient, count or values"))
   (call-with-reader
    db (lambda (reader)
-        (when (and patient-p (not (nth-value 1 (gethash (check-id patient) (database-patients reader)))))
+        (when (and patient-p (not (nth-value 1 (patient-total reader (check-id patient)))))
           (error 'unknown-patient :id patient))
         (when (and count (not (eq (query-result-type query) :boolean)))
           (error "--count requires a Boolean expression."))

@@ -144,6 +144,15 @@
         do (funcall callback (subseq row 0 tab)
                     (when tab (parse-integer row :start (1+ tab))))))
 
+(defun map-current-patients (source counts callback)
+  (let* ((handle (database-p source))
+         (in (if handle (database-stream source) source))
+         (base (nth-value 1 (read-header in))))
+    (if (and handle (database-overlay source))
+        (merge-edits (overlay-patients (database-overlay source))
+                     (lambda (emit) (patient-rows in base emit)) callback)
+        (patient-rows in counts callback))))
+
 (declaim (inline posting-key-equal-p))
 (defun posting-key-equal-p (key block start width)
   (declare (type octets key block) (type fixnum start width))
@@ -255,6 +264,8 @@
   (if (database-p source) (database-stream source) source))
 
 (defun map-postings (source plan callback &key per-event minimum)
+  (when (and (database-p source) (group-edit-for source plan))
+    (return-from map-postings (map-edited-matches source plan callback per-event minimum)))
   (let ((db (population-stream source)))
     (multiple-value-bind (start n) (posting-range source plan)
       (cond ((null start) 0)
@@ -278,7 +289,7 @@
     (when source
       (map-postings db source (lambda (id) (incf (gethash id values 0))) :per-event t)
       (read-header in))
-    (patient-rows in counts
+    (map-current-patients db counts
                   (lambda (id n)
                     (let ((value (if source (gethash id values 0) n)))
                       (when (equal id patient) (return-from observation-counts value))
@@ -311,7 +322,7 @@
        (when (and source (plusp minimum))
          (return-from map-matches (map-count-matches db source minimum callback))))))
   (let ((predicate (membership db plan)) (in (population-stream db)) (matches 0))
-    (patient-rows in (nth-value 1 (read-header in))
+    (map-current-patients db (nth-value 1 (read-header in))
                   (lambda (id n) (declare (ignore n))
                     (when (funcall predicate id)
                       (incf matches)

@@ -1,6 +1,6 @@
 # RocksDB as a storage experiment
 
-**Follow-up.** The [indexed file comparison](../resident/mixed.md) now measures both readers over a permutation of all 5,000 patients, with independent answers from NDJSON. Use it for point-read comparisons.
+**Follow-up.** The [indexed file comparison](../resident/lookup.md) measures both readers over a permutation of all 5,000 patients, with independent answers from NDJSON. Use it for point-read comparisons.
 
 **Keep the single file for bulk cohort reads.** Test a direct patient lookup in that file before attributing the point-read gain to RocksDB. Synchronous incremental writes are the strongest reason here to consider a mutable store. The [latest comparison](#shared-byte-evaluator) uses the same event evaluator on both paths. The original measurements below show how the adapter affected the results.
 

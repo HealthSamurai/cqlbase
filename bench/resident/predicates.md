@@ -1,5 +1,7 @@
 # Filtering dates and quantities in a snapshot
 
+See the [subsequent patient lookup benchmark](lookup.md) for updated point timings after the reader began reusing the search buffer for filters and counts.
+
 The [reader](../../src/events.lisp) parses the timestamp in place. It checks the calendar by decoding the encoded date only for days 29–31, when a day can roll over into another month. A plain ASCII quantity goes straight into the strict JSON parser's character buffer. Multibyte content still uses UTF-8. A double can be compared directly to an exactly representable nonnegative integer threshold. Fractional thresholds retain the rational comparison. Nothing is cached by value, patient or query result. No reimport is needed.
 
 ## Results on 5,000 patients

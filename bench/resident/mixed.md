@@ -1,5 +1,7 @@
 # Looking up one patient on an open database
 
+The [follow-up comparison](lookup.md) repeats this workload after changes to the event predicates and the search buffer. It includes a separate count of read requests.
+
 The [original experiment](../rocks/README.md) compared a population scan with two RocksDB Gets on one patient. Here both file readers use a binary search. We visit **all 5,000 patients** in a permuted order, including patients with no matching events. On the common unfiltered codes the new reader is close to the RocksDB adapter. RocksDB still wins on the weight filters. The single-file engine keeps its existing import, query API, pinned snapshots and dependencies.
 
 ## Measurements

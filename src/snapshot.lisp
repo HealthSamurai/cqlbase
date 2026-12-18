@@ -162,6 +162,38 @@
                   when newline do (setf pos (1+ newline)) (return)
                   do (setf pos end) (refill))))))))
 
+(defun map-events (db offset n filter per-event callback)
+  "Scan complete event rows in a byte buffer. Decode only fields used by the query."
+  (declare (optimize (speed 3)))
+  (let ((fd (sb-sys:fd-stream-fd db))
+        (block (make-array 65536 :element-type '(unsigned-byte 8)))
+        (pos 0) (end 0) (previous nil))
+    (declare (type (simple-array (unsigned-byte 8) (*)) block)
+             (type fixnum pos end)
+             (type (or null (simple-array (unsigned-byte 8) (*))) previous))
+    (loop repeat n do
+      (let ((newline (position 10 block :start pos :end end)))
+        ;; Reread a split row from its start. Grow only for a single oversized event.
+        (loop until newline do
+          (when (and (zerop pos) (= end (length block)))
+            (setf block (make-array (* 2 end) :element-type '(unsigned-byte 8))))
+          (incf offset pos)
+          (setf pos 0 end (sb-sys:with-pinned-objects (block)
+                            (read-block-at fd (sb-sys:vector-sap block) (length block) offset)))
+          (unless (plusp end) (error "Cannot read event at byte ~D" offset))
+          (setf newline (position 10 block :end end))
+          (when (and (null newline) (< end (length block))) (error "Incomplete event row")))
+        ;; A repeated Coding has the same patient and Observation IDs.
+        (let* ((tab (or (position 9 block :start pos :end newline) (error "Missing event ID")))
+               (key-end (if per-event (or (position 9 block :start (1+ tab) :end newline) newline) tab)))
+          (unless (and previous (= (length previous) (- key-end pos))
+                       (loop for i below (length previous)
+                             always (= (aref previous i) (aref block (+ pos i)))))
+            (when (or (null filter) (eq t (event-test-at filter block tab newline)))
+              (setf previous (subseq block pos key-end))
+              (funcall callback (ascii-field block pos tab)))))
+        (setf pos (1+ newline))))))
+
 (defun map-postings (db plan callback &key per-event)
   (multiple-value-bind (offset counts) (read-header db)
     (when (and (eq (getf plan :operation) :exists-condition)
@@ -171,19 +203,9 @@
       (error "Reimport for event filters. Version 1 lacks effective dates and quantities."))
     (multiple-value-bind (start n) (locate-group db offset plan (totals-version counts))
       (when start
-        (unless (or per-event (getf plan :where))
-          (return-from map-postings (map-posting-ids db start n callback)))
-        (file-position db start)
-        ;; A repeated Coding on the same Observation emits identical adjacent
-        ;; rows. Count the Observation once. Exists only needs one hit per ID.
-        (loop with previous = nil with filter = (getf plan :where) repeat n
-              for row = (read-line db)
-              for id = (subseq row 0 (position #\Tab row))
-              for key = (if per-event row id)
-              when (and (not (equal key previous))
-                        (or (null filter) (eq t (event-test filter row))))
-                do (setf previous key)
-                   (funcall callback id))))))
+        (if (or per-event (getf plan :where))
+            (map-events db start n (getf plan :where) per-event callback)
+            (map-posting-ids db start n callback))))))
 
 (defun observation-counts (db &optional patient plan)
   (let ((counts (nth-value 1 (read-header db))) (values (make-hash-table :test 'equal))

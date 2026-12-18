@@ -19,6 +19,7 @@
                (:file "plan")
                (:file "evaluate")
                (:file "publication")
+               (:file "store")
                (:file "resources")
                (:file "batch")
                (:file "views")))

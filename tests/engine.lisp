@@ -7,6 +7,7 @@
 (load "tests/sort.lisp")
 (load "tests/resource-index.lisp")
 (load "tests/full.lisp")
+(load "tests/batch.lisp")
 (in-package #:cqlbase)
 
 (let ((work (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*))))
@@ -14,6 +15,7 @@
   (assert (test-sort-rows work))
   (assert (test-resource-index work))
   (assert (test-full work))
+  (assert (test-batch work))
   (assert (test-cql))
   (assert (test-seek work))
   (test-database work)

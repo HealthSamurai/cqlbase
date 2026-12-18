@@ -20,20 +20,59 @@
           (handler-case (read-header in)
             (error () (error "Refusing to replace a non-snapshot: ~A" target))))))))
 
+(define-condition stale-snapshot (error) ()
+  (:report (lambda (c out)
+             (declare (ignore c))
+             (write-string "Database changed. Reopen it and re-evaluate the batch." out))))
+
+;; Linux flock locks an open file description. The directory survives renames
+;; of the snapshot and the kernel releases the lock on close or process exit.
+(sb-alien:define-alien-routine ("flock" file-lock) sb-alien:int
+  (fd sb-alien:int) (operation sb-alien:int))
+
+(defun call-with-publication-lock (directory function)
+  "Serialize only the final check and rename. Readers take no directory lock."
+  (let ((fd (sb-posix:open directory (logior sb-posix:o-rdonly sb-posix:o-directory))))
+    (unwind-protect
+         (progn
+           ;; LOCK_EX on Linux. Interrupted lock attempts can be retried.
+           (loop until (zerop (file-lock fd 2))
+                 unless (= (sb-alien:get-errno) sb-unix:eintr) do
+                   (error "Cannot lock database directory: ~A" (sb-int:strerror (sb-alien:get-errno))))
+           (funcall function))
+      (sb-posix:close fd))))
+
+(defun check-generation (target db)
+  ;; The old inode cannot be reused while the base handle remains open.
+  (let ((base (sb-posix:fstat (sb-sys:fd-stream-fd (database-stream db))))
+        (current (handler-case (sb-posix:lstat target)
+                   (sb-posix:syscall-error (e)
+                     (if (= sb-posix:enoent (sb-posix:syscall-errno e))
+                         (error 'stale-snapshot)
+                         (error e))))))
+    (unless (and (= (sb-posix:stat-dev current) (sb-posix:stat-dev base))
+                 (= (sb-posix:stat-ino current) (sb-posix:stat-ino base)))
+      (error 'stale-snapshot))))
+
+(defun publish-snapshot (target work inputs retain &optional basis)
+  (let ((counts (create-snapshot work inputs :retain retain))
+        (temp (merge-pathnames "snapshot" work)))
+    (sb-posix:chmod temp #o600)
+    (call-with-publication-lock
+     (uiop:pathname-directory-pathname target)
+     (lambda ()
+       (if basis (check-generation target basis) (check-target target))
+       (sb-posix:rename temp target)))
+    counts))
+
 (defun import-database (path inputs &key retain)
-  "Build a complete database, then replace the name atomically. Single writer."
+  "Build a complete database, then replace the name unconditionally."
   (unless (and (listp inputs) inputs) (error "Supply at least one NDJSON input"))
-  (let* ((target (uiop:ensure-absolute-pathname (native-path path) (uiop:getcwd)))
-         (directory (uiop:pathname-directory-pathname target)))
+  (let ((target (absolute-path path)))
     (check-target target)
     (call-with-workspace
-     directory
+     (uiop:pathname-directory-pathname target)
      (lambda (work)
-       (let ((counts (create-snapshot work
-                                      (mapcar (lambda (p) (sb-ext:native-namestring (native-path p))) inputs)
-                                      :retain retain))
-             (temp (merge-pathnames "snapshot" work)))
-         (sb-posix:chmod temp #o600)
-         (check-target target)
-         (sb-posix:rename temp target)
-         counts)))))
+       (publish-snapshot target work
+                         (mapcar (lambda (p) (sb-ext:native-namestring (native-path p))) inputs)
+                         retain)))))

@@ -1,30 +1,26 @@
 (in-package #:cqlbase)
 
-(defun read-elm (path)
-  (parse-document (uiop:read-file-string (sb-ext:parse-native-namestring path)
-                                         :external-format :utf-8)))
-
 (defun report-counts (counts)
   (format t "{\"patients\":~D,\"observations\":~D,\"codings\":~D,\"skippedOtherTypes\":~D,\"conditions\":~D}~%"
           (totals-patients counts) (totals-observations counts)
           (totals-codings counts) (totals-skipped counts) (totals-conditions counts)))
 
-(defun query (path elm definition &rest options)
-  (let ((plan (resolve-plan (read-elm elm) definition)))
-    (with-open-file (db (sb-ext:parse-native-namestring path) :external-format :utf-8)
-      (cond ((eq (getf plan :operation) :observation-count)
-             (when (and options (not (and (= 2 (length options)) (equal "--patient" (first options)))))
-               (error "Count returns an integer per patient. --count requires a Boolean expression."))
-             (yason:encode (observation-counts db (and options (patient-id (second options))) plan))
-             (terpri))
-            ((null options)
-             (yason:encode (cohort db plan))
-             (terpri))
-            ((equal options '("--count"))
-             (format t "~D~%" (cohort-count db plan)))
-            ((and (= (length options) 2) (equal (first options) "--patient"))
-             (write-line (if (evaluate-patient db plan (patient-id (second options))) "true" "false")))
-            (t (error "Expected --count or --patient Patient/id"))))))
+(defun query (path library definition &rest options)
+  (let* ((query (prepare-query library definition))
+         (point (and (= 2 (length options)) (equal "--patient" (first options))))
+         (count (equal options '("--count"))))
+    (unless (or point count (null options))
+      (error "Expected --count or --patient Patient/id"))
+    (let ((result
+            (if point
+                (with-database (db path)
+                  (execute-query db query :patient (patient-id (second options))))
+                ;; Stream a one-shot cohort without indexing every patient first.
+                (with-open-file (db (native-path path) :external-format :utf-8)
+                  (population-value db query count)))))
+      (cond ((and point (eq :boolean (query-result-type query)))
+             (write-line (if result "true" "false")))
+            (t (yason:encode result) (terpri))))))
 
 (defun main ()
   (handler-case

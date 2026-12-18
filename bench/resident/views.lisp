@@ -1,0 +1,56 @@
+;; Run from the repository root with a synthetic v3 file. Write only to a private copy.
+(load "src/load.lisp")
+(in-package #:cqlbase)
+
+(defun measure-views (label iterations function)
+  (funcall function) ; warm the same reader and query plans
+  (let ((start (get-internal-run-time)) (bytes (sb-ext:get-bytes-consed)))
+    (dotimes (i iterations) (funcall function))
+    (let ((elapsed (- (get-internal-run-time) start))
+          (allocated (- (sb-ext:get-bytes-consed) bytes)))
+      (format t "~A (~D calls): ~,2F CPU us/call, ~D bytes allocated/call~%"
+              label iterations (/ (* elapsed 1000000) iterations internal-time-units-per-second)
+              (round allocated iterations)))))
+
+(defun exercise-views (path)
+  (with-live-database (live path)
+    (let* ((hit (prepare-query "examples/Cohort.cql" "InInitialPopulation"))
+           (n (prepare-query "tests/clinical/Counts.cql" "CalciumCount"))
+           (patients (materialize-query live "calcium" hit))
+           (before (view-result live "calcium" :count t))
+           (patient (or (first (sort (loop for id being the hash-keys of (view-result live "calcium")
+                                           using (hash-value value) unless value collect id) #'string<))
+                        (error "Need at least one patient without a calcium result")))
+           (event (format nil "{\"resourceType\":\"Observation\",\"id\":\"view-probe\",\"status\":\"final\",\"subject\":{\"reference\":\"Patient/~A\"},\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"}]}}" patient)))
+      (materialize-query live "count" n)
+      (let* ((prior (loop for v in (live-database-views live)
+                          collect (%view (materialization-name v) (materialization-query v)
+                                         (view-result live (materialization-name v))
+                                         (materialization-matches v))))
+             (start (get-internal-real-time)))
+        (multiple-value-bind (size changes touched) (apply-batch live (list (insert-resource event)))
+          (assert (and (= size 1) (= 2 (length changes)) (equal (list patient) touched)))
+          (format t "~D patients, ~D touched, ~D changed cells, ~,3F s including storage~%"
+                  patients (length touched) (length changes)
+                  (/ (- (get-internal-real-time) start) internal-time-units-per-second))
+          (assert (= (1+ before) (view-result live "calcium" :count t)))
+          (with-database (fresh path)
+            (flet ((refresh ()
+                     (loop for view in prior append (view-deltas view fresh touched)))
+                   (recompute ()
+                     (loop for view in prior
+                           collect (execute-query fresh (materialization-query view) :values t))))
+              (assert (equal changes (refresh)))
+              (loop for view in prior for control in (recompute)
+                    do (assert (equalp control (view-result live (materialization-name view)))))
+              (measure-views "Refresh both affected rows" 1000 #'refresh)
+              (measure-views "Recompute both value maps" 25 #'recompute)
+              (measure-views "Read the cached cohort count" 1000
+                             (lambda () (view-result live "calcium" :count t))))))))))
+
+(call-with-workspace
+ (uiop:temporary-directory)
+ (lambda (work)
+   (let ((path (merge-pathnames "probe.db" work)))
+     (uiop:copy-file (second sb-ext:*posix-argv*) path)
+     (exercise-views path))))

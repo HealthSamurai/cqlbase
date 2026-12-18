@@ -3,5 +3,5 @@
 (asdf:load-system :yason)
 ;; The standalone runtime ships the Lisp source tree without ASDF metadata.
 (dolist (file '("package" "octets" "json" "import" "events" "elm" "cql" "sort"
-                "catalog" "resource-index" "snapshot" "seek" "database" "evaluate" "publication" "resources" "batch" "cli"))
+                "catalog" "resource-index" "snapshot" "seek" "database" "evaluate" "publication" "resources" "batch" "views" "cli"))
   (load (make-pathname :name file :type "lisp" :defaults *load-truename*)))

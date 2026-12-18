@@ -55,7 +55,7 @@
              (write-line (resource-change-json change) out))
            pending))
 
-(defun apply-batch (db changes)
+(defun commit-batch (db pending &optional prepare)
   "Commit a nonempty list of changes to the path opened by DB. Return its size.
 DB remains pinned to the original snapshot. Open a new handle after success.
 Signal STALE-SNAPSHOT if another writer has replaced the file."
@@ -63,7 +63,6 @@ Signal STALE-SNAPSHOT if another writer has replaced the file."
    db (lambda (reader)
         (require-originals reader)
         (let* ((target (database-path reader))
-               (pending (index-changes changes))
                (size (hash-table-count pending)))
           (check-generation target reader)
           (call-with-workspace
@@ -74,5 +73,11 @@ Signal STALE-SNAPSHOT if another writer has replaced the file."
                  (write-batch-input reader pending out))
                ;; Reuse import validation and index construction for the final state.
                ;; Publication checks the generation again under the writer lock.
-               (publish-snapshot target work (list (sb-ext:native-namestring input)) t reader))))
+               (publish-snapshot target work (list (sb-ext:native-namestring input)) t reader prepare))))
           size))))
+
+(defgeneric apply-batch (db changes)
+  (:documentation "Commit a nonempty list of changes. Return the number of submitted changes."))
+
+(defmethod apply-batch ((db database) changes)
+  (commit-batch db (index-changes changes)))

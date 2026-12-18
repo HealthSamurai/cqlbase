@@ -5,14 +5,19 @@
                                          :external-format :utf-8)))
 
 (defun report-counts (counts)
-  (format t "{\"patients\":~D,\"observations\":~D,\"codings\":~D,\"skippedOtherTypes\":~D}~%"
+  (format t "{\"patients\":~D,\"observations\":~D,\"codings\":~D,\"skippedOtherTypes\":~D,\"conditions\":~D}~%"
           (totals-patients counts) (totals-observations counts)
-          (totals-codings counts) (totals-skipped counts)))
+          (totals-codings counts) (totals-skipped counts) (totals-conditions counts)))
 
 (defun query (path elm definition &rest options)
   (let ((plan (resolve-plan (read-elm elm) definition)))
     (with-open-file (db (sb-ext:parse-native-namestring path) :external-format :utf-8)
-      (cond ((null options)
+      (cond ((eq (getf plan :operation) :observation-count)
+             (when (and options (not (and (= 2 (length options)) (equal "--patient" (first options)))))
+               (error "Count returns an integer per patient. --count requires a Boolean expression."))
+             (yason:encode (observation-counts db (and options (patient-id (second options)))))
+             (terpri))
+            ((null options)
              (yason:encode (cohort db plan))
              (terpri))
             ((equal options '("--count"))

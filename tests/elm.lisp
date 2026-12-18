@@ -135,11 +135,11 @@
                         "library.statements.def[0].expression")
       (fails "function" statement "type" "FunctionDef"
              "unsupported ELM node FunctionDef")
-      (fails "negation" statement "expression"
-             (elm-test-object "type" "Not" "locator" "7:3-7:10"
+      (fails "unsupported unary operator" statement "expression"
+             (elm-test-object "type" "IsNull" "locator" "7:3-7:10"
                               "operand" (apply #'elm-test-get original-json
                                                exists))
-             "unsupported ELM node Not" ".expression" "CQL 7:3-7:10")
+             "unsupported ELM node IsNull" ".expression" "CQL 7:3-7:10")
       (fails "query" exists "operand" (elm-test-object "type" "Query")
              "unsupported ELM node Query" ".expression.operand")
       (fails "value set" retrieve "codes"
@@ -153,7 +153,7 @@
 
       ;; Retrieve details that can change the result.
       (fails "resource type" retrieve "dataType"
-             "{http://hl7.org/fhir}Condition" "unsupported dataType")
+             "{http://hl7.org/fhir}Procedure" "unsupported dataType")
       (fails "profile" retrieve "templateId" "http://example.org/Profile"
              "unsupported templateId")
       (fails "code path" retrieve "codeProperty" "category"

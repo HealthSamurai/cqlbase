@@ -22,4 +22,5 @@
                (:file "store")
                (:file "resources")
                (:file "batch")
-               (:file "views")))
+               (:file "views")
+               (:file "view-store")))

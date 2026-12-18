@@ -86,6 +86,18 @@
      (check-reads counts (expression-left expr))
      (when (expression-right expr) (check-reads counts (expression-right expr))))))
 
+(defun selection-plan (expr)
+  "An indexed Boolean selection may omit patients without matching events."
+  (case (expression-op expr)
+    (:read (expression-data expr))
+    (:greater-equal
+     (let ((left (expression-left expr)) (right (expression-right expr)))
+       (when (and (eq :read (expression-op left))
+                  (getf (expression-data left) :source)
+                  (eq :literal (expression-op right))
+                  (typep (expression-data right) '(integer 1 *)))
+         (expression-plan expr))))))
+
 (defun population-value (source query count &optional all-values)
   (let* ((expr (prepared-query-expression query))
          (boolean (eq :boolean (expression-type expr)))
@@ -93,9 +105,10 @@
          (counts (if (database-p source) (database-counts source) (nth-value 1 (read-header in)))))
     (when (and count (not boolean)) (error "--count requires a Boolean expression."))
     (check-reads counts expr)
-    (when (and boolean (not all-values) (eq :read (expression-op expr)))
-      (return-from population-value
-        (if count (cohort-count source (expression-data expr)) (cohort source (expression-data expr)))))
+    (let ((plan (and boolean (not all-values) (selection-plan expr))))
+      (when plan
+        (return-from population-value
+          (if count (cohort-count source plan) (cohort source plan)))))
     (let ((fn (population-function source expr))
           (table (when (or all-values (not boolean)) (make-hash-table :test 'equal)))
           (ids nil) (n 0))

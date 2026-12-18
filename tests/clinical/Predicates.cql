@@ -24,3 +24,5 @@ define UnknownComparison: N = null
 define Opposite: Ca != true
 define Mixed: N > 1 or N = 1 and Ca
 define Smaller: Count([Observation: Code '17861-6' from LOINC]) < N
+define RepeatCalcium: Count([Observation: Code '17861-6' from LOINC]) >= 2
+define ZeroCalciumThreshold: Count([Observation: Code '17861-6' from LOINC]) >= 0

@@ -1,6 +1,6 @@
 # Playground benchmarks
 
-Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) on the temporary demo or build the [web application](../../web/README.md#build). Choose a dataset and a scenario. The chart and table use the same samples. The URL keeps the selection. **Raw data** downloads the aggregate samples, CQL, input hashes, versions and cohort digests. **Try in console** runs the selected expression against the smaller 1,000-patient sandbox.
+Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) on the temporary demo or build the [web application](../../web/README.md#build). Choose a dataset. Columns identify products and rows identify tests. The default 100,000-patient dataset includes all six columns with measurements. Compare timings within each row. A dash marks an unmeasured combination. Select a row to open the corresponding chart and query. The URL keeps the selection. **Raw data** downloads the aggregate samples, CQL, input hashes, versions and cohort digests. **Try in console** runs the selected expression against the smaller 1,000-patient sandbox.
 
 ## What was measured
 
@@ -33,7 +33,7 @@ At one million patients, CQLbase, the RocksDB adapter and DuckDB SQL each return
 
 ## Other workloads
 
-- **Aidbox & Blaze** compares [three HTTP endpoints](servers.md) on 1,000 Synthea patients or 100,000 short synthetic histories. All endpoints receive the same four reverse-chain searches for each input and return checked patient IDs. The CQLbase endpoint is a benchmark-only adapter. The other two use FHIR search.
+- **FHIR search** compares [three HTTP endpoints](servers.md) on 1,000 Synthea patients or 100,000 short synthetic histories. All endpoints receive the same four reverse-chain searches for each input and return checked patient IDs. The CQLbase endpoint is a benchmark-only adapter. The other two use FHIR search.
 - **One patient** uses the [separate lookup study](../resident/lookup.md) on the same 5,000-patient export. Each point is the median of 14 pass means.
 - **Blaze CQL** uses the [1,000-patient server study](../blaze/README.md#synthea-results). The page checks the subject-list digests for four shared scenarios before showing HTTP, compilation, evaluation and list retrieval separately.
 

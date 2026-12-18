@@ -78,6 +78,9 @@ Signal STALE-SNAPSHOT if another writer has replaced the file."
                    (if (database-generation reader)
                        (commit-store reader work inputs prepare record-changes)
                        (publish-snapshot target work inputs t reader prepare)))))))
+          ;; Let a runnable worker take the just-released flock on a shared
+          ;; CPU before the caller starts another batch in a tight loop.
+          (when (database-generation reader) (sb-thread:thread-yield))
           size))))
 
 (defgeneric apply-batch (db changes)

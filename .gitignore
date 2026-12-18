@@ -1,0 +1,7 @@
+/build/
+/node_modules/
+/.venv/
+/data/
+/results/
+*.db
+*.fasl

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+mvn -q -B -f scripts/pom.xml org.apache.maven.plugins:maven-dependency-plugin:3.8.1:build-classpath -Dmdep.outputFile="$PWD/build/classpath"
+classpath=$(cat build/classpath)
+quick=$(printf '%s\n' "$classpath" | tr ':' '\n' | grep '/quick-3.29.0.jar$')
+unzip -p "$quick" org/hl7/fhir/FHIRHelpers-4.0.1.cql > build/FHIRHelpers.cql
+translate() {
+    local output=$2
+    rm -f "$output"
+    java -cp "$classpath" org.cqframework.cql.cql2elm.cli.Main --input "$1" --output "$output" --format JSON
+    jq -e '.library.statements.def | length > 0' "$output" >/dev/null
+}
+translate build/FHIRHelpers.cql build/FHIRHelpers.json
+translate examples/Cohort.cql build/Cohort.json

@@ -1,0 +1,9 @@
+{
+  "name": "cqlbase-reference",
+  "private": true,
+  "scripts": { "test": "node tests/reference.cjs" },
+  "dependencies": {
+    "cql-execution": "3.3.2",
+    "cql-exec-fhir": "2.2.0"
+  }
+}

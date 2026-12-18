@@ -1,0 +1,5 @@
+{"resourceType":"Observation","id":"a1","status":"final","subject":{"reference":"Patient/A"},"code":{"coding":[{"system":"http://loinc.org","code":"17861-6"}]}}
+{"resourceType":"Observation","id":"a2","status":"final","subject":{"reference":"Patient/A"},"code":{"coding":[{"system":"http://loinc.org","code":"17861-6"}]}}
+{"resourceType":"Observation","id":"b1","status":"final","subject":{"reference":"Patient/B"},"code":{"coding":[{"system":"https://example.org/codes","code":"17861-6"}]}}
+{"resourceType":"Observation","id":"d1","status":"final","subject":{"reference":"Patient/D"},"code":{"coding":[{"system":"https://example.org/codes","code":"X"},{"system":"http://loinc.org","code":"17861-6"}]}}
+{"resourceType":"Observation","id":"e1","status":"final","subject":{"reference":"Patient/E"},"code":{"coding":[{"system":"https://example.org/codes","code":"17861-6"},{"system":"http://loinc.org","code":"718-7"}]}}

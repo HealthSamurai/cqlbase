@@ -49,7 +49,7 @@ def sql(name):
     """
 
 
-def expected(directory):
+def count_events(directory):
     """Count matching Observations directly, once per resource, before projection."""
     people = {json.loads(row)["id"] for row in (directory / "Patient.ndjson").open()}
     counts = {name: Counter() for name in CASES}
@@ -75,6 +75,11 @@ def expected(directory):
                     raise ValueError("Expected a time zone")
                 if instant.astimezone(timezone.utc).year == 2025:
                     counts[name][patient] += 1
+    return people, counts, high
+
+
+def expected(directory):
+    _, counts, high = count_events(directory)
     result = {}
     for name, (code, unit, _) in CASES.items():
         ids = counts[name].keys()

@@ -15,7 +15,7 @@
       (cond ((eq (getf plan :operation) :observation-count)
              (when (and options (not (and (= 2 (length options)) (equal "--patient" (first options)))))
                (error "Count returns an integer per patient. --count requires a Boolean expression."))
-             (yason:encode (observation-counts db (and options (patient-id (second options)))))
+             (yason:encode (observation-counts db (and options (patient-id (second options))) plan))
              (terpri))
             ((null options)
              (yason:encode (cohort db plan))

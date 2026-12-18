@@ -105,7 +105,8 @@
      (:h3 "Supported expressions")
      (:p "Use " (:code "exists") " with an Observation or Condition code, "
          (:code "not") ", " (:code "and") ", or " (:code "Count([Observation])")
-         ". The clinical examples show the supported date and quantity filters.")
+         ". Count also accepts an Observation code and the clinical date and quantity filters. "
+         "Use " (:code "Count([Observation]) >= 2") " to select patients with repeated observations.")
      (:h3 "Choose a dataset")
      (:p "Synthea contains 1,000 synthetic patients. Five patients covers repeated and missing observations. Clinical cases includes diagnoses and 2026 measurements for 12 patients. A dash means the field is unavailable.")
      (:h3 "Read the results")
@@ -130,7 +131,7 @@
     (unless person (fail "Unknown patient."))
     (let* ((plan (program-plan (compile-source (answer-source answer))))
            (value (with-open-file (db (dataset-file ds) :external-format :utf-8)
-                    (if (answer-integer-p answer) (engine::observation-counts db id)
+                    (if (answer-integer-p answer) (engine::observation-counts db id plan)
                         (engine::evaluate-patient db plan id)))))
       (markup
         (:form :method "dialog" (:h2 (esc (gethash "name" person)))

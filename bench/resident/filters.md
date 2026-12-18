@@ -34,3 +34,7 @@ scope sbcl --script bench/resident/profile.lisp 70eb019 "$out/clinical.db" "$out
 ```
 
 The projection prints the counts of patients, unique Observations and coding rows to stderr. Expect 5,000, 1,963,721 and 1,982,379. The profile emits headerless rows in the order of [the published file](filters-profile.csv).
+
+## Counting repeat tests
+
+On a build with [filtered counts](../../tests/clinical/Counts.cql), run `python3 bench/resident/counts.py "$d/input" "$out/clinical.db"`. The [checker](counts.py) compares every integer including zero to a fresh NDJSON pass. It also checks the ID list and cohort size for at least two matching Observations per patient. The four checks covered 20,000 integers. In table order, 206, 44, 714 and 104 patients qualified for the respective repeat-test cohorts. These are correctness checks, outside the timed baseline.

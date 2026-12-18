@@ -12,13 +12,17 @@
     (pathname path)
     (string (sb-ext:parse-native-namestring path))))
 
+(defun absolute-path (path)
+  (uiop:ensure-absolute-pathname (native-path path) (uiop:getcwd)))
+
 (defun open-database (path)
   "Pin a single snapshot. Build indexes over patient IDs and coding groups once."
-  (let ((in (open (native-path path) :external-format :utf-8))
-        (ready nil))
+  (let* ((target (absolute-path path))
+         (in (open target :external-format :utf-8))
+         (ready nil))
     (unwind-protect
          (multiple-value-bind (directory counts originals) (read-header in)
-           (let* ((db (%make-database in counts))
+           (let* ((db (%make-database in counts target))
                   (end (index-patients db)))
              (when originals
                (unless (= end (third originals)) (error "Invalid resource section start"))

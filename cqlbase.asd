@@ -17,4 +17,5 @@
                (:file "seek")
                (:file "database")
                (:file "publication")
-               (:file "resources")))
+               (:file "resources")
+               (:file "batch")))

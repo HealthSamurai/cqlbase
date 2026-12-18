@@ -15,7 +15,7 @@ The SBCL reader now uses bounded 64 KiB reads from the open snapshot descriptor.
 | Code | Hits | Before ms | After ms (range) | Speedup | Typed SQL ms | FHIR4DS ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 17861-6 | 677 | 14.135 | 0.768 (0.747–0.789) | 18.42× | 2.685 | 988.62 |
-| 2857-1 | 48 | 0.285 | 0.152 (0.150–0.185) | 1.87× | 2.109 | 922.18 |
+| 2857-1 | 48 | 0.285 | 0.152 (0.150–0.184) | 1.87× | 2.109 | 922.17 |
 | 29463-7 | 5,000 | 46.793 | 2.472 (2.433–2.745) | 18.93× | 4.188 | 1,070.67 |
 | Absent | 0 | 0.267 | 0.320 (0.315–0.338) | 0.83× | 1.591 | 901.82 |
 
@@ -41,3 +41,28 @@ scope sbcl --script "$profile" "$revision" "$db" "$plans"
 The profile warms each plan once, performs a full GC and measures 30 calls without JSON serialization. Divide CPU and GC ticks by ticks per second and by 30. Allocations use the SBCL allocation counter and are approximate.
 
 The clean engine, offline, clinical and 14 source tests passed. All five ID lists and counts matched the 1,000-patient v1 and 5,000-patient v2 oracles. All 5,000 integer counts were unchanged. A direct cross-check against the line reader matched all 240 v1 groups, 248 v2 groups and six groups in the clinical fixture. The [regression test](../../tests/engine.lisp) covers prefix IDs, the 64-character limit, a split ID, a large UTF-8 payload, group boundaries and truncation.
+
+## Directory lookup follow-up
+
+The absent query only reads the directory. In `1d05ada` the reader compares the complete resource type, system and code key, including delimiters, and parses the offset and row count only on a match. It keeps no cache. This reduced the median miss from 0.320 to **0.085 ms** and the rare hit from 0.152 to **0.088 ms**. Both storage versions use their existing files.
+
+The [third run](directory-queries.csv) used the same databases, [resident protocol](README.md) and limits. Each number is the median of seven executions. The last column compares the first CQLbase build in this series, `caeb4a6`, with the final build after both changes. It measures the combined effect of the posting and directory readers.
+
+| Code | IDs | CQLbase ms (range) | Typed SQL ms | FHIR4DS ms | Combined CQLbase speedup |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 17861-6 | 677 | 0.726 (0.723–0.738) | 2.732 | 986.63 | 19.46× |
+| 2857-1 | 48 | 0.088 (0.081–0.102) | 2.293 | 935.90 | 3.24× |
+| 29463-7 | 5,000 | 2.364 (2.336–2.384) | 4.956 | 1,095.04 | 19.79× |
+| Absent | 0 | 0.085 (0.078–0.097) | 1.876 | 900.27 | 3.13× |
+
+The [whole-worker peaks](directory-workers.csv) were 16.04 MiB cgroup / 41.13 MiB RSS for CQLbase, 46.53 / 91.69 MiB for typed SQL and 1,186.48 / 1,190.03 MiB for FHIR4DS. These measure complete processes with different representations and runtimes. They should not be read as memory per query.
+
+In the separate [30-call profile](directory-profile.csv), a miss allocated about 46,852 bytes per call, down from 130,797. Its mean CPU time fell from 0.293 to 0.068 ms. The frequent code used more CPU in that profile (2.477 vs 2.058 ms), despite a small wall-time improvement in the resident run. The directory change is most useful on misses and sparse lookups.
+
+To reproduce, use revision `1d05ada` with `--build 1d05ada` in the same resident commands. Use the profile above on `e4aaed4` and `1d05ada`. The [group checker](check-groups.lisp) verifies directory offsets, group sizes, ordered IDs and cohort counts against line-by-line decoding without any dependency on the timed workers.
+
+```bash
+scope sbcl --script bench/resident/check-groups.lisp "$v1" "$v2" "$clinical_fixture"
+```
+
+The three paths are the original 1,000-patient snapshot, the 5,000-patient clinical snapshot and the 12-patient fixture. The check covered 494 groups and 251,483 distinct patient memberships across the three files. The [independent input oracle](../synthea/README.md) separately verified all 108 timed and warmup arrays.

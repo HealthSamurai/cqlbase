@@ -2,6 +2,10 @@
 
 Use English for all project communication, documentation, code comments, CLI output, commit messages, issues, and pull requests. Use synthetic data only. Read [README.md](README.md) and reproduce the reference results before starting work.
 
+## Query results
+
+The CQL expression determines the result type. Preserve its value through evaluation. Listing or counting patients who match a Boolean predicate is a separate CLI operation. For example, `Count([Observation])` returns an integer per patient, including zero. Keep `0`, `false`, `null`, an empty list and a missing patient distinct. Report unsupported expressions explicitly. Add support for further result types as concrete queries need them.
+
 ## Working in parallel
 
 Start from the same commit on `main`. Each contributor uses a separate checkout and branch. Share changes through pull requests, or exchange Git bundles if a shared remote is unavailable.

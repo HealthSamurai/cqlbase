@@ -16,12 +16,12 @@ CASES = ("original", "rare", "frequent", "absent")
 ROUNDS = ("first", "warmup", *(f"run-{i}" for i in range(1, 8)))
 
 
-def measure(args, engine, database, cmd, sources):
+def measure(args, engine, database, cmd, sources, *, threads=None, timeout=300):
     dest = args.out / engine
     subprocess.run([
         sys.executable, "bench/measure.py", "--input", args.dataset / "input",
-        "--build", args.build, "--threads", "1" if engine == "cqlbase" else "2",
-        "--memory-mib", "3584", "--timeout", "300", "--mode", "ids", "--stage", "resident",
+        "--build", args.build, "--threads", str(threads or (1 if engine == "cqlbase" else 2)),
+        "--memory-mib", "3584", "--timeout", str(timeout), "--mode", "ids", "--stage", "resident",
         "--query", ",".join(args.cases), "--database", database, "--out", dest,
         "--file-cache", "uncontrolled", "--result-cache", "none", "--",
         *cmd, database, str(len(ROUNDS)), *sources,

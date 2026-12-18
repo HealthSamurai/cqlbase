@@ -175,36 +175,48 @@
               when newline do (setf pos (1+ newline)) (return)
               do (setf pos end) (refill))))))
 
-(defun map-events (db offset n filter per-event callback)
+(defun map-events (db offset n filter per-event callback
+                   &key patient end-offset (block (make-array 65536 :element-type '(unsigned-byte 8))))
   "Scan complete event rows in a byte buffer. Decode only fields used by the query."
   (declare (optimize (speed 3)))
   (let ((fd (sb-sys:fd-stream-fd db))
-        (block (make-array 65536 :element-type '(unsigned-byte 8)))
         (pos 0) (end 0) (previous nil))
     (declare (type (simple-array (unsigned-byte 8) (*)) block)
              (type fixnum pos end)
              (type (or null (simple-array (unsigned-byte 8) (*))) previous))
     (loop repeat n do
+      (when (and end-offset (>= (+ offset pos) end-offset)) (return))
       (let ((newline (position 10 block :start pos :end end)))
         ;; Reread a split row from its start. Grow only for a single oversized event.
-        (loop until newline do
+        (loop
+          ;; Stop on the next ID before growing the buffer for its payload.
+          (when (and patient (< (+ pos (length patient)) end)
+                     (or (/= 9 (aref block (+ pos (length patient))))
+                         (loop for i below (length patient)
+                               thereis (/= (char-code (char patient i)) (aref block (+ pos i))))))
+            (return-from map-events))
+          (when newline (return))
           (when (and (zerop pos) (= end (length block)))
             (setf block (make-array (* 2 end) :element-type '(unsigned-byte 8))))
           (incf offset pos)
           (setf pos 0 end (sb-sys:with-pinned-objects (block)
-                            (read-block-at fd (sb-sys:vector-sap block) (length block) offset)))
+                            (read-block-at fd (sb-sys:vector-sap block)
+                                           (if end-offset (min (length block) (- end-offset offset))
+                                               (length block))
+                                           offset)))
           (unless (plusp end) (error "Cannot read event at byte ~D" offset))
           (setf newline (position 10 block :end end))
           (when (and (null newline) (< end (length block))) (error "Incomplete event row")))
         ;; A repeated Coding has the same patient and Observation IDs.
         (let* ((tab (or (position 9 block :start pos :end newline) (error "Missing event ID")))
                (key-end (if per-event (or (position 9 block :start (1+ tab) :end newline) newline) tab)))
+          (when (and patient (/= (length patient) (- tab pos))) (return))
           (unless (and previous (= (length previous) (- key-end pos))
                        (loop for i below (length previous)
                              always (= (aref previous i) (aref block (+ pos i)))))
             (when (or (null filter) (eq t (event-test-at filter block tab newline)))
               (setf previous (subseq block pos key-end))
-              (funcall callback (ascii-field block pos tab)))))
+              (funcall callback (or patient (ascii-field block pos tab))))))
         (setf pos (1+ newline))))))
 
 (defun posting-range (source plan)

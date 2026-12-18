@@ -4,11 +4,13 @@
 ;; to a particular snapshot, so the same plan can run against another handle.
 (defstruct (database (:constructor %make-database (stream counts path)))
   stream counts path originals
+  ;; Only the serialized point reader uses this scratch space.
+  seek-buffer
   (lock (sb-thread:make-mutex :name "CQLbase snapshot"))
   (patients (make-hash-table :test 'equal))
   (groups (make-hash-table :test 'equal)))
 
-(defstruct posting-group start end rows)
+(defstruct posting-group start end rows splits)
 
 (defun natural-number (text)
   (unless (and (plusp (length text)) (every #'digit-char-p text))
@@ -21,7 +23,8 @@
     (loop repeat (totals-patients counts)
           for row = (read-line in)
           for tab = (position #\Tab row)
-          for id = (check-id (subseq row 0 tab))
+          ;; FHIR IDs are ASCII. Retain one byte per character on SBCL.
+          for id = (coerce (check-id (subseq row 0 tab)) 'simple-base-string)
           for n = (when tab (natural-number (subseq row (1+ tab))))
           do (unless (and (if (= (totals-version counts) 1) (null n) n)
                           (or (null previous) (string< previous id)))

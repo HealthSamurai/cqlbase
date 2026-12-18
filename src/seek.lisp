@@ -5,7 +5,7 @@
 ;; character, so comparing it as part of the key orders A before A-1, A.1 and AA
 ;; exactly as the import sort does. UTF-8 never uses the LF byte inside a
 ;; multibyte character, so row boundaries can be found without decoding.
-(defconstant +seek-block+ 16384)
+(defconstant +seek-block+ 8192)
 
 (defun seek-key (patient)
   "The ID octets and the closing tab, or NIL if no imported row can hold this ID."
@@ -28,21 +28,37 @@
         (unless (= 10 (aref octet 0))
           (error "Posting bound ~D is not at the start of a row" edge))))))
 
-(defun seek-patient (db start end patient)
+;; The upper steps of a binary search probe the same rows for many patients.
+;; Remember only their separators. Slot 1 is the root, 2i and 2i+1 its children.
+(defstruct split id row next)
+
+(defun make-splits (start end)
+  ;; At most eleven levels, only in groups accessed by a point query.
+  (make-array (min 2048 (ceiling (- end start) +seek-block+)) :initial-element nil))
+
+(defun block-split (block from to row middle)
+  "Keep a separator only when the probe already contains the complete row."
+  (when (<= from row middle (1- to))
+    (let* ((lf (position 10 block :start (- middle from) :end (- to from)))
+           (at (- row from))
+           (tab (and lf (position 9 block :start at :end lf))))
+      (when tab
+        (make-split :id (ascii-field block at tab) :row row :next (+ from lf 1))))))
+
+(defun find-patient-row (fd start end patient block splits)
   "Byte offset of PATIENT's first row in the sorted group [START, END), or NIL.
-DB keeps its position. Each step at least halves the remaining byte range and
+The stream keeps its position. Each step at least halves the remaining byte range and
 drops the probed row, so a long payload is scanned in at most one step."
-  (let ((fd (sb-sys:fd-stream-fd db)) (key (seek-key patient)))
-    (check-group db fd start end)
-    (unless (and key (< start end)) (return-from seek-patient nil))
-    (let ((block (make-array +seek-block+ :element-type '(unsigned-byte 8)))
-          ;; LOW and HIGH are always row boundaries. Rows before LOW have smaller
+  (let ((key (seek-key patient)))
+    (unless (and key (< start end)) (return-from find-patient-row nil))
+    (let (;; LOW and HIGH are always row boundaries. Rows before LOW have smaller
           ;; keys. FOUND is the earliest matching row seen so far.
-          (low start) (high end) (found nil)
+          (low start) (high end) (found nil) (slot 1)
           ;; BLOCK currently holds file bytes [FROM, TO).
           (from 0) (to 0))
-      (declare (type octets block key) (type fixnum low high from to)
-               (optimize (speed 1)))
+      (declare (type octets block key) (type fixnum low high from to slot)
+               (type simple-vector splits)
+               (optimize (speed 3)))
       (labels ((fill-block (first last)
                  (declare (type fixnum first last))
                  (setf from 0 to 0)
@@ -81,15 +97,34 @@ drops the probed row, so a long payload is scanned in at most one step."
                          do (when (= at limit) (return -1))
                             (let ((order (- (aref block (- at from)) (aref key k))))
                               (unless (zerop order) (return order)))
-                         finally (return 0)))))
+                         finally (return 0))))
+               (probe (middle)
+                 (declare (type fixnum middle))
+                 (let ((split (when (< slot (length splits)) (svref splits slot))))
+                   (when split
+                     (let ((id (split-id split)))
+                       (return-from probe
+                         (values (split-row split) (cond ((string< id patient) -1)
+                                                         ((string= id patient) 0) (t 1))
+                                 (split-next split))))))
+                 (unless (and (<= from middle) (< middle to))
+                   (let ((first (max low (- middle (floor +seek-block+ 2)))))
+                     (fill-block first (min high (+ first +seek-block+)))))
+                 (let* ((row (row-start middle)) (order (compare-row row)))
+                   (when (< slot (length splits))
+                     (setf (svref splits slot) (block-split block from to row middle)))
+                   (values row order (when (minusp order) (row-end middle))))))
         (loop while (< low high) do
-          (let ((middle (+ low (floor (- high low) 2))))
-            (unless (and (<= from middle) (< middle to))
-              ;; Centre the block so that most rows need a single read.
-              (let ((first (max low (- middle (floor +seek-block+ 2)))))
-                (fill-block first (min high (+ first +seek-block+)))))
-            (let* ((row (row-start middle)) (order (compare-row row)))
-              (cond ((minusp order) (setf low (row-end middle)))
-                    (t (when (zerop order) (setf found row))
-                       (setf high row))))))
+          (multiple-value-bind (row order next) (probe (+ low (floor (- high low) 2)))
+            (when (< slot (length splits))
+              (setf slot (+ (* 2 slot) (if (minusp order) 1 0))))
+            (cond ((minusp order) (setf low next))
+                  (t (when (zerop order) (setf found row))
+                     (setf high row)))))
         found))))
+
+(defun seek-patient (db start end patient)
+  (let ((fd (sb-sys:fd-stream-fd db)))
+    (check-group db fd start end)
+    (find-patient-row fd start end patient (make-array +seek-block+ :element-type '(unsigned-byte 8))
+                      (make-splits start end))))

@@ -37,7 +37,7 @@
   (sb-thread:with-mutex ((database-lock db))
     (when (database-stream db)
       (close (database-stream db))
-      (setf (database-stream db) nil)
+      (setf (database-stream db) nil (database-seek-buffer db) nil)
       (clrhash (database-patients db))
       (clrhash (database-groups db))))
   t)
@@ -88,26 +88,29 @@
           (t (error "Expected a .cql or .json library")))))
 
 (defun patient-hits (db plan patient count-p)
-  "Search one coding group. Only the requested patient's rows reach event-test."
-  (let* ((group (indexed-group db plan))
-         (in (database-stream db))
-         (end (and group (posting-group-end group)))
-         (position (and group (seek-patient in (posting-group-start group) end patient)))
-         (filter (getf plan :where)))
-    (unless position (return-from patient-hits (if count-p 0 nil)))
-    (unless (or filter count-p) (return-from patient-hits t))
-    (file-position in position)
-    (loop with previous = nil with matches = 0
-          while (< (file-position in) end)
-          for row = (read-line in)
-          while (and (eql (position #\Tab row) (length patient))
-                     (string= row patient :end1 (length patient)))
-          unless (equal previous row) do
-            (setf previous row)
-            (when (or (null filter) (eq t (event-test filter row)))
-              (unless count-p (return-from patient-hits t))
-              (incf matches))
-          finally (return (if count-p matches nil)))))
+  "Search one pinned coding group and evaluate only this patient's rows."
+  (let ((group (indexed-group db plan)) (matches 0))
+    (when group
+      (let* ((in (database-stream db)) (fd (sb-sys:fd-stream-fd in))
+             (start (posting-group-start group)) (end (posting-group-end group))
+             (block (or (database-seek-buffer db)
+                        (setf (database-seek-buffer db)
+                              (make-array +seek-block+ :element-type '(unsigned-byte 8)))))
+             (filter (getf plan :where)))
+        ;; The group bounds refer to the same immutable descriptor for the handle's lifetime.
+        (unless (posting-group-splits group)
+          (check-group in fd start end)
+          (setf (posting-group-splits group) (make-splits start end)))
+        (let ((pos (find-patient-row fd start end patient block (posting-group-splits group))))
+          (when pos
+            (unless (or filter count-p) (return-from patient-hits t))
+            (map-events in pos (posting-group-rows group) filter count-p
+                        (lambda (id)
+                          (declare (ignore id))
+                          (unless count-p (return-from patient-hits t))
+                          (incf matches))
+                        :patient patient :end-offset end :block block)))))
+    (if count-p matches nil)))
 
 (defun patient-value (db plan patient)
   (multiple-value-bind (total present) (gethash patient (database-patients db))

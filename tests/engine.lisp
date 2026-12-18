@@ -94,5 +94,14 @@
                (nreverse ids))))
       (assert (equal (read-ids 4 nil) '("A" "AA")))
       (assert (equal (read-ids 4 t) '("A" "A" "AA")))
+      ;; Reuse one buffer across a split UTF-8 event, a duplicate coding and a prefix pair.
+      (let ((buffer (make-array +seek-block+ :element-type '(unsigned-byte 8)))
+            (end (file-length db)))
+        (dolist (patient '("AA" "A" "B" "A"))
+          (let ((offset (seek-patient db 0 end patient)) (seen 0))
+            (map-events db offset 5 '(:equal "code" "µg") t
+                        (lambda (id) (assert (equal patient id)) (incf seen))
+                        :patient patient :end-offset end :block buffer)
+            (assert (= seen (if (equal patient "A") 2 1))))))
       (assert (handler-case (progn (read-ids 6 t) nil) (error () t))))))
 (write-line "ELM and snapshot tests passed")

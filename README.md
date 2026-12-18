@@ -104,6 +104,8 @@ See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment
 
 ## Research results
 
+The [clinical benchmark on 5,000 patients](bench/resident/filters.md) covers date and quantity filters. It also checks how many false positives would result from combining different Observations for one patient.
+
 The [open-database benchmark](bench/resident/scan.md#directory-lookup-follow-up) checks prepared queries against FHIR4DS and direct DuckDB SQL. Reading only the relevant fields for unfiltered code lookups reduced the median time for 677 matching IDs from 14.13 ms to 0.73 ms on 5,000 patients. These measurements exclude startup and translation.
 
 The indexed CLI handles the [clinical query subset](#clinical-queries). The [separate CMS130 experiment](bench/qi/README.md) runs four original group definitions in SBCL on pinned inputs. It matched 256 of 256 group values on 64 synthetic cases, plus 64 values on 16 edge cases. The regular CLI does not execute this measure.

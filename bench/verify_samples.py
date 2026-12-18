@@ -1,4 +1,5 @@
 """Check both sets of ID lists against the independent snapshot, then export portable rows."""
+import argparse
 import csv
 import hashlib
 import json
@@ -16,12 +17,16 @@ def verify_ids(path, oracle):
     return len(ids), digest
 
 
-def collect(manifest, roots):
+def collect(manifest, roots, reuse_import):
     hashes = {name: info["sha256"] for name, info in manifest["files"].items()}
     environments = set()
     for engine, root, fmt in roots:
-        for stage in ("import-none", "first-17861-6", "changed-14804-9", "repeat-17861-6",
-                      "translate-17861-6", f"repeat-{fmt}-17861-6", "total-17861-6"):
+        changed = "changed-" + manifest["queries"]["rare"]["code"]
+        stages = ["import-none", "first-17861-6", changed, "repeat-17861-6",
+                  "translate-17861-6", f"repeat-{fmt}-17861-6"]
+        if not reuse_import:
+            stages.append("total-17861-6")
+        for stage in stages:
             folder = root / stage
             meta = json.loads((folder / "run.json").read_text())
             if meta["input_sha256"] != hashes:
@@ -42,16 +47,21 @@ def collect(manifest, roots):
                 if stage != "import-none" and not stage.startswith("translate-"):
                     if meta["mode"] != "ids":
                         raise ValueError(f"{folder}: expected ID lists")
-                    key = "rare" if stage == "changed-14804-9" else "original"
+                    key = "rare" if stage == changed else "original"
                     count, digest = verify_ids(folder / (sample["sample"] + ".out"), manifest["queries"][key])
                 yield dict(engine=engine, build=meta["build"], stage=stage, **sample,
                            patients=count, ids_sha256=digest)
 
 
 if __name__ == "__main__":
-    manifest, fhir, engine = map(Path, sys.argv[1:])
-    roots = [("FHIR4DS", fhir, "sql"), ("CQLbase", engine, "elm")]
-    rows = list(collect(json.loads(manifest.read_text()), roots))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("fhir", type=Path)
+    parser.add_argument("engine", type=Path)
+    parser.add_argument("--reuse-import", action="store_true")
+    args = parser.parse_args()
+    roots = [("FHIR4DS", args.fhir, "sql"), ("CQLbase", args.engine, "elm")]
+    rows = list(collect(json.loads(args.manifest.read_text()), roots, args.reuse_import))
     writer = csv.DictWriter(sys.stdout, fieldnames=rows[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

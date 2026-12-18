@@ -68,7 +68,7 @@ def sample(args, group, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--input", type=Path, required=True, help="directory with the two NDJSON files")
+    parser.add_argument("--input", type=Path, required=True, help="Patient, Observation and optional Condition NDJSON")
     parser.add_argument("--build", required=True)
     parser.add_argument("--stage", choices=["import", "translate", "first", "changed", "repeat", "total"], required=True)
     parser.add_argument("--mode", choices=["load", "sql", "elm", "ids", "count", "patient"], required=True)
@@ -87,6 +87,8 @@ def main():
     if not args.command or min(args.timeout, args.memory_mib, args.threads) <= 0:
         parser.error("Provide a command and positive timeout, memory and thread limits")
     inputs = [args.input / name for name in ("Patient.ndjson", "Observation.ndjson")]
+    if (args.input / "Condition.ndjson").exists():
+        inputs.append(args.input / "Condition.ndjson")
     if not all(path.is_file() for path in inputs):
         parser.error("Input must contain Patient.ndjson and Observation.ndjson")
     current = Path("/sys/fs/cgroup") / Path("/proc/self/cgroup").read_text().strip().split("::")[1].lstrip("/")

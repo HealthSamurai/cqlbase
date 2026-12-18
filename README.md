@@ -18,6 +18,8 @@ Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/)
 
 The [Live Playground](https://cqlbase.5-222-102-166.sslip.io/live) gives your browser a temporary database. Change `Observation/test` from `Patient/C` to `Patient/B` and choose **Save changes**. The CQL cohort stays at two while B enters and C leaves. Expand the commit to inspect the JSON before and after the write. Use **New resource**, **Delete** and **Reset** to explore other changes. The [live guide](web/README.md#live-playground) covers supported resources, session expiry and limits.
 
+[Live CMS130](https://cqlbase.5-222-102-166.sslip.io/cms130) runs the original colorectal cancer screening measure on 64 synthetic cases. Select **Add colonoscopy** for Patient 51. The new FHIR Procedure takes the screening rate from 8/37 to 9/37. Inspect the matching CQL definitions, then try Patient 01. The exclusion keeps this patient's screening out of the score. [Build and test the dashboard](web/README.md#live-cms130).
+
 ## Native CQL in Common Lisp
 
 Run `./scripts/build` and use the [CLI](#run-cqlbase) or [ASDF system](#embed-in-sbcl). The CLI, embedded engine and web console compile supported CQL entirely in SBCL. The [CMS130 check](bench/cms130/README.md#run-the-embedded-engine) uses local helper ELM generated during reference preparation. Query execution requires no JVM. See the [kernel roadmap](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/58).

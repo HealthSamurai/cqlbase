@@ -9,8 +9,12 @@ parser.add_argument("output", type=Path, help="a new directory")
 dest = parser.parse_args().output.resolve()
 root = Path(__file__).resolve().parents[1]
 dest.mkdir(parents=True, exist_ok=False)
-for pattern in ["src/*.lisp", "web/*.lisp", "web/examples/*.cql",
-                "web/public/*", "build/demo/*.json", "build/demo/*.db"]:
+patterns = ["src/*.lisp", "web/*.lisp", "web/examples/*.cql",
+            "web/public/*", "build/demo/*.json", "build/demo/*.db"]
+if (root / "build/demo/cms130").exists():
+    patterns.extend("build/demo/cms130/" + name for name in
+                    ["measure.cql", "libraries/*.json", "input.ndjson", "valuesets.json", "procedure.json"])
+for pattern in patterns:
     paths = sorted(root.glob(pattern))
     if not paths:
         raise SystemExit(f"No files for {pattern}. Build the static assets and run web/prepare first.")

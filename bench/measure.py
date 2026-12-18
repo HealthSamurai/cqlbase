@@ -24,8 +24,11 @@ def sample(args, group, name):
     """Start with fresh counters. Only the child and its descendants enter the group."""
     group.mkdir()
     try:
-        (group / "memory.max").write_text(str(args.memory_mib * 1024**2))
+        limit = args.memory_mib * 1024**2
+        (group / "memory.max").write_text(str(limit))
         (group / "memory.swap.max").write_text("0")
+        if int((group / "memory.max").read_text()) != limit or int((group / "memory.swap.max").read_text()):
+            raise RuntimeError("The kernel did not apply the requested RAM and swap limits")
 
         def enter():
             (group / "cgroup.procs").write_text("0")

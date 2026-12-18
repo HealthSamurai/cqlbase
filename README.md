@@ -232,7 +232,30 @@ Keep a named query in memory on a full snapshot. This example starts from five p
 
 **Scope and cost.** View maintenance is incremental. Storage still rebuilds the full file on every commit. Run `sbcl --script bench/resident/views.lisp archive.db` on a synthetic v3 database with at least one patient without a calcium result to measure the two costs separately. It writes a private copy and checks both views against fresh queries.
 
-Views live only as long as their handle. Use `with-live-database` or pair `open-live-database` with `close-live-database`. Route all updates through that handle. External replacement signals `stale-snapshot` on the next access. Reopen and register the views again. [Durable recovery](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/90) and [resumable subscriptions](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/91) remain open.
+Views created with `materialize-query` live only as long as their handle. Use `with-live-database` or pair `open-live-database` with `close-live-database`. Route all updates through that handle. External replacement signals `stale-snapshot` on the next access. Reopen and register session-only views again.
+
+### Recover materialized views
+
+To keep a view across restarts, register its CQL text and definition on a [durable directory](#durable-directories). Run this example once with a fresh directory.
+
+```lisp
+(cqlbase:create-store "views.store" '("tests/data"))
+(cqlbase:with-live-database (live "views.store" :durable t)
+  (cqlbase:materialize-cql live "calcium"
+    (uiop:read-file-string "examples/Cohort.cql") "InInitialPopulation")
+  (cqlbase:apply-batch live (list (cqlbase:delete-resource "Observation/d1"))))
+;; The data commit is durable even if the process exits before checkpointing.
+(cqlbase:with-live-database (live "views.store" :durable t)
+  (list (cqlbase:view-result live "calcium" :count t)
+        (cqlbase:checkpoint-views live)))
+;; (1 1) — one match at generation one
+```
+
+Registration saves the CQL, definition, dependency versions, store identity, committed generation, snapshot checksum and patient values in a checksummed catalog. It returns the number of patients. `checkpoint-views` writes the current persistent results and returns the generation. Registration and checkpointing sync the new catalog, rename it and sync the directory. A stale catalog writer must reopen before saving.
+
+Each successful batch updates in-memory views. Checkpoint explicitly to reduce restart work. Opening a durable live handle recompiles the saved CQL, then uses its stored rows only when the generation, snapshot checksum and dependency versions agree. If data has advanced, including through an independent writer, the engine recomputes all values once against the newest snapshot and saves a fresh checkpoint. It counts true values from those rows. Corrupt catalogs, a different store identity, an earlier source generation or expressions that can no longer run cause an error. Plain `open-store` still reads the underlying data independently.
+
+The entire catalog must fit in 64 MiB of UTF-8 JSON. Only patient-local scalar CQL is supported. Time-dependent functions and mutable terminology are unsupported. The [dependency identifier](src/view-store.lisp) must change with the accepted semantics, FHIR model or terminology implementation. [Resumable subscriptions](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/91) are tracked separately.
 
 ### Supported subset
 

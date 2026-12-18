@@ -5,9 +5,6 @@
           (totals-patients counts) (totals-observations counts)
           (totals-codings counts) (totals-skipped counts) (totals-conditions counts)))
 
-(defun json-scalar (value)
-  (case value ((nil) 'yason:false) ((t) 'yason:true) (:null 'yason:null) (otherwise value)))
-
 (defun write-result (result)
   (if (hash-table-p result)
       (progn

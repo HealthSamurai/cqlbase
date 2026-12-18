@@ -22,9 +22,9 @@ def ingest(conn, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["import", "query"])
+    parser.add_argument("action", choices=["import", "query", "translate", "query-sql"])
     parser.add_argument("database", type=Path)
-    parser.add_argument("source", type=Path, help="NDJSON directory or cohort CQL library")
+    parser.add_argument("source", type=Path, help="NDJSON directory, cohort CQL or trusted generated SQL")
     args = parser.parse_args()
     importing = args.action == "import"
     if importing and args.database.exists():
@@ -38,10 +38,15 @@ def main():
             result = ingest(conn, args.source)
             print(json.dumps({"load_s": perf_counter() - start}), file=sys.stderr)
         else:
-            sql = translate(conn, args.source)
+            sql = args.source.read_text() if args.action == "query-sql" else translate(conn, args.source)
             translated = perf_counter()
+            timing = "read_sql_s" if args.action == "query-sql" else "translate_s"
+            if args.action == "translate":
+                print(json.dumps({timing: translated - start}), file=sys.stderr)
+                print(sql)
+                return
             rows = conn.execute(sql).fetchall()
-            print(json.dumps({"translate_s": translated - start,
+            print(json.dumps({timing: translated - start,
                               "execute_fetch_s": perf_counter() - translated}), file=sys.stderr)
             if any(type(value) is not bool for _, value in rows):
                 raise ValueError("This benchmark requires a Boolean for every patient")

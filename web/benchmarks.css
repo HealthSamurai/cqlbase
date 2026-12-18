@@ -71,8 +71,8 @@ select { height: 100%; padding: 0 32px 0 12px; appearance: none; min-width: 0; w
 .chart-row:last-child { min-height: 23px; font-size: 11px; color: var(--muted); }
 .chart-row:last-child > :last-child { text-align: right; }
 .cqlbase, .end, .total_ms { color: #186bd5; }
-.rocks, .list_request_ms { color: #8960bf; }
-.duckdb, .server_evaluation_ms { color: #078679; }
+.list_request_ms { color: #8960bf; }
+.server_evaluation_ms { color: #078679; }
 .aidbox { color: #268197; }
 .blaze { color: #c34a59; }
 .fhir4ds, .start, .server_compile_ms { color: #c56826; }
@@ -121,7 +121,8 @@ tr[data-case]:is(:hover, :focus-within) button { color: var(--blue); }
 .best span, .key { background: #e2f5eb; color: #12663b; border-radius: 4px; padding: 3px 6px; font-weight: 600; }
 .best span { margin: 0 -6px; }
 #note { display: flex; align-items: center; gap: 7px; padding: 12px 20px; border-top: 1px solid var(--line); }
-.dash { margin-left: 12px; }
+.key { margin-right: 4px; }
+#fastest:not([hidden]) + .dash { margin-left: 12px; }
 .hint { margin-left: auto; }
 dialog { width: min(590px, 94vw); color: var(--ink); padding: 0; max-height: 85dvh; }
 dialog::backdrop { background: #13233954; }
@@ -180,12 +181,13 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   #test-title { font-size: 14px; }
   .scroll { max-height: 70dvh; }
   #columns th:nth-child(2), tbody td:nth-child(2) { display: none; }
-  tbody tr:not(.band) th { min-width: 106px; max-width: 112px; }
+  tbody tr:not(.band) th { min-width: 90px; max-width: 110px; }
   .band th { padding: 0; }
   .band b { position: sticky; left: 10px; }
   .band span { display: none; }
-  th, td { padding: 9px 7px; font-size: 12px; }
-  tbody td { font-size: 11px; }
+  th, td { padding: 9px 5px; font-size: 11px; }
+  th:last-child, td:last-child { padding-right: 8px; }
+  tbody td, .failed { font-size: 10px; }
   th:first-child { padding-left: 10px; }
   thead th span { display: none; }
   #note { font-size: 11px; gap: 5px; }

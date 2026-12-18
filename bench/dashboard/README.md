@@ -1,6 +1,6 @@
 # Playground benchmarks
 
-Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) on the temporary demo or build the [web application](../../web/README.md#build). Choose a dataset. Columns identify products and rows identify tests. The default 100,000-patient dataset includes all six columns with measurements. Compare timings within each row. A dash marks an unmeasured combination. Select a row to open the corresponding chart and query. The URL keeps the selection. **Raw data** downloads the aggregate samples, CQL, input hashes, versions and cohort digests. **Try in console** runs the selected expression against the smaller 1,000-patient sandbox.
+Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) on the temporary demo or build the [web application](../../web/README.md#build). Choose a dataset. Columns identify products and rows identify tests. The default 100,000-patient dataset includes measurements for CQLbase, Blaze, Aidbox and FHIR4DS. Compare timings within each row. A dash marks an unmeasured combination. Select a row to open the corresponding chart and query. The URL keeps the selection. **Raw data** downloads the aggregate samples, CQL, input hashes, versions and cohort digests. It retains the DuckDB SQL and RocksDB adapter controls for engine analysis. The table and charts show products only. **Try in console** runs the selected expression against the smaller 1,000-patient sandbox.
 
 ## What was measured
 

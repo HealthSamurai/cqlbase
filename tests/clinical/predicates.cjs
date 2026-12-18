@@ -47,7 +47,7 @@ async function main() {
     }
     checked += people.length;
   }
-  assert.equal(checked, 100);
+  assert.equal(checked, 110);
   assert.equal(patientResults.C.N, 0);
   assert.equal(patientResults.C.Ca, false);
   assert.equal(patientResults.C.UnknownOrHit, null);

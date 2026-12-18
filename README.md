@@ -103,7 +103,7 @@ A [32-byte index entry](src/resource-index.lisp) per resource records the offset
 
 ### Embed in SBCL
 
-The ASDF system exposes prepared queries and read-only database handles. From a checkout after importing `study.db`, run these forms in SBCL.
+The ASDF system exposes prepared queries, pinned database handles and atomic batches. From a checkout after importing `study.db`, run these forms in SBCL.
 
 ```lisp
 (require :asdf)
@@ -135,10 +135,33 @@ Opening a database indexes the patient IDs, Observation totals and coding group 
 
 Each handle keeps its file open across atomic replacements. Calls on one handle serialize access to the stream. Use independent handles for concurrent work. Outside `with-database`, pair `open-database` with `close-database`. Closing twice is safe. Subsequent execution signals `cqlbase:database-closed`.
 
+### Atomic changes from Lisp
+
+Run this example once against a fresh full snapshot of `tests/data`. The two deletions remove both matching Observations for patient A in one commit.
+
+```lisp
+(cqlbase:import-database "changes.db" '("tests/data") :retain t)
+(let ((q (cqlbase:prepare-query "examples/Cohort.cql" "InInitialPopulation")))
+  (cqlbase:with-database (before "changes.db")
+    (cqlbase:apply-batch before
+      (list (cqlbase:delete-resource "Observation/a1")
+            (cqlbase:delete-resource "Observation/a2")))
+    (cqlbase:with-database (after "changes.db")
+      (list (cqlbase:execute-query before q)
+            (cqlbase:execute-query after q)))))
+;; (#("A" "D") #("D"))
+```
+
+`apply-batch` takes a handle and a nonempty list of changes. It returns the number of changes committed. Use `(insert-resource json)` for a new identity, `(replace-resource "Type/id" json)` to correct an existing resource and `(delete-resource "Type/id")` to remove one. JSON must fit on one NDJSON line. Replacement keeps the same identity. Each key can appear at most once in a batch. Missing targets, duplicate insertions and invalid final references reject the whole batch. A new Observation and its new Patient can appear in either order.
+
+A handle always reads its original generation. Use a fresh handle after committing. Writers prepare snapshots independently, then serialize the last generation check and rename under a short Linux `flock` on the parent directory. Two batches based on the same snapshot cannot both commit. Handle `cqlbase:stale-snapshot` by reopening the database and reassessing the changes. A full import deliberately replaces the file regardless of its prior generation.
+
+This implementation rewrites every resource and index for each batch. Budget scratch space for the NDJSON export, external sort and new snapshot. Use a local Linux filesystem and let CQLbase own the files. External in-place edits bypass this protocol. The API provides atomic visibility without a write-ahead log or power-loss recovery. The web console remains read-only.
+
 ### Supported subset
 
 - Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped by the projection. Full FHIR profile validation is outside the importer.
-- Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. The [Common Lisp sorter](src/sort.lisp) uses a 16 MiB buffer budget and merges sorted runs on disk. A single input line can exceed this budget during parsing. The new file has mode 0600. Use a single writer. Atomic publication does not guarantee recovery after power loss.
+- Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. The [Common Lisp sorter](src/sort.lisp) uses a 16 MiB buffer budget and merges sorted runs on disk. A single input line can exceed this budget during parsing. The new file has mode 0600. See [atomic changes](#atomic-changes-from-lisp) for writer behavior.
 - The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. Version 2 also records distinct Observation counts and the effective date and quantity for each supported event. Version 1 remains readable for simple Observation code queries. Reimport to run event filters, counts per patient or Condition queries. Condition queries fail unless the input includes Condition resources.
 - The resolver accepts a tested subset of CQFramework 3.29.0 ELM for FHIR 4.0.1. This includes named code retrievals, Boolean existence, negation, conjunction, local definition references, date and quantity predicates and `Count([Observation])`. Unsupported expressions fail. The engine does not expand ValueSets or convert units.
 

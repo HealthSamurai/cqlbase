@@ -1,12 +1,15 @@
 (in-package #:cqlbase)
 
-(defun validate-original (key json)
+(defun original-key (json)
   (let* ((record (parse-json json))
-         (type (string-field record "resourceType"))
-         (id (string-field record "id")))
-    (unless (equal key (format nil "~A/~A" type id))
-      (error "Resource identity mismatch at ~A" key))
-    json))
+         (type (check-type-name (string-field record "resourceType")))
+         (id (check-id (string-field record "id"))))
+    (format nil "~A/~A" type id)))
+
+(defun validate-original (key json)
+  (unless (equal key (original-key json))
+    (error "Resource identity mismatch at ~A" key))
+  json)
 
 (defun require-originals (db)
   (unless (database-originals db)
@@ -22,21 +25,25 @@
                            (append (require-originals reader) (list key)))))
           (when json (validate-original key json))))))
 
+(defun map-originals (reader function)
+  "Scan every validated record while the caller owns the database handle."
+  (destructuring-bind (index count start end) (require-originals reader)
+    (let ((expected start) (last nil))
+      (dotimes (i count)
+        (multiple-value-bind (key json offset next)
+            (resource-at (database-stream reader) index count start end i)
+          (unless (and (= expected offset) (or (null last) (string< last key)))
+            (error "Invalid resource order or offset at entry ~D" i))
+          (funcall function key (validate-original key json))
+          (setf last key expected next)))
+      (unless (= expected end) (error "Incomplete resource index"))
+      count)))
+
 (defun export-resources (db out)
   "Write verified records in increasing key order. Returns the record count."
   (call-with-reader
    db (lambda (reader)
-        (destructuring-bind (index count start end) (require-originals reader)
-          (let ((expected start) (last nil))
-            (dotimes (i count)
-              (multiple-value-bind (key json offset next)
-                  (resource-at (database-stream reader) index count start end i)
-                (unless (and (= expected offset) (or (null last) (string< last key)))
-                  (error "Invalid resource order or offset at entry ~D" i))
-                (write-line (validate-original key json) out)
-                (setf last key expected next)))
-            (unless (= expected end) (error "Incomplete resource index"))
-            count)))))
+        (map-originals reader (lambda (key json) (declare (ignore key)) (write-line json out))))))
 
 (defun snapshot-section (db position)
   (destructuring-bind (index count start end) (require-originals db)

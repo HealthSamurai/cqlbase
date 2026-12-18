@@ -272,6 +272,7 @@
                                                                           (third (assoc name prepared :test #'equal))))))))
              (loop for step from 1 to +oracle-batches+ for where = (format nil "batch ~D" step) do
                (commit (oracle-batch model state #'note))
+               (when (zerop (mod step 9)) (compact-segments root))
                (check where (zerop (mod step 6)))
                (when (zerop (mod step 12)) (check-pins) (pin))
                (when (zerop (mod step 16))

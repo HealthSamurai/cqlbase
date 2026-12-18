@@ -1,7 +1,8 @@
 (in-package #:cqlbase)
 
 ;; CQL1 always names a full snapshot. CQL2 names either a full base or the
-;; newest immutable layer, whose first bytes are the previous frame.
+;; newest immutable layer, whose first bytes are the previous frame. CQL3
+;; uses generation names and an independently published segment checkpoint.
 ;; commits.wal holds one checkpoint and at most one following publication.
 (defconstant +max-layers+ 64)
 (defconstant +max-layer-bytes+ (* 16 1024 1024))
@@ -32,7 +33,8 @@
 (defun frame-generation (frame) (little-endian frame 8 8))
 (defun frame-identity (frame) (little-endian frame 16 8))
 
-(defun incremental-frame-p (frame) (= #x324c5143 (little-endian frame 0 4)))
+(defun segmented-frame-p (frame) (= #x334c5143 (little-endian frame 0 4)))
+(defun incremental-frame-p (frame) (or (segmented-frame-p frame) (= #x324c5143 (little-endian frame 0 4))))
 (defun frame-depth (frame) (if (incremental-frame-p frame) (ash (aref frame 31) -1) 0))
 (defun frame-slot (frame)
   (if (incremental-frame-p frame) (logand 1 (aref frame 31)) (mod (frame-generation frame) 2)))
@@ -40,19 +42,22 @@
 (defun layer-file (root depth)
   (merge-pathnames (format nil "layer-~2,'0D.bin" depth) root))
 
-(defun frame-file (root frame)
-  (if (zerop (frame-depth frame))
-      (store-file root (frame-slot frame))
-      (layer-file root (frame-depth frame))))
+(defun run-file (root generation)
+  (merge-pathnames (format nil "delta-~D.bin" generation) root))
 
-(defun store-frame (path generation identity &key slot (depth 0))
+(defun frame-file (root frame)
+  (cond ((segmented-frame-p frame) (run-file root (frame-generation frame)))
+        ((zerop (frame-depth frame)) (store-file root (frame-slot frame)))
+        (t (layer-file root (frame-depth frame)))))
+
+(defun store-frame (path generation identity &key slot (depth 0) segmented)
   (check-type generation (unsigned-byte 64))
   (let ((frame (make-array +frame-size+ :element-type '(unsigned-byte 8))))
     (multiple-value-bind (size checksum) (file-fingerprint path)
       (when slot
         (check-type size (unsigned-byte 56))
         (assert (and (<= 0 depth +max-layers+) (<= 0 slot 1))))
-      (setf (little-endian frame 0 4) (if slot #x324c5143 #x314c5143)
+      (setf (little-endian frame 0 4) (cond (segmented #x334c5143) (slot #x324c5143) (t #x314c5143))
             (little-endian frame 4 4) +frame-size+
             (little-endian frame 8 8) generation
             (little-endian frame 16 8) identity
@@ -64,7 +69,9 @@
 
 (defun valid-frame-p (frame)
   (and (or (= #x314c5143 (little-endian frame 0 4))
-           (and (incremental-frame-p frame) (<= (frame-depth frame) +max-layers+)))
+                           (and (incremental-frame-p frame)
+                                (if (segmented-frame-p frame) (zerop (frame-depth frame))
+                                    (<= (frame-depth frame) +max-layers+))))
        (= +frame-size+ (little-endian frame 4 4))
        (= (crc32 frame 36) (little-endian frame 36 4))
        (= #x213154494d4d4f43 (little-endian frame 40 8))))
@@ -123,37 +130,53 @@
       (sync-path root)
       (store-boundary :reclaimed))))
 
-(defun clear-store-work (root)
-  (let ((path (merge-pathnames "staging" root)))
+(defun clear-store-work (root &optional (name "staging"))
+  (let ((path (merge-pathnames name root)))
     (when (probe-file path)
       (unless (sb-posix:s-isdir (sb-posix:stat-mode (sb-posix:lstat path)))
         (error "Expected a private staging directory"))
       (uiop:delete-directory-tree (uiop:ensure-directory-pathname path) :validate t))))
 
-(defun check-chain (root head)
-  "Validate immutable files from newest to oldest, returning layers in replay order."
-  (let ((frame head) (layers nil) (total 0))
-    (loop while (plusp (frame-depth frame)) do
+(defconstant +max-pending-layers+ (* 4 +max-layers+))
+(defconstant +max-pending-bytes+ (* 4 +max-layer-bytes+))
+
+(defun read-tail (root head &optional through)
+  "Walk back to the exact covered frame. The base need not be read by a compactor."
+  (let ((frame head) (layers nil) (total 0) (newest 0)
+        (limit (if through +max-pending-layers+ +max-layers+)))
+    (loop for n from 1
+          until (if through (equalp frame through) (zerop (frame-depth frame))) do
+      (unless (and (<= n limit) (or (segmented-frame-p frame) (plusp (frame-depth frame))))
+        (error "Invalid layer chain at generation ~D" (frame-generation frame)))
       (with-open-file (in (frame-file root frame) :element-type '(unsigned-byte 8))
         (let ((size (file-length in)))
+          ;; Back pressure checks the previous tail before admitting a whole
+          ;; batch. The last batch can itself cross the byte threshold.
+          (when (and through (= n 1)) (setf newest size))
           (unless (and (= size (little-endian frame 24 7))
-                       (> size +frame-size+) (<= (incf total size) +max-layer-bytes+))
+                       (> size +frame-size+)
+                       (<= (- (+ total size) newest) (if through +max-pending-bytes+ +max-layer-bytes+)))
             (error "Invalid layer length at generation ~D" (frame-generation frame)))
+          (incf total size)
           (let* ((data (read-octets in 0 size)) (parent (subseq data 0 +frame-size+)))
             (unless (and (= (crc32 data size) (little-endian frame 32 4))
                          (valid-frame-p parent) (incremental-frame-p parent)
                          (= (frame-identity parent) (frame-identity frame))
                          (= (frame-slot parent) (frame-slot frame))
-                         (= (1+ (frame-depth parent)) (frame-depth frame))
+                         (or (segmented-frame-p frame)
+                             (and (not (segmented-frame-p parent))
+                                  (= (1+ (frame-depth parent)) (frame-depth frame))))
                          (= (1+ (frame-generation parent)) (frame-generation frame)))
               (error "Invalid layer checksum or parent at generation ~D" (frame-generation frame)))
             (push data layers)
             (setf frame parent)))))
-    (unless (equalp frame (store-frame (frame-file root frame) (frame-generation frame)
-                                       (frame-identity frame)
-                                       :slot (and (incremental-frame-p frame) (frame-slot frame))))
-      (error "Snapshot checksum mismatch at generation ~D" (frame-generation frame)))
-    layers))
+    (values layers frame total)))
+
+(defun check-base (root frame)
+  (unless (equalp frame (store-frame (frame-file root frame) (frame-generation frame)
+                                     (frame-identity frame)
+                                     :slot (and (incremental-frame-p frame) (frame-slot frame))))
+    (error "Snapshot checksum mismatch at generation ~D" (frame-generation frame))))
 
 (defun reclaim-files (root frame)
   ;; A checkpoint rename must be durable before removing either the previous
@@ -169,14 +192,23 @@
         (store-boundary :layers-unlinked)
         (sync-path root)))))
 
+(defgeneric recover-segments (root head))
+(defgeneric restore-segments (reader checkpoint))
+(defgeneric clean-segments (root head checkpoint))
+(defgeneric schedule-compaction (root head bytes checkpoint))
+
 (defun recover-store (root)
   "Hold the publication lock. Verify the successor before reclaiming a slot."
   (multiple-value-bind (frame dirty) (read-store-log root)
-    (let ((layers (check-chain root frame)))
+    (multiple-value-bind (layers base checkpoint)
+        (if (segmented-frame-p frame) (recover-segments root frame)
+            (multiple-value-bind (tail base) (read-tail root frame) (values tail base nil)))
+      (check-base root base)
       (when dirty (write-checkpoint root frame))
-      (reclaim-files root frame)
+      (if checkpoint (reclaim-previous root (frame-slot frame)) (reclaim-files root frame))
+      (clean-segments root frame checkpoint)
       (clear-store-work root)
-      (values frame layers))))
+      (values frame layers checkpoint))))
 
 (defun create-store (path inputs &key (incremental t))
   "Initialize a new durable directory from NDJSON. The destination must be absent."
@@ -203,20 +235,27 @@
                  (sync-path parent))))))
     root))
 
-(defgeneric restore-layer (reader data))
+(defgeneric restore-layer (reader data &optional start))
+
+(defun existing-store-root (path)
+  ;; Resolve alternate path spellings to the same entry in the local job table.
+  (truename (uiop:ensure-directory-pathname (absolute-path path))))
 
 (defun open-store (path)
   "Recover if necessary and pin the latest committed full snapshot."
-  (let ((root (uiop:ensure-directory-pathname (absolute-path path))))
+  (let ((root (existing-store-root path)))
     (call-with-publication-lock
      root (lambda ()
-            (multiple-value-bind (frame layers) (recover-store root)
+            (multiple-value-bind (frame layers checkpoint) (recover-store root)
               (let ((reader (open-database (store-file root (frame-slot frame)))))
                 (handler-case
                     (progn
                       (setf (database-generation reader) (frame-generation frame)
                             (database-frame reader) frame)
+                      (when checkpoint (restore-segments reader checkpoint))
                       (dolist (data layers) (restore-layer reader data))
+                      (when checkpoint
+                        (schedule-compaction root frame (overlay-bytes (database-overlay reader)) checkpoint))
                       reader)
                   (error (cause) (close-database reader) (error cause)))))))))
 
@@ -261,12 +300,16 @@
 (defun change-file (root generation)
   (merge-pathnames (format nil "changes-~2,'0D.bin" (mod generation (1+ +change-retention+))) root))
 
+(defun sync-candidate (temp)
+  (store-boundary :candidate-built)
+  (sync-path temp)
+  (store-boundary :candidate-synced))
+
 (defun publish-commit (root temp frame record-changes &key compact)
   "Publish a synced full snapshot or a single new layer. Hold the store lock."
   (let ((generation (frame-generation frame)))
-    (store-boundary :candidate-built)
-    (sync-path temp)
-    (store-boundary :candidate-synced)
+    ;; Manual full replacement has synced the large file outside this lock.
+    (unless compact (sync-candidate temp))
     (sb-posix:rename temp (frame-file root frame))
     (store-boundary :candidate-renamed)
     (sync-path root)
@@ -278,16 +321,15 @@
         (when record-changes (funcall record-changes root frame slot)))
       (append-publication root frame))
     (write-checkpoint root frame)
-    (when (zerop (frame-depth frame)) (reclaim-files root frame))))
+    (unless (or (segmented-frame-p frame) (plusp (frame-depth frame)))
+      (reclaim-files root frame))))
 
-(defun commit-store (reader work inputs prepare record-changes &key compact)
-  "Rebuild when compacting or when the batch exceeds the replay budget."
+(defun commit-store (reader work inputs prepare record-changes)
+  "Legacy CQL1 writers still use the full replacement protocol."
   (let* ((root (store-root reader))
          (old (database-frame reader))
-         (generation (+ (database-generation reader) (if compact 0 1)))
+         (generation (1+ (database-generation reader)))
          (temp (build-snapshot work inputs t nil))
-         (frame (store-frame temp generation (frame-identity old)
-                             :slot (when (or compact (incremental-frame-p old))
-                                     (- 1 (frame-slot old))))))
+         (frame (store-frame temp generation (frame-identity old))))
     (when prepare (funcall prepare temp frame))
-    (publish-commit root temp frame record-changes :compact compact)))
+    (publish-commit root temp frame record-changes)))

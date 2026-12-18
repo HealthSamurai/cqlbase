@@ -24,6 +24,8 @@
                (:file "resources")
                (:file "batch")
                (:file "delta")
+               (:file "segments")
+               (:file "compaction")
                (:file "views")
                (:file "view-store")
                (:file "changes")))

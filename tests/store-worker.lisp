@@ -11,7 +11,7 @@
     (if (search "VIEWS-" boundary)
         (with-live-database (live path :durable t)
           (materialize-cql live "new" (read-source "tests/clinical/Counts.cql") "CalciumCount"))
-        (with-store (db path)
+        (with-live-database (db path :durable t)
           (apply-batch db (list (delete-resource "Observation/a1")
                                 (delete-resource "Observation/a2"))))))
   (error "Unreached store boundary ~A" boundary))

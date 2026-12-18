@@ -21,6 +21,19 @@ async function main() {
     assert.ok(response.headers()['content-security-policy'].includes("script-src 'self'"));
     assert.equal(await page.locator('.badge').textContent(), '129');
     assert.equal(await page.locator('tbody tr').count(), 12);
+    await page.locator('.open-feed').click();
+    await expectText('#replay[open]', 'Initial snapshot');
+    assert.equal(await page.locator('.feed-row').count(), 3);
+    for (const [label, matches, rows] of [['New patient',1,1], ['New calcium test',2,1],
+        ['Corrected patient reference',2,2], ['Patient removed',1,1]]) {
+      await page.getByText('Next change', {exact:true}).click();
+      await expectText('#replay h3', label);
+      assert.equal(await page.locator('.feed-count strong').textContent(), String(matches));
+      assert.equal(await page.locator('.feed-row').count(), rows);
+    }
+    await page.getByText('Replay', {exact:true}).click();
+    await expectText('#replay h3', 'Initial snapshot');
+    await control('Close replay').click();
     await control('Next page').click();
     await expectText('footer', 'Page 2 of 11');
     await control('Last page').click();
@@ -82,6 +95,10 @@ async function main() {
     await page.goto('/');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await control('Toggle sidebar').click();
+    await page.locator('.open-feed').click();
+    await expectText('#replay[open]', 'Initial snapshot');
+    assert.ok(await page.locator('#replay').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await control('Close replay').click();
     await page.getByText('Missing calcium test', {exact:true}).click();
     await page.waitForURL(/example=missing/, {waitUntil:'load'});
     await expectText('.badge', /^871$/);
@@ -96,6 +113,7 @@ async function main() {
     for (const path of ['/general.md','/discussions/','/build/demo/fixture.db','/web/query.lisp','/assets/query.lisp']) {
       assert.equal((await api.get(path)).status(), 404, path);
     }
+    assert.equal((await api.get('/?replay=5')).status(), 404);
     const form = {dataset:'fixture',source:await example('calcium')};
     assert.equal((await api.post('/query',{data:form})).status(),415);
     assert.equal((await api.post('/query',{form,headers:{'Sec-Fetch-Site':'cross-site'}})).status(),403);

@@ -29,6 +29,8 @@
                       :aria-current (when (equal key selection) "page")
                       :title (when clinical "Use the 12-patient clinical dataset")
                     (str (icon pic)) (esc title)))))
+       (:button :type "button" :class "open-feed" :hx-get "/?replay=0" :hx-target "#replay-content"
+        (str (icon "activity")) "Change feed" (:span "Demo"))
        (:div :class "dataset"
          (:div :class "section-title" "Dataset")
          (:div :class "metric" (str (icon "users")) "Patients"
@@ -264,5 +266,9 @@
                        (query-error (e) (render-error (princ-to-string e)))
                        (error () (render-error "This example requires the Clinical cases dataset."))))))
        (str (guide))
+       (:dialog :id "replay" :aria-labelledby "feed-title"
+        (:form :method "dialog" (:h2 :id "feed-title" "CQL change feed")
+         (:button :aria-label "Close replay" (str (icon "x"))))
+        (:div :id "replay-content" :aria-live "polite" ""))
        (:dialog :id "person" (:div :id "person-content" ""))
        (:div :role "status" :id "toast" :hidden t ""))))))

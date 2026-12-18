@@ -81,6 +81,27 @@
         (values (parse-json text)))
     (error () (error "Invalid quantity JSON in snapshot"))))
 
+(defconstant +quantity-cache-size+ 1024)
+
+(defun scan-quantity (row start end cache)
+  "Reuse decoded, byte-identical short quantities within one posting scan."
+  (declare (type octets row) (type fixnum start end)
+           (type (or null simple-vector) cache) (optimize (speed 3)))
+  (when (or (null cache) (> (- end start) 256))
+    (return-from scan-quantity (read-quantity row start end)))
+  ;; A collision only evicts a value. Compare all bytes before reusing it.
+  (let* ((slot (loop with h of-type fixnum = 0 for i from start below end
+                     do (setf h (logand (1- +quantity-cache-size+) (+ (* 31 h) (aref row i))))
+                     finally (return h)))
+         (entry (svref cache slot)))
+    (if (and entry (= (length (the octets (car entry))) (- end start))
+             (octets-at-p (car entry) row start (- end start)))
+        (cdr entry)
+        (let ((value (read-quantity row start end)))
+          ;; The scan refills ROW in place.
+          (setf (svref cache slot) (cons (subseq row start end) value))
+          value))))
+
 (defun quantity-at-least-p (amount threshold)
   ;; Every integer in this range is exact in binary64. For decimal thresholds
   ;; retain the original rational comparison, including equality at the boundary.
@@ -89,7 +110,7 @@
       (>= amount (float threshold 1d0))
       (>= (rationalize amount) threshold)))
 
-(defun event-test-at (filter row patient-end end)
+(defun event-test-at (filter row patient-end end &optional cache)
   "Keep null until the enclosing where clause. Test all conditions on one event."
   (declare (type (simple-array (unsigned-byte 8) (*)) row)
            (type fixnum patient-end end) (optimize (speed 3)))
@@ -100,7 +121,7 @@
     (labels ((field-member (key)
                ;; The v2 payload is JSON. Decode it once, only when needed.
                (when payload
-                 (when (eq quantity :unread) (setf quantity (read-quantity row (1+ payload) end)))
+                 (when (eq quantity :unread) (setf quantity (scan-quantity row (1+ payload) end cache)))
                  (let ((member (json-member quantity key)))
                    (unless (eq :null (cdr member)) member))))
              (test (expr)

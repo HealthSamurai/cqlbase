@@ -153,11 +153,6 @@
                      (lambda (emit) (patient-rows in base emit)) callback)
         (patient-rows in counts callback))))
 
-(declaim (inline posting-key-equal-p))
-(defun posting-key-equal-p (key block start width)
-  (declare (type octets key block) (type fixnum start width))
-  (loop for i below width always (= (aref key i) (aref block (+ start i)))))
-
 ;; Use the already open file descriptor. Reopening the pathname could switch
 ;; snapshots during an atomic import, and the UTF-8 stream decodes whole events.
 (defun map-posting-ids (db offset n callback)
@@ -178,7 +173,7 @@
         ;; Include the tab so that A and AA compare differently.
         (when (< (- end pos) (length previous)) (refill))
         (unless (and (plusp width) (<= width (- end pos))
-                     (posting-key-equal-p previous block pos width))
+                     (octets-at-p previous block pos width))
           (let ((tab (position 9 block :start pos :end (min end (+ pos (length previous))))))
             (unless (and tab (> tab pos)) (error "Invalid patient ID in posting"))
             (setf width (- (1+ tab) pos))
@@ -197,6 +192,8 @@
   "Scan complete events. BLOCK may already hold END bytes from OFFSET, starting at POS."
   (declare (optimize (speed 3)) (type fixnum pos end) (type (or null string) patient))
   (let ((fd (sb-sys:fd-stream-fd db))
+        (cache (when (and filter (not patient) (>= n +quantity-cache-size+))
+                 (make-array +quantity-cache-size+ :initial-element nil)))
         ;; The longest key is two 64-byte FHIR IDs separated by a tab.
         (previous (make-array 129 :element-type '(unsigned-byte 8)))
         (width 0) (id-width 0) (hits 0) (matches 0))
@@ -231,13 +228,13 @@
                (key-end (if per-event (or (position 9 block :start (1+ tab) :end newline) newline) tab)))
           (when (and patient (/= (length patient) (- tab pos))) (return))
           (unless (and (plusp width) (= width (- key-end pos))
-                       (posting-key-equal-p previous block pos width))
-            (when (or (null filter) (eq t (event-test-at filter block tab newline)))
+                       (octets-at-p previous block pos width))
+            (when (or (null filter) (eq t (event-test-at filter block tab newline cache)))
               ;; Sorted rows keep one patient's distinct events together. Emit
               ;; exactly once, on the event that reaches a positive threshold.
               (when (and minimum
                          (or (/= id-width (- tab pos))
-                             (not (posting-key-equal-p previous block pos id-width))))
+                             (not (octets-at-p previous block pos id-width))))
                 (setf hits 0))
               (setf id-width (- tab pos) width (- key-end pos))
               (unless (<= 1 width (length previous)) (error "Invalid event key"))

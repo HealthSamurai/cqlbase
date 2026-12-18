@@ -10,6 +10,10 @@
       (assert (= 5 (totals-patients counts) (totals-observations counts)))
       (assert (= 7 (totals-codings counts)))
       (assert (equal (loop repeat 5 collect (first (uiop:split-string (read-line db) :separator '(#\Tab)))) '("A" "B" "C" "D" "E")))
+      (assert (null (locate-group db offset '(:system "http://loinc.org" :code "17861"))))
+      (assert (null (locate-group db offset '(:system "http://loinc" :code "17861-6"))))
+      (assert (null (locate-group db offset '(:operation :exists-condition
+                                              :system "http://loinc.org" :code "17861-6"))))
       (flet ((rows (system code)
                (multiple-value-bind (start n)
                    (locate-group db offset (list :system system :code code))

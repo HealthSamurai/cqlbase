@@ -89,15 +89,21 @@
 
 (defun locate-group (db offset plan &optional (version 2))
   (file-position db offset)
-  (let ((key (if (= version 1) (getf plan :system)
-                 (concatenate 'string (if (eq (getf plan :operation) :exists-condition) "Y" "X")
-                              (getf plan :system)))))
-    (loop for row = (read-line db nil) while row do
-    (destructuring-bind (system code start n)
-        (uiop:split-string row :separator '(#\Tab))
-      (when (and (equal system key) (equal code (getf plan :code)))
-        (return (values (parse-integer start) (parse-integer n))))))))
-
+  ;; Match both complete fields, including their delimiters. Imported tokens
+  ;; never contain tabs, so no key can match part of an adjacent field.
+  (let* ((kind (cond ((= version 1) "")
+                     ((eq (getf plan :operation) :exists-condition) "Y")
+                     (t "X")))
+         (system (getf plan :system))
+         (code (getf plan :code)))
+    (when (or (find #\Tab system) (find #\Tab code))
+      (return-from locate-group nil))
+    (let ((key (format nil "~A~A~C~A~C" kind system #\Tab code #\Tab)))
+      (loop for row = (read-line db nil) while row
+            when (uiop:string-prefix-p key row) do
+              (let ((split (position #\Tab row :start (length key))))
+                (return (values (parse-integer row :start (length key) :end split)
+                                (parse-integer row :start (1+ split)))))))))
 
 (defun patient-rows (db counts callback)
   (loop repeat (totals-patients counts)

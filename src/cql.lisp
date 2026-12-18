@@ -4,8 +4,9 @@
 ;;;
 ;;; The lexer keeps all source text in strings. The parser builds a small tree
 ;;; using the operator precedence of the CQL grammar. The compiler then resolves
-;;; names, checks types and emits the node shapes accepted by RESOLVE-PLAN,
-;;; in the form produced by CQFramework. Valid CQL outside the subset is an error.
+;;; names, checks types and emits ELM in the form produced by CQFramework,
+;;; with source locators on patient-level expressions. Valid CQL outside the
+;;; subset is an error.
 ;;; Load this file after events.lisp. It uses INSTANT-MS and DECIMAL-VALUE.
 
 (defparameter +cql-max-characters+ 65536)
@@ -40,7 +41,7 @@
 
 ;; KIND is :WORD, :IDENTIFIER (quoted), :STRING, :INTEGER, :DECIMAL, :DATETIME,
 ;; :SYMBOL or :END. TEXT is decoded for strings and quoted identifiers.
-(defstruct cql-token kind text line column)
+(defstruct cql-token kind text line column end-column)
 
 (defparameter +cql-keywords+
   '("library" "version" "using" "called" "include" "public" "private" "parameter"
@@ -87,8 +88,10 @@
            (when (>= (length tokens) +cql-max-tokens+)
              (cql-fail-at start-line start-column
                           "Source has more than ~D tokens" +cql-max-tokens+))
+           ;; No token spans lines, so the lexer is now just after its last character.
            (vector-push-extend (make-cql-token :kind kind :text text
-                                               :line start-line :column start-column)
+                                               :line start-line :column start-column
+                                               :end-column (1- column))
                                tokens))
          (take-while (test)
            (let ((start position))
@@ -203,7 +206,8 @@
 ;;; Parser
 
 ;; KIND names an operation. VALUE holds names and literal text as strings.
-(defstruct cql-node kind value children line column (depth 1))
+;; LINE and COLUMN are the place to report. FIRST and LAST are the outer tokens.
+(defstruct cql-node kind value children line column first last (depth 1))
 
 (defstruct cql-definition name node token (state :new) elm type size)
 
@@ -277,29 +281,41 @@
       (cql-fail token "Expected ~A, found an empty string" description))
     (cql-token-text token)))
 
+(defun cql-before-p (token other)
+  (or (< (cql-token-line token) (cql-token-line other))
+      (and (= (cql-token-line token) (cql-token-line other))
+           (< (cql-token-column token) (cql-token-column other)))))
+
 (defun cql-new-node (kind place value &rest children)
-  (let ((depth (1+ (reduce #'max children :key #'cql-node-depth :initial-value 0))))
+  "Make a node reported at the token PLACE. CHILDREN are in source order."
+  (let ((first (if children (cql-node-first (first children)) place))
+        (last (if children (cql-node-last (first (last children))) place))
+        (depth (1+ (reduce #'max children :key #'cql-node-depth :initial-value 0))))
     (when (> depth +cql-max-depth+)
       (cql-fail place "Expression has more than ~D nested levels" +cql-max-depth+))
-    (multiple-value-bind (line column)
-        (if (cql-token-p place)
-            (values (cql-token-line place) (cql-token-column place))
-            (values (cql-node-line place) (cql-node-column place)))
-      (make-cql-node :kind kind :value value :children children
-                     :line line :column column :depth depth))))
+    (make-cql-node :kind kind :value value :children children :depth depth
+                   :line (cql-token-line place) :column (cql-token-column place)
+                   :first (if (cql-before-p place first) place first)
+                   :last (if (cql-before-p last place) place last))))
+
+(defun cql-close (node last)
+  "Extend NODE to the token LAST."
+  (setf (cql-node-last node) last)
+  node)
 
 ;; A higher level binds more tightly. This is the order in the CQL grammar.
 (defparameter +cql-operators+
-  '((">=" 5 :at-least) ("during" 4 :in) ("=" 3 :equal) ("in" 2 :in) ("and" 1 :and)))
-(defparameter +cql-as-level+ 8)
+  '((">=" 5 :at-least) (">" 5 :greater) ("<=" 5 :at-most) ("<" 5 :less) ("during" 4 :in)
+    ("=" 3 :equal) ("!=" 3 :not-equal) ("in" 2 :in) ("and" 1 :and) ("or" 0 :or)))
+(defparameter +cql-as-level+ 8 "Also the level of 'is'.")
 (defparameter +cql-not-level+ 7)
 (defparameter +cql-exists-level+ 6)
 
 (defparameter +cql-unsupported-operators+
-  '("or" "xor" "implies" "union" "intersect" "except" "|" "<" ">" "<=" "!=" "~" "!~"
-    "+" "-" "*" "/" "^" "&" "div" "mod" "is" "between" "properly" "contains" "before"
-    "after" "same" "starts" "ends" "occurs" "includes" "included" "within" "meets"
-    "overlaps" "sort" "return" "let" "with" "without" "aggregate"))
+  '("xor" "implies" "union" "intersect" "except" "|" "~" "!~" "+" "-" "*" "/" "^" "&"
+    "div" "mod" "between" "properly" "contains" "before" "after" "same" "starts" "ends"
+    "occurs" "includes" "included" "within" "meets" "overlaps" "sort" "return" "let"
+    "with" "without" "aggregate"))
 
 (defun cql-check-operator ()
   "Name an unsupported operator instead of reporting it as unexpected input."
@@ -308,7 +324,7 @@
                (member (cql-token-text token) +cql-unsupported-operators+ :test #'string=))
       (cql-fail token "Unsupported operator or clause ~A" (cql-describe token)))))
 
-(declaim (ftype function cql-parse-expression cql-compile-definition))
+(declaim (ftype function cql-parse-expression cql-expression cql-compile-definition))
 
 (defun cql-parse-retrieve ()
   (let* ((start (cql-expect "["))
@@ -324,8 +340,8 @@
       (setf system (cql-expect-name "a code system name"))
       (when (cql-accept "display")
         (setf display (cql-expect-text "a display string"))))
-    (cql-expect "]")
-    (cql-new-node :retrieve start (list resource code system display))))
+    (cql-close (cql-new-node :retrieve start (list resource code system display))
+               (cql-expect "]"))))
 
 (defun cql-parse-interval ()
   (let ((start (cql-expect "Interval")))
@@ -337,15 +353,17 @@
       (let ((high (cql-parse-expression)))
         (when (cql-at-p ")")
           (cql-fail (cql-peek) "Open interval bounds are not supported. Use Interval[start, end]"))
-        (cql-expect "]")
-        (cql-new-node :interval start nil low high)))))
+        (cql-close (cql-new-node :interval start nil low high) (cql-expect "]"))))))
 
 (defun cql-parse-primary ()
   (let ((token (cql-peek)))
     (flet ((literal () (cql-new-node (cql-token-kind token) (cql-next) (cql-token-text token))))
       (cond
         ((cql-accept "(")
-         (prog1 (cql-parse-expression) (cql-expect ")")))
+         ;; Locators include the parentheses around an expression.
+         (let ((node (cql-parse-expression)))
+           (setf (cql-node-first node) token)
+           (cql-close node (cql-expect ")"))))
         ((cql-at-p "[") (cql-parse-retrieve))
         ((cql-at-p "Interval") (cql-parse-interval))
         ((cql-accept "not")
@@ -353,14 +371,16 @@
         ((cql-accept "exists")
          (cql-new-node :exists token nil (cql-parse-expression +cql-exists-level+)))
         ((member (cql-token-kind token) '(:string :integer :decimal :datetime)) (literal))
+        ((cql-accept "null") (cql-new-node :null token nil))
+        ((or (cql-accept "true") (cql-accept "false"))
+         (cql-new-node :boolean token (cql-token-text token)))
         ((cql-name-p token)
          (cql-expect-name "a name")
          (cond ((not (cql-at-p "(")) (cql-new-node :name token (cql-token-text token)))
                ((string= (cql-token-text token) "Count")
                 (cql-next)
                 (let ((argument (cql-parse-expression)))
-                  (cql-expect ")")
-                  (cql-new-node :count token nil argument)))
+                  (cql-close (cql-new-node :count token nil argument) (cql-expect ")"))))
                (t (cql-fail token "Unsupported function ~A" (cql-describe token)))))
         ((member (cql-token-kind token) '(:word :symbol))
          (cql-fail token "Unexpected or unsupported expression at ~A" (cql-describe token)))
@@ -390,6 +410,14 @@
         (cql-check-operator)))
     node))
 
+(defun cql-parse-null-test (operand)
+  "Parse the rest of 'is null' or 'is not null'."
+  (let* ((token (cql-expect "is")) (negated (cql-accept "not")) (value (cql-peek)))
+    (unless (cql-accept "null")
+      (cql-fail value "Only 'is null' and 'is not null' are supported, found ~A"
+                (cql-describe value)))
+    (cql-close (cql-new-node (if negated :is-not-null :is-null) token nil operand) value)))
+
 (defun cql-parse-expression (&optional (level 0))
   (let ((*cql-depth* (1+ *cql-depth*)))
     (when (> *cql-depth* +cql-max-depth+)
@@ -411,7 +439,10 @@
                    (let ((type (cql-next)))
                      (unless (member (cql-token-kind type) '(:word :identifier))
                        (cql-fail type "Expected a type name, found ~A" (cql-describe type)))
-                     (setf left (cql-new-node :as token (list model type) left)))))
+                     (setf left (cql-close (cql-new-node :as token (list model type) left)
+                                           type)))))
+                ((and (cql-at-p "is") (>= +cql-as-level+ level))
+                 (setf left (cql-parse-null-test left)))
                 (t (cql-check-operator)
                    (return left))))))))
 
@@ -537,8 +568,20 @@
   (cql-object "type" "Literal" "valueType" (format nil "{urn:hl7-org:elm-types:r1}~A" type)
               "value" value))
 
+(defun cql-unary (type operand)
+  (cql-object "type" type "operand" operand))
+
 (defun cql-binary (type left right)
   (cql-object "type" type "operand" (vector left right)))
+
+(defun cql-locate (elm node)
+  "Add the source range of NODE. Both ends are inclusive, as in CQFramework."
+  (let* ((first (cql-node-first node)) (last (cql-node-last node))
+         (start (format nil "~D:~D" (cql-token-line first) (cql-token-column first)))
+         (end (format nil "~D:~D" (cql-token-line last) (cql-token-end-column last))))
+    (setf (gethash "locator" elm)
+          (if (string= start end) start (format nil "~A-~A" start end)))
+    elm))
 
 (defun cql-left (node) (first (cql-node-children node)))
 (defun cql-right (node) (second (cql-node-children node)))
@@ -547,7 +590,7 @@
 (defun cql-type-name (type)
   (case type
     (:boolean "Boolean") (:integer "Integer") (:string "String") (:decimal "Decimal")
-    (:datetime "DateTime") (:interval "Interval<DateTime>") (:list "a list of resources")
+    (:null "null") (:datetime "DateTime") (:interval "Interval<DateTime>") (:list "a list of resources")
     (t "an unconverted FHIR element")))
 
 (defun cql-count-nodes (node amount)
@@ -717,7 +760,7 @@
             (setf (gethash "codeProperty" elm) "code"
                   (gethash "codeComparator" elm) "~"
                   (gethash "codes" elm) (cql-object "type" "ToList" "operand" selector))))
-        (values elm type)))))
+        (values (cql-locate elm node) type)))))
 
 (defun cql-source (node coded)
   "Compile the list operand of exists or Count. Return ELM and resource type."
@@ -728,10 +771,12 @@
         (multiple-value-bind (source type) (cql-retrieve (cql-left node) t)
           (unless (string= type "Observation")
             (cql-fail node "Only Observation supports where"))
-          (values (cql-object "type" "Query"
-                              "source" (vector (cql-object "alias" alias "expression" source))
-                              "let" #() "relationship" #()
-                              "where" (cql-filter (cql-right node) alias))
+          (values (cql-locate
+                   (cql-object "type" "Query"
+                               "source" (vector (cql-object "alias" alias "expression" source))
+                               "let" #() "relationship" #()
+                               "where" (cql-filter (cql-right node) alias))
+                   node)
                   type)))))
 
 (defun cql-reference (node)
@@ -749,33 +794,79 @@
     (cql-count-nodes node (cql-definition-size definition))
     (values (cql-object "type" "ExpressionRef" "name" name) (cql-definition-type definition))))
 
-(defun cql-expression (node)
-  "Compile a patient-level expression. Return its ELM and type."
+(defun cql-operand (node elm actual expected)
+  "Give ELM the type an operator expects. CQL converts an untyped null implicitly."
+  (cond ((eq actual :null)
+         (cql-count-nodes node 1)
+         (cql-object "type" "As" "operand" elm
+                     "asType" (format nil "{urn:hl7-org:elm-types:r1}~A" (cql-type-name expected))))
+        (t (cql-expect-type node actual expected)
+           elm)))
+
+(defun cql-boolean-operand (node)
+  (multiple-value-bind (elm type) (cql-expression node)
+    (cql-operand node elm type :boolean)))
+
+(defun cql-negate (node elm)
+  "Negate ELM for != and is not null, as CQFramework does. Both share the locator of NODE."
   (cql-count-nodes node 1)
-  (flet ((operand (child type)
-           (multiple-value-bind (elm actual) (cql-expression child)
-             (cql-expect-type child actual type)
-             elm)))
-    (case (cql-node-kind node)
+  (cql-unary "Not" (cql-locate elm node)))
+
+(defun cql-comparison (node)
+  (let ((left (cql-left node)) (right (cql-right node)))
+    (multiple-value-bind (left-elm left-type) (cql-expression left)
+      (multiple-value-bind (right-elm right-type) (cql-expression right)
+        (when (and (eq left-type :null) (eq right-type :null))
+          (cql-fail node "Comparison of null with null is ambiguous. Use is null"))
+        (let* ((type (cond ((not (cql-kind-p node :equal :not-equal)) :integer)
+                           ((eq left-type :null) right-type)
+                           (t left-type)))
+               (elm (cql-binary (ecase (cql-node-kind node)
+                                  ((:equal :not-equal) "Equal")
+                                  (:less "Less") (:at-most "LessOrEqual")
+                                  (:greater "Greater") (:at-least "GreaterOrEqual"))
+                                (cql-operand left left-elm left-type type)
+                                (cql-operand right right-elm right-type type))))
+          (if (cql-kind-p node :not-equal) (cql-negate node elm) elm))))))
+
+(defun cql-patient-node (node)
+  "Compile a patient-level expression without its locator. Return ELM and type."
+  (let ((left (cql-left node)) (right (cql-right node)))
+    (ecase (cql-node-kind node)
+      (:null (values (cql-object "type" "Null") :null))
+      (:boolean (values (cql-literal "Boolean" (cql-node-value node)) :boolean))
+      (:integer (values (cql-integer node) :integer))
       (:name (cql-reference node))
-      (:and (values (cql-binary "And" (operand (cql-left node) :boolean)
-                                (operand (cql-right node) :boolean))
+      (:and (values (cql-binary "And" (cql-boolean-operand left) (cql-boolean-operand right))
                     :boolean))
-      (:not (values (cql-object "type" "Not" "operand" (operand (cql-left node) :boolean)) :boolean))
-      (:exists (values (cql-object "type" "Exists" "operand" (cql-source (cql-left node) t)) :boolean))
+      (:or (values (cql-binary "Or" (cql-boolean-operand left) (cql-boolean-operand right))
+                   :boolean))
+      (:not (values (cql-unary "Not" (cql-boolean-operand left)) :boolean))
+      ((:is-null :is-not-null)
+       (let ((elm (cql-unary "IsNull" (values (cql-expression left)))))
+         (values (if (cql-kind-p node :is-null) elm (cql-negate node elm)) :boolean)))
+      ((:equal :not-equal :less :at-most :greater :at-least)
+       (values (cql-comparison node) :boolean))
+      (:exists (values (cql-unary "Exists" (values (cql-source left t))) :boolean))
       (:count
-       (multiple-value-bind (source type) (cql-source (cql-left node) nil)
+       (multiple-value-bind (source type) (cql-source left nil)
          (unless (string= type "Observation")
-           (cql-fail (cql-left node) "Only Observation counts are supported"))
+           (cql-fail left "Only Observation counts are supported"))
          (values (cql-object "type" "Count" "source" source) :integer)))
-      (:at-least
-       (values (cql-binary "GreaterOrEqual" (operand (cql-left node) :integer)
-                           (cql-integer (cql-right node)))
-               :boolean))
       ((:retrieve :query)
        (cql-fail node "A list of resources is not a supported result. Use exists or Count"))
       ((:property :as) (cql-fail node "Properties are supported only in a where clause"))
-      (t (cql-fail node "Unsupported patient-level expression. Use exists, Count, >=, not, and or a definition name")))))
+      (:in (cql-fail node "Interval conditions are supported only in a where clause"))
+      ((:string :decimal :datetime :interval)
+       (cql-fail node "Unsupported patient-level expression. Use an Integer literal, true, false, null, exists, Count or a definition name")))))
+
+(defun cql-expression (node)
+  "Compile a patient-level expression with its locator. Return ELM and type."
+  ;; Each literal belongs to one counted operator, reference or definition.
+  (unless (cql-kind-p node :null :boolean :integer)
+    (cql-count-nodes node 1))
+  (multiple-value-bind (elm type) (cql-patient-node node)
+    (values (cql-locate elm node) type)))
 
 (defun cql-compile-definition (definition)
   (when (eq (cql-definition-state definition) :new)

@@ -16,6 +16,7 @@
                (:file "snapshot")
                (:file "seek")
                (:file "database")
+               (:file "evaluate")
                (:file "publication")
                (:file "resources")
                (:file "batch")))

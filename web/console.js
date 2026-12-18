@@ -1,7 +1,7 @@
 // HTMX handles requests and swaps. Editor work stays in the browser.
 const $ = id => document.getElementById(id);
 const source = $('source');
-const colors = /(\/\/[^\n]*|'(?:[^']|'')*'|\b(?:library|version|using|include|called|codesystem|context|define|exists|not|and|as|where|during)\b|\b(?:Observation|Condition|Patient|Code|Interval|Count|FHIR|FHIRHelpers|LOINC|ICD)\b|@[\d.:TZ-]+|\b\d+(?:\.\d+)?\b)/g;
+const colors = /(\/\/[^\n]*|'(?:[^']|'')*'|\b(?:library|version|using|include|called|codesystem|context|define|exists|not|and|or|is|null|true|false|as|where|during)\b|\b(?:Observation|Condition|Patient|Code|Interval|Count|FHIR|FHIRHelpers|LOINC|ICD)\b|@[\d.:TZ-]+|\b\d+(?:\.\d+)?\b)/g;
 function paint() {
   const tokens = source.value.split(colors).map((text, i) => {
     if (i % 2 === 0) return text;

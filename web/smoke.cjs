@@ -55,6 +55,12 @@ async function main() {
     await control('Patient filter').selectOption('all');
     await expectText('footer', '1–5 of 5');
     assert.equal(await page.locator('.false').count(), 3);
+    await source.fill((await example('calcium')).replace('  exists', '  null or exists'));
+    await page.locator('#run').click();
+    await expectText('footer', '1–2 of 2');
+    await control('Patient filter').selectOption('all');
+    await expectText('.unknown', 'null');
+    assert.equal(await page.locator('.unknown').count(), 3);
     await page.getByText('Observation count', {exact:true}).click();
     await expectText('.number', /^0$/);
     assert.deepEqual(await page.locator('.number').allTextContents(), ['2','1','0','1','1']);
@@ -91,7 +97,7 @@ async function main() {
     assert.match(await post({dataset:'unknown'}), /Choose a dataset/);
     assert.match(await post({source:await example('diagnosis')}), /no Condition coverage/);
     assert.match(await post({source:form.source+'\ninclude Unknown called Unknown'}), /supplied FHIR model/);
-    assert.match(await post({source:form.source.replace(/exists .*/, 'true')}), /Could not translate this CQL.*CQL \d+:\d+/i);
+    assert.match(await post({source:form.source.replace(/exists .*/, 'Now()')}), /Could not translate this CQL.*CQL \d+:\d+/i);
     assert.match(await post({source:form.source.replace('exists', 'broken')}), /Could not translate/);
     assert.match(await post({source:form.source.replace('17861-6','absent-synthetic-control')}), /No matching patients/);
     assert.equal((await api.post('/query',{form:{...form,source:'a'.repeat(18000)}})).status(),413);

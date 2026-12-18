@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+npm ci --ignore-scripts --no-audit --no-fund
+./scripts/translate
+npm test
+./scripts/build
+
+sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cql >"$work/Variant.cql"
+./cqlbase translate "$work/Variant.cql" >"$work/Variant.json"
+
+patients=tests/data/Patient.ndjson
+events=tests/data/Observation.ndjson
+db=$work/study.db
+./cqlbase import "$db" "$patients" "$events"
+./cqlbase import "$work/reverse.db" "$events" "$patients"
+cmp "$db" "$work/reverse.db"
+sbcl --script tests/engine.lisp "$work"
+
+reject() {
+    local problem=$1
+    shift
+    if ./cqlbase import "$db" "$@" >"$work/out" 2>"$work/err"; then
+        echo "Unexpected import success for $problem" >&2
+        exit 1
+    fi
+    grep -F "$problem" "$work/err" || { cat "$work/err" >&2; exit 1; }
+    test ! -s "$work/out"
+    cmp "$db" "$work/reverse.db"
+}
+
+reject "Duplicate Patient/A" "$patients" "$patients"
+reject "Duplicate Observation/a1" "$patients" "$events" "$events"
+bad=$work/bad.ndjson
+sed 's@Patient/A@Patient/Unknown@g' "$events" >"$bad"
+reject "Unresolved Patient/Unknown" "$patients" "$bad"
+sed 's@Patient/A@urn:uuid:A@g' "$events" >"$bad"
+reject "relative Patient/id" "$patients" "$bad"
+sed 's/"coding"/"missing"/g' "$events" >"$bad"
+reject "Missing coding" "$patients" "$bad"
+for line in '{"resourceType":"Patient","id":"F",}' '{"resourceType":"Patient","id":"F","id":"G"}' '{}{}'; do
+    echo "$line" >"$bad"
+    reject "bad.ndjson:1:" "$patients" "$bad"
+done
+echo '{"resourceType":"Encounter","id":"x"}' >"$work/other.ndjson"
+./cqlbase import "$db" "$patients" "$work/other.ndjson" >"$work/counts"
+./cqlbase inspect "$db" | cmp "$work/counts" -
+jq -e '.skippedOtherTypes == 1 and .patients == 5 and .observations == 0' "$work/counts" >/dev/null
+test "$(./cqlbase query "$db" build/Cohort.json InInitialPopulation)" = '[]'
+node tests/offline.cjs

@@ -67,28 +67,12 @@
   "The result type for one patient, independent of how a cohort is returned."
   (expression-type (prepared-query-expression query)))
 
-(defun prepare-query-json (text definition)
-  "Prepare a named expression from ELM JSON without reading a file."
-  (%prepare (lower-elm (parse-document text) definition)))
-
-(defun prepare-cql (source definition)
-  "Prepare CQL text and return its ELM document as a second value."
-  (let ((elm (compile-cql source)))
-    (values (%prepare (lower-elm elm definition)) elm)))
-
 (defun read-source (path)
   (with-open-file (in (native-path path) :external-format :utf-8)
     ;; Bound the allocation even for malformed input and oversized files.
     (let* ((buffer (make-string (1+ +cql-max-characters+)))
            (n (read-sequence buffer in)))
       (subseq buffer 0 n))))
-
-(defun prepare-query (path definition)
-  "Read CQL or ELM once. The result can be used after removing the file."
-  (let ((type (pathname-type (native-path path))))
-    (cond ((equal type "cql") (values (prepare-cql (read-source path) definition)))
-          ((equal type "json") (%prepare (lower-elm (read-elm path) definition)))
-          (t (error "Expected a .cql or .json library")))))
 
 (defun patient-hits (db plan patient count-p)
   "Search one pinned coding group and evaluate only this patient's rows."

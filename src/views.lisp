@@ -6,7 +6,7 @@
   reader (views nil) (catalog-revision 0) (lock (sb-thread:make-mutex :name "CQLbase live database")))
 
 (defstruct (materialization (:constructor %view (name query rows matches)))
-  name query rows matches source definition)
+  name query rows matches source definition libraries value-sets)
 
 (defgeneric restore-views (live))
 (defgeneric record-view-changes (live root frame slot deltas))
@@ -79,18 +79,24 @@
              (materialization-matches view))
             (t (copy-view-rows rows))))))
 
-(defun affected-patients (reader changes)
+(defun affected-patients (reader changes views)
   ;; For a correction, invalidate both the old and new subject, even if the
   ;; resource ID and all of its codings stayed the same.
-  (let ((ids (make-hash-table :test 'equal)))
+  (let ((ids (make-hash-table :test 'equal))
+        (types (loop for view in views
+                     append (expression-resource-types
+                             (prepared-query-expression (materialization-query view))))))
     (flet ((note (json)
              (when json
-               (let* ((record (parse-json json))
-                      (type (string-field record "resourceType"))
-                      (id (cond ((equal type "Patient") (string-field record "id"))
-                                ((member type '("Observation" "Condition") :test #'equal)
-                                 (patient-id (string-field (field record "subject") "reference"))))))
-                 (when id (setf (gethash id ids) t))))))
+               (let ((record (parse-document json)))
+                 (if (and (equal (j record "resourceType") "Medication")
+                          (member "Medication" types :test #'equal))
+                     (map-current-patients reader (database-counts reader)
+                       (lambda (id total)
+                         (declare (ignore total))
+                         (setf (gethash (copy-seq id) ids) t)))
+                     (let ((id (resource-patient record types)))
+                       (when id (setf (gethash id ids) t))))))))
       (dolist (change changes)
         (unless (eq :insert (resource-change-operation change))
           (note (get-resource reader (resource-change-key change))))
@@ -128,7 +134,7 @@ A failed candidate leaves the file and all materializations unchanged."
   (sb-thread:with-mutex ((live-database-lock live))
     (let* ((base (current-reader live))
            (pending (index-changes changes))
-           (ids (affected-patients base changes))
+           (ids (affected-patients base changes (live-database-views live)))
            (candidate nil) (deltas nil))
       (unwind-protect
            (let ((size

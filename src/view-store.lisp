@@ -3,7 +3,7 @@
 ;; The catalog is authoritative for registered CQL. Its rows are a derived
 ;; checkpoint. Writes to the underlying store can safely run ahead of it.
 ;; Bump this identity for any change to the meaning of an accepted expression.
-(defparameter *view-semantics* "CQLbase/scalar-1;FHIR/4.0.1;FHIRHelpers/4.0.1;terminology/literal-1")
+(defparameter *view-semantics* "CQLbase/scalar-2;FHIR/4.0.1;QICore/6.0.0;terminology/expansion-1")
 (defconstant +catalog-limit+ (* 64 1024 1024))
 
 (defun view-document (view)
@@ -11,7 +11,9 @@
     (maphash (lambda (id value) (setf (gethash id rows) (json-scalar value)))
              (materialization-rows view))
     (cql-object "name" (materialization-name view) "source" (materialization-source view)
-                "definition" (materialization-definition view) "rows" rows)))
+                "definition" (materialization-definition view) "rows" rows
+                "libraries" (coerce (materialization-libraries view) 'vector)
+                "valueSets" (coerce (materialization-value-sets view) 'vector))))
 
 (defun write-view-document (root document target stages)
   (let* ((path (merge-pathnames "views.tmp" root))
@@ -115,15 +117,23 @@
    rows)
   rows)
 
-(defun make-persistent-view (reader name source definition &optional cached)
+(defun make-persistent-view (reader name source definition &optional cached libraries value-sets)
   (unless (and (stringp name) (plusp (length name))) (error "Expected a view name"))
-  (let* ((query (prepare-cql source definition))
-         (rows (if cached (restored-rows reader query cached)
-                   (execute-query reader query :values t)))
+  ;; Checkpoints contain documents, never file paths supplied by the catalog.
+  (unless (and (every #'hash-table-p libraries) (every #'hash-table-p value-sets))
+    (error "Invalid embedded view dependencies"))
+  (let* ((query (prepare-cql source definition :libraries libraries :value-sets value-sets))
+         (rows (progn
+                 (unless (member (query-result-type query) '(:boolean :integer :null))
+                   (error "Only patient-local scalar views are supported"))
+                 (if cached (restored-rows reader query cached)
+                     (execute-query reader query :values t))))
          (matches (loop for value being the hash-values of rows count (eq t value)))
          (view (%view (copy-seq name) query rows matches)))
     (setf (materialization-source view) (copy-seq source)
-          (materialization-definition view) (copy-seq definition))
+          (materialization-definition view) (copy-seq definition)
+          (materialization-libraries view) libraries
+          (materialization-value-sets view) value-sets)
     view))
 
 (defmethod restore-views ((live live-database))
@@ -138,20 +148,25 @@
                for name = (gethash "name" item) do
                  (when (find-view live name) (error "Duplicate view ~S" name))
                  (push (make-persistent-view (live-database-reader live) name (gethash "source" item)
-                                             (gethash "definition" item) (and reuse (gethash "rows" item)))
+                                             (gethash "definition" item) (and reuse (gethash "rows" item))
+                                             (coerce (gethash "libraries" item) 'list)
+                                             (coerce (gethash "valueSets" item) 'list))
                        (live-database-views live)))
          (setf (live-database-views live) (nreverse (live-database-views live)))
          (unless reuse (save-views live frame (live-database-views live))))))
    :opening t))
 
-(defun materialize-cql (live name source definition)
+(defun materialize-cql (live name source definition &key libraries value-sets)
   "Register a durable view by name, CQL source text and definition. Return its patient count."
   (sb-thread:with-mutex ((live-database-lock live))
     (call-with-catalog
      live (lambda (frame doc)
             (declare (ignore doc))
             (when (find-view live name) (error "View ~S already exists" name))
-            (let* ((view (make-persistent-view (live-database-reader live) name source definition))
+            (let* ((view (make-persistent-view
+                          (live-database-reader live) name source definition nil
+                          (mapcar (lambda (item) (local-document item t)) libraries)
+                          (mapcar #'local-document value-sets)))
                    (views (cons view (live-database-views live))))
               (save-views live frame views)
               (setf (live-database-views live) views)

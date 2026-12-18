@@ -1,0 +1,17 @@
+# Python 3.12.3, Linux x86_64. Includes pandas for evaluate_measure().fetchdf().
+antlr4-python3-runtime==4.13.2
+duckdb==2.0.1
+fhir4ds-v2==0.0.30
+flexcache==0.3
+flexparser==0.4
+numpy==2.5.5
+orjson==3.13.0
+pandas==3.1.2
+Pint==0.26.2
+platformdirs==4.16.0
+pyarrow==26.0.1
+python-dateutil==2.9.0.post0
+pytz==2026.6
+PyYAML==6.0.5
+six==1.17.0
+typing_extensions==4.16.0

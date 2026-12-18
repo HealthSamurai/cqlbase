@@ -7,20 +7,6 @@
 ;; multibyte character, so row boundaries can be found without decoding.
 (defconstant +seek-block+ 16384)
 
-(deftype octets () '(simple-array (unsigned-byte 8) (*)))
-
-(defun read-exactly (fd block offset size)
-  "Fill the first SIZE octets of BLOCK. pread leaves the stream position alone."
-  (declare (type octets block) (type fixnum offset size))
-  (let ((done 0))
-    (declare (type fixnum done))
-    (sb-sys:with-pinned-objects (block)
-      (loop while (< done size) do
-        (let ((n (read-block-at fd (sb-sys:sap+ (sb-sys:vector-sap block) done)
-                                (- size done) (+ offset done))))
-          (unless (plusp n) (error "Cannot read posting at byte ~D" (+ offset done)))
-          (incf done n))))))
-
 (defun seek-key (patient)
   "The ID octets and the closing tab, or NIL if no imported row can hold this ID."
   (check-type patient string)

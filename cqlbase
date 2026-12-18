@@ -1,57 +1,26 @@
 #!/bin/bash
 set -euo pipefail
 root=$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)
-build=$root/build
-engine=$build/engine
-
-usage() {
-    echo 'Usage: cqlbase import DB FILE_OR_DIR...
-       cqlbase import-fhir DB BASE_URL [--page-size N] [--types Patient,Observation]
-       cqlbase import-parquet DB FILE.parquet... [--batch-rows N]
-       cqlbase inspect DB
-       cqlbase translate LIBRARY.cql
-       cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --patient Patient/id]' >&2
-    exit 2
-}
-
-scratch() {
-    work=$(mktemp -d -- "$1/.cqlbase.XXXXXXXX")
-    trap 'rm -rf -- "$work"' EXIT
-}
-
+engine=$root/build/engine
+# Optional network and Parquet adapters spool NDJSON to the native importer.
 case ${1:-} in
-    import|import-fhir|import-parquet)
-        (( $# >= 3 )) || usage
+    import-fhir|import-parquet)
+        if (( $# < 3 )); then
+            echo "Usage: cqlbase $1 DB SOURCE [OPTIONS]" >&2
+            exit 2
+        fi
         source=$1
         db=$2
         shift 2
-        if [[ -L $db || -d $db || ( -s $db && $(head -c 10 -- "$db") != "CQLbase/"[12]" " ) ]]; then
-            echo "Refusing to replace a non-snapshot or symbolic link: $db" >&2
-            exit 1
-        fi
-        scratch "$(dirname -- "$db")"
-        if [[ $source != import ]]; then
-            # Download or decode everything before the importer sees any of it.
-            "${CQLBASE_PYTHON:-python3}" -B "$root/scripts/sources/${source#import-}.py" \
-                "$work/source" "$@"
-            set -- "$work"/source/*.ndjson
-        fi
+        work=$(mktemp -d -- "$(dirname -- "$db")/.cqlbase.XXXXXXXX")
+        trap 'rm -rf -- "$work"' EXIT
+        "${CQLBASE_PYTHON:-python3}" -B "$root/scripts/sources/${source#import-}.py" \
+            "$work/source" "$@"
         unset CQLBASE_FHIR_AUTHORIZATION
-        totals=$("$engine" import "$work" "$@")
-        mv -fT -- "$work/snapshot" "$db"
-        echo "$totals"
+        "$engine" import "$db" "$work"/source/*.ndjson
         ;;
-    inspect)
-        (( $# == 2 )) || usage
-        exec "$engine" inspect "$2"
+    *)
+        unset CQLBASE_FHIR_AUTHORIZATION
+        exec "$engine" "$@"
         ;;
-    translate)
-        (( $# == 2 )) || usage
-        exec "$engine" translate "$2"
-        ;;
-    query)
-        (( $# >= 4 )) || usage
-        exec "$engine" query "${@:2}"
-        ;;
-    *) usage ;;
 esac

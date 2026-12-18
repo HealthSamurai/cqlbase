@@ -3,7 +3,7 @@
 ;; The handle pins one file descriptor. Nothing in a prepared query belongs
 ;; to a particular snapshot, so the same plan can run against another handle.
 (defstruct (database (:constructor %make-database (stream counts)))
-  stream counts
+  stream counts originals
   (lock (sb-thread:make-mutex :name "CQLbase snapshot"))
   (patients (make-hash-table :test 'equal))
   (groups (make-hash-table :test 'equal)))

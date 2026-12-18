@@ -107,15 +107,15 @@
         (setf (gethash "eventFilter" info) (describe-filter (getf group :where)))))
     info))
 
+(defun json-scalar (value)
+  (case value ((nil) 'yason:false) ((t) 'yason:true) (:null 'yason:null) (otherwise value)))
+
 (defun describe-expression (expr reads)
   "Keep scalar operators and links to the read list, including repeated uses."
   (let ((op (expression-op expr)))
     (case op
       (:read (cql-object "read" (position (expression-data expr) reads :test #'equal)))
-      (:literal (cql-object "literal"
-                            (case (expression-data expr)
-                              ((t) 'yason:true) ((nil) 'yason:false) (:null 'yason:null)
-                              (otherwise (expression-data expr)))))
+      (:literal (cql-object "literal" (json-scalar (expression-data expr))))
       (otherwise
        (let ((left (describe-expression (expression-left expr) reads))
              (right (expression-right expr)))

@@ -38,6 +38,8 @@
     (loop for phase in (append before after) for i from 0
           for root = (create-store (merge-pathnames (format nil "killed-~D/" i) work) '("tests/data"))
           for generation = (if (member phase before) 0 1) do
+      (with-live-database (live root :durable t)
+        (materialize-cql live "hit" (read-source "examples/Cohort.cql") "InInitialPopulation"))
       (with-store (pinned root)
         (kill-store-writer root phase)
         ;; Kill recovery itself before publishing the replacement checkpoint.
@@ -45,7 +47,12 @@
           (kill-store-writer root :checkpoint-synced))
         (check-recovered-store root generation)
         (check-recovered-store root generation)
-        (assert (= 10 (verify-database pinned))))
+        (assert (= 10 (verify-database pinned)))
+        (with-live-database (live root :durable t)
+          (with-store (fresh root)
+            (assert (equalp (view-result live "hit")
+                            (execute-query fresh (prepare-query "examples/Cohort.cql" "InInitialPopulation")
+                                           :values t))))))
       ;; Every recovered state must accept another write without replaying the old one.
       (with-store (db root) (apply-batch db (list (delete-resource "Observation/d1"))))
       (with-store (db root)

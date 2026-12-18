@@ -13,13 +13,17 @@ async function checkBenchmarks(page) {
   const data = await (await page.request.get('/assets/benchmarks.json')).json();
   const metric = page.getByLabel('Metric', {exact:true});
   const scenario = page.getByLabel('Scenario', {exact:true});
-  const dataset = page.getByLabel('Benchmark dataset');
+  const view = page.getByLabel('Compare', {exact:true});
+  const stat = page.getByLabel('Timing', {exact:true});
+  const sizeButton = n => page.locator('#sizes button[value="' + n + '"]');
+  const currentSize = () => page.locator('#sizes [aria-pressed=true]').getAttribute('value');
+  const selectSize = n => sizeButton(n).click();
   const chart = page.locator('#chart');
   assert.ok(data.cohorts[100000].workers.rocks && data.cohorts[100000].workers.duckdb);
   const columns = ['cqlbase', 'blaze', 'aidbox', 'fhir4ds'];
   assert.deepEqual(await page.locator('#columns th').allTextContents(),
     ['Test', 'Matches', 'CQLbase', 'Blaze', 'Aidbox', 'FHIR4DS']);
-  assert.equal(await dataset.inputValue(), '100000');
+  assert.equal(await currentSize(), '100000');
   assert.equal(await page.locator('#inspect').isVisible(), false);
   assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
   const open = (group, name) => page.locator('#' + group + ' [data-case="' + name + '"] button').click();
@@ -29,14 +33,14 @@ async function checkBenchmarks(page) {
     assert.ok(Math.abs(shown - expected) <= Math.max(0.000051, expected * 0.005), label);
   }
   for (const [size, report] of Object.entries(data.cohorts)) {
-    await dataset.selectOption(size);
+    await selectSize(size);
     assert.equal(await page.locator('#limits').isVisible(), Boolean(report.incomplete));
     assert.equal(await page.locator('#search [data-case]').count(), data.searches[size] ? 4 : 0);
     assert.equal(await page.locator('#cohort [data-case]').count(), 8);
     for (const [group, study] of [['cohort', report], ['search', data.searches[size]]]) {
       if (!study) continue;
       await open(group, 'original');
-      assert.equal(await metric.isVisible(), group === 'cohort');
+      assert.equal(await metric.isVisible(), true);
       for (const [name, query] of Object.entries(study.queries)) {
         await scenario.selectOption(name);
         const source = await page.locator('#cql').textContent();
@@ -73,8 +77,47 @@ async function checkBenchmarks(page) {
       near(await resourceRows.nth(1).locator('td').nth(i+1).textContent(), worker.database_bytes / 1048576, key + ' size');
     }
   }
-  await dataset.selectOption('100000');
+  await selectSize('1000000');
+  await view.selectOption('search');
+  assert.equal(await currentSize(), '100000');
+  assert.equal(await sizeButton('1000000').isDisabled(), true);
+  assert.equal(await page.locator('tbody').count(), 1);
+  assert.equal(await page.locator('#search [data-case]').count(), 4);
+  await stat.selectOption('first');
+  near(await page.locator('#search [data-case=original] td').nth(2).textContent(),
+    data.searches[100000].queries.original.samples_ns.blaze[0] / 1e6, 'first Blaze search');
+  await view.selectOption('blaze');
+  for (const [size, study] of Object.entries(data.measures)) {
+    await selectSize(size);
+    for (const timing of ['first', 'time']) {
+      await stat.selectOption(timing);
+      for (const [name, query] of Object.entries(study.queries)) {
+        const expected = timing === 'first' ? query.total_ms[0] : query.total_ms.slice(1).sort((a,b) => a-b)[3];
+        near(await page.locator('#blaze [data-case="' + name + '"] td').nth(2).textContent(),
+          expected, size + ' Blaze CQL ' + timing + ' ' + name);
+      }
+    }
+    await open('blaze', 'original');
+    await page.reload();
+    await page.locator('#inspect[open]').waitFor();
+    assert.equal(await currentSize(), size);
+    assert.equal(await view.inputValue(), 'blaze');
+    assert.equal(await chart.locator('circle').count(), 4);
+    await close();
+  }
+  await view.selectOption('resources');
+  assert.equal(await stat.isVisible(), false);
+  assert.equal(await page.locator('#resources tr:not(.band)').count(), 2);
+  await view.selectOption('point');
+  assert.equal(await currentSize(), '5000');
+  assert.equal(await page.locator('#sizes button:enabled').count(), 1);
+  await view.selectOption('cohort');
+  await selectSize('100000');
+  await stat.selectOption('first');
   await open('cohort', 'weight_high');
+  assert.equal(await metric.inputValue(), 'first');
+  near(await chart.locator('svg.cqlbase + strong').textContent(),
+    data.cohorts[100000].queries.weight_high.samples_ns.cqlbase[0] / 1e6, 'first CQLbase population');
   await metric.selectOption('rss');
   assert.equal(await chart.locator('rect').count(), 2);
   assert.match(await page.locator('#caption').textContent(), /complete process/);
@@ -86,17 +129,19 @@ async function checkBenchmarks(page) {
   assert.ok((await page.locator('#guide').textContent()).includes(data.cohorts[100000].queries.weight_high.ids_sha256));
   await page.keyboard.press('Escape');
   await close();
-  await dataset.selectOption('5000');
+  await view.selectOption('all');
+  await stat.selectOption('time');
+  await selectSize('5000');
   await open('point', 'weight_high');
   assert.match(await chart.textContent(), /10.52 µs/);
   assert.equal(await chart.locator('circle').count(), 2);
   assert.equal(await page.locator('#point [data-case=weight_high] td').nth(1).textContent(), '10.52');
   await close();
-  await dataset.selectOption('100000');
+  await selectSize('100000');
   await open('search', 'frequent');
   await page.reload();
   await page.locator('#inspect[open]').waitFor();
-  assert.equal(await dataset.inputValue(), '100000');
+  assert.equal(await currentSize(), '100000');
   assert.match(await page.locator('#caption').textContent(), /10 pages/);
   assert.match(await chart.textContent(), /Blaze.+Aidbox/);
   await close();
@@ -109,7 +154,7 @@ async function checkBenchmarks(page) {
   await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   assert.equal((await label.boundingBox()).x, left);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await dataset.selectOption('1000');
+  await selectSize('1000');
   await open('blaze', 'original');
   assert.equal(await page.locator('#blaze .best').count(), 0);
   assert.equal(await page.locator('#blaze [data-case=original] td').nth(2).textContent(), '128.7');

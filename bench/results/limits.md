@@ -29,7 +29,7 @@ We used [Cohort 1.0.0](../../examples/Cohort.cql), FHIR R4 and FHIRHelpers 4.0.1
 
 Before timing, [check_membership.py](../check_membership.py) checked all 4,000 patient answers per engine against independent [Patient and Observation data](../synthea/1000.json). It used CQLbase's individual evaluator and FHIR4DS population rows. It also checked the four CQLbase CLI counts. Every successful timed ID array matched the expected count and sorted ID hash without duplicates.
 
-Only listing IDs was timed. FHIR4DS computes Boolean rows and the adapter projects the IDs. The individual checks and counts have no paired latency claim. Negation, diagnosis with a missing test, and same-event numeric filtering are outside this build. The [extended query work](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/35) tracks them separately.
+Only listing IDs was timed. FHIR4DS computes Boolean rows and the adapter projects the IDs. The individual checks and counts have no paired latency claim. See the [later clinical build](clinical.md) for negation, diagnosis with a missing test and same-event numeric filtering.
 
 ## Reproduce
 

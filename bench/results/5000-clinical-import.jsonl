@@ -1,0 +1,1 @@
+{"sample": "run-1", "outcome": "ok", "exit_code": 0, "wall_ns": 61152299092, "max_rss_kib": 98088, "cgroup_peak_bytes": 1587900416, "database_bytes": 338984816, "index_bytes": null}

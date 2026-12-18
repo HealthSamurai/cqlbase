@@ -8,6 +8,8 @@ The first reference workflow uses five synthetic patients. Run it below or follo
 
 The [first paired benchmark](bench/results/README.md) compares CQLbase and FHIR4DS on 1,000 synthetic patients, including import cost, peak memory and the difference between source CQL and previously translated queries.
 
+The [5,000-patient run](bench/results/scale.md) also checks an integer result for every patient on a newer engine build. Separate runs cover [memory limits](bench/results/limits.md) and [clinical filters](bench/results/clinical.md). Each report identifies the exact engine revision tested.
+
 ## Run the reference test
 
 Run these commands from the repository root. The first run downloads dependencies from Maven Central and npm.

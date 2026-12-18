@@ -6,6 +6,8 @@ The design goal is to preserve any valid CQL result type. Boolean cohort members
 
 The first reference workflow uses five synthetic patients. Run it below or follow the [independent FHIR4DS check](bench/fhir4ds/README.md). These examples cover a subset of CQL.
 
+The [first paired benchmark](bench/results/README.md) compares CQLbase and FHIR4DS on 1,000 synthetic patients, including import cost, peak memory and the difference between source CQL and previously translated queries.
+
 ## Run the reference test
 
 Run these commands from the repository root. The first run downloads dependencies from Maven Central and npm.

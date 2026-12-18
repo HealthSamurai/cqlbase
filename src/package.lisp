@@ -3,6 +3,7 @@
   (:export #:import-database #:get-resource #:export-resources #:verify-database
            #:insert-resource #:replace-resource #:delete-resource #:apply-batch #:stale-snapshot
            #:open-live-database #:close-live-database #:with-live-database #:materialize-query #:view-result
+           #:create-store #:open-store #:with-store #:database-generation
            #:open-database #:close-database #:with-database
            #:compile-cql #:prepare-cql #:cql-error #:cql-error-message #:cql-error-line #:cql-error-column
            #:prepare-query #:prepare-query-json #:query-result-type #:execute-query #:explain-query

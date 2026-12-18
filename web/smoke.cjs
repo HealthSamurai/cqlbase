@@ -17,6 +17,8 @@ async function checkBenchmarks(page) {
   const chart = page.locator('#chart');
   for (const [size, report] of Object.entries(data.cohorts)) {
     await dataset.selectOption(size);
+    assert.equal(await chart.locator('circle').count(), Object.keys(report.workers).length);
+    assert.equal(await page.locator('#limits').isVisible(), Boolean(report.incomplete));
     assert.equal(await page.locator('#cases tr').count(), 8);
     for (const [name, query] of Object.entries(report.queries)) {
       await scenario.selectOption(name);
@@ -45,11 +47,32 @@ async function checkBenchmarks(page) {
   await page.getByRole('button', {name:'One patient'}).click();
   assert.equal(await dataset.inputValue(), '5000');
   assert.match(await chart.textContent(), /10.52 µs/);
-  await page.getByRole('button', {name:'Blaze HTTP'}).click();
+  await page.getByRole('button', {name:'Aidbox & Blaze'}).click();
+  assert.equal(await dataset.inputValue(), '1000');
+  assert.equal(await page.locator('#cases tr').count(), 4);
+  assert.equal(await metric.isVisible(), false);
+  for (const [name, query] of Object.entries(data.search.queries)) {
+    await scenario.selectOption(name);
+    const request = (await page.locator('#cql').textContent()).replace(/\n +/g, '');
+    assert.equal(request, 'GET /fhir' + decodeURIComponent(query.path));
+    for (const [key, runs] of Object.entries(query.samples_ns)) {
+      const expected = runs.slice(2).sort((a,b) => a-b)[3] / 1e6;
+      const shown = parseFloat(await chart.locator('svg.' + key + ' + strong').textContent());
+      assert.ok(Math.abs(shown - expected) < Math.max(0.000051, expected * 0.005), key + ' HTTP ' + name);
+    }
+  }
+  await scenario.selectOption('original');
+  await page.reload();
+  await page.locator('#report').waitFor();
+  assert.match(await chart.textContent(), /Blaze.+Aidbox/);
+  await page.setViewportSize({width:375,height:820});
+  assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.getByRole('button', {name:'Blaze CQL'}).click();
   assert.equal(await dataset.inputValue(), '1000');
   assert.equal(await page.locator('#cases tr').count(), 4);
   assert.equal(await page.locator('.best').count(), 0);
   assert.match(await chart.textContent(), /128.7 ms/);
+  await page.setViewportSize({width:1280,height:840});
   await page.getByRole('button', {name:'Population',exact:true}).click();
   await dataset.selectOption('1000');
   await page.getByRole('button', {name:'Calcium ≥ 10 mg/dL in 2025'}).click();

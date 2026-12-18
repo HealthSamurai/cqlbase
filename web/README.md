@@ -15,7 +15,7 @@ The editor expects the supplied three-line header, Patient context and a final d
 
 ## Architecture
 
-The [benchmark page](../bench/dashboard/README.md) uses local static assets. The asset build verifies the samples and packages the separate point and HTTP studies. The measured engines run offline. Serving the page requires no RocksDB, FHIR4DS or Blaze installation. On a fixture-only deployment the console has no Synthea dataset for replaying a query.
+The [benchmark page](../bench/dashboard/README.md) uses local static assets. **Aidbox & Blaze** shows the same four [FHIR searches](../bench/dashboard/servers.md) on those servers and a benchmark-only CQLbase adapter. **Try equivalent CQL** opens the corresponding predicate in the console. **Blaze CQL** shows a separate measure evaluation with List retrieval. The build verifies the samples and packages the studies. Serving the page requires no RocksDB, FHIR4DS, Aidbox or Blaze installation. On a fixture-only deployment the console has no Synthea dataset for replaying a query.
 
 SBCL serves HTML through Hunchentoot and CL-WHO. HTMX requests the result, filtered rows and patient detail. The small browser script handles editing, highlighting, keyboard shortcuts, copy and dialogs. Health Samurai's Aidbox UI supplies the [design tokens](tokens.css). Inter, JetBrains Mono and Lucide are served locally. No React runtime or frontend build framework is used.
 

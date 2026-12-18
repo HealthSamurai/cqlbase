@@ -1,6 +1,10 @@
 # CQLbase
 
-CQLbase is a research project exploring how to query local FHIR R4 data with Clinical Quality Language (CQL). This repository currently contains a reference query, five synthetic patients, and an independent test of the expected results. The CQLbase engine and performance benchmarks are still to come.
+CQLbase is a research project building a general-purpose, embeddable FHIR-native database with Clinical Quality Language (CQL) as its primary query language.
+
+The design goal is to preserve any valid CQL result type. Boolean cohort membership is the first use case. For example, `exists [Observation]` answers whether a patient has any observations, while [`Count([Observation])`](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/45) returns the number of observations for that patient. A patient with no observations gets `false` for the first expression and the integer `0` for the second.
+
+The first reference workflow uses five synthetic patients. Run it below or follow the [independent FHIR4DS check](bench/fhir4ds/README.md). These examples cover a subset of CQL.
 
 ## Run the reference test
 

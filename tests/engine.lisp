@@ -24,4 +24,21 @@
       (assert (zerop (length (cohort db absent))))
       (assert (zerop (cohort-count db absent)))
       (assert (not (evaluate-patient db absent "A"))))))
+;; A posting begins just before the block boundary, another ends exactly on it.
+;; Repeated IDs, a longer ID with the same prefix and oversized UTF-8 payloads
+;; must behave exactly like the ordinary per-event reader.
+(let* ((work (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*)))
+       (path (merge-pathnames "postings" work))
+       (long-id (make-string 64 :initial-element #\Z)))
+  (with-open-file (out path :direction :output :external-format :utf-8)
+    (format out "A~C~A~%" #\Tab (make-string (- 65536 4) :initial-element #\x))
+    (format out "AA~C~A~%" #\Tab (make-string (- 65536 4) :initial-element #\y))
+    (format out "AA~C~A~%" #\Tab (make-string 80000 :initial-element #\λ))
+    (format out "~A~Cevent~%~A~Cother~%ZZZ~Cnext-group~%" long-id #\Tab long-id #\Tab #\Tab))
+  (with-open-file (db path :external-format :utf-8)
+    (let ((ids nil))
+      (map-posting-ids db 0 5 (lambda (id) (push id ids)))
+      (assert (equal (nreverse ids) (list "A" "AA" long-id))))
+    (assert (handler-case (progn (map-posting-ids db 0 7 #'identity) nil)
+              (error () t)))))
 (write-line "ELM and snapshot tests passed")

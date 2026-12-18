@@ -1,27 +1,43 @@
 (in-package #:cqlbase)
 
 ;; Yason 0.7.6 accepts trailing commas, duplicate keys and trailing input.
-;; Check the whole document with Jansson before decoding fields in Lisp.
+;; Parse FHIR once with Jansson. Only ELM needs a complete Lisp tree.
 (sb-alien:load-shared-object "libjansson.so.4")
 (sb-alien:define-alien-routine ("json_loads" json-loads) sb-sys:system-area-pointer
   (text sb-alien:c-string) (flags sb-alien:unsigned-long) (error sb-sys:system-area-pointer))
 (sb-alien:define-alien-routine ("json_delete" json-delete) sb-alien:void
   (object sb-sys:system-area-pointer))
 
-(defun parse-document (text)
+(sb-alien:define-alien-routine ("json_object_get" json-get) sb-sys:system-area-pointer
+  (object sb-sys:system-area-pointer) (key sb-alien:c-string))
+(sb-alien:define-alien-routine ("json_array_size" json-size) sb-alien:unsigned-long
+  (array sb-sys:system-area-pointer))
+(sb-alien:define-alien-routine ("json_array_get" json-at) sb-sys:system-area-pointer
+  (array sb-sys:system-area-pointer) (index sb-alien:unsigned-long))
+(sb-alien:define-alien-routine ("json_string_value" json-string) sb-alien:c-string
+  (value sb-sys:system-area-pointer))
+
+(defun parse-resource (text)
   (when (find #\Nul text) (error "NUL in JSON input"))
   (let ((object (json-loads text 1 (sb-sys:int-sap 0)))) ; JSON_REJECT_DUPLICATES
     (when (zerop (sb-sys:sap-int object))
       (error "Invalid JSON document or duplicate key"))
-    (json-delete object))
+    object))
+
+(defun parse-document (text)
+  (json-delete (parse-resource text))
   (yason:parse text :json-arrays-as-vectors t :json-nulls-as-keyword t
                     :json-booleans-as-symbols t))
 
 (defstruct totals (patients 0) (observations 0) (codings 0) (skipped 0))
 
 (defun field (object name)
-  (unless (hash-table-p object) (error "Expected an object containing ~A" name))
-  (or (gethash name object) (error "Missing ~A" name)))
+  (let ((value (json-get object name)))
+    (when (zerop (sb-sys:sap-int value)) (error "Missing ~A" name))
+    value))
+
+(defun string-field (object name)
+  (or (json-string (field object name)) (error "~A must be a string" name)))
 
 (defun token (text name)
   (unless (and (stringp text) (plusp (length text))
@@ -43,21 +59,22 @@
 
 (defun import-resource (resource rows counts)
   "Emit sortable keys for validation and one posting per original Coding."
-  (let ((type (token (field resource "resourceType") "resourceType")))
+  (let ((type (token (string-field resource "resourceType") "resourceType")))
     (cond
       ((equal type "Patient")
-       (format rows "P~A~%" (check-id (field resource "id")))
+       (format rows "P~A~%" (check-id (string-field resource "id")))
        (incf (totals-patients counts)))
       ((equal type "Observation")
-       (let ((id (check-id (field resource "id")))
-             (patient (patient-id (field (field resource "subject") "reference")))
+       (let ((id (check-id (string-field resource "id")))
+             (patient (patient-id (string-field (field resource "subject") "reference")))
              (codings (field (field resource "code") "coding")))
-         (unless (and (vectorp codings) (not (stringp codings)) (plusp (length codings)))
+         (unless (plusp (json-size codings))
            (error "Expected a non-empty Observation.code.coding array"))
          (format rows "O~A~%P~A~C~A~%" id patient #\Tab id)
-         (loop for coding across codings
-               for system = (token (field coding "system") "Coding.system")
-               for code = (token (field coding "code") "Coding.code")
+         (loop for i below (json-size codings)
+               for coding = (json-at codings i)
+               for system = (token (string-field coding "system") "Coding.system")
+               for code = (token (string-field coding "code") "Coding.code")
                do (format rows "X~A~C~A~C~A~C~A~%" system #\Tab code #\Tab patient #\Tab id)
                   (incf (totals-codings counts)))
          (incf (totals-observations counts))))
@@ -68,7 +85,9 @@
     (flet ((consume (input)
              (loop for line = (progn (incf line-number) (read-line input nil))
                    while line
-                   do (import-resource (parse-document line) rows counts))))
+                   do (let ((resource (parse-resource line)))
+                        (unwind-protect (import-resource resource rows counts)
+                          (json-delete resource))))))
       (handler-case
           (if (uiop:string-suffix-p path ".gz")
               (uiop:run-program (list "gzip" "-dc" "--" path)

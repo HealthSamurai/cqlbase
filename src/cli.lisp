@@ -27,6 +27,10 @@
       (destructuring-bind (command &rest arguments) (cdr sb-ext:*posix-argv*)
         (cond ((equal command "import")
                (report-counts (create-snapshot (first arguments) (rest arguments))))
+              ((equal command "translate")
+               (destructuring-bind (path) arguments
+                 (write-line (with-output-to-string (out)
+                               (yason:encode (compile-cql (read-source path)) out)))))
               ((equal command "query") (apply #'query arguments))
               ((equal command "inspect")
                (with-open-file (db (sb-ext:parse-native-namestring (first arguments)))

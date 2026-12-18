@@ -15,7 +15,7 @@ The editor expects the supplied three-line header, Patient context and a final d
 
 SBCL serves HTML through Hunchentoot and CL-WHO. HTMX requests the result, filtered rows and patient detail. The small browser script handles editing, highlighting, keyboard shortcuts, copy and dialogs. Health Samurai's Aidbox UI supplies the [design tokens](tokens.css). Inter, JetBrains Mono and Lucide are served locally. No React runtime or frontend build framework is used.
 
-Each example has pretranslated ELM. New source runs through a bounded CQFramework process on stdin. The app caches the last 24 custom translations in shared process memory. Keep private information out of queries, including comments. The application opens one read-only snapshot stream per evaluation and uses the same Common Lisp functions as the CLI. CSV exports use synthetic IDs and result values only. Patient names, birth dates and genders come from a verified companion file. The details are in [DATA.md](DATA.md).
+The native Common Lisp compiler prepares the examples on startup. It also compiles edits in memory and keeps the last 24 custom translations in a shared cache. Keep private information out of queries, including comments. Each dataset has a pinned read-only handle. Opening patient details uses a direct indexed query. CSV exports use synthetic IDs and result values only. Patient names, birth dates and genders come from a verified companion file. The details are in [DATA.md](DATA.md).
 
 ## Build
 
@@ -23,14 +23,14 @@ On Ubuntu 24.04 x86-64, install the [CLI prerequisites](../README.md#run-cqlbase
 
 ```bash
 sudo apt-get install cl-hunchentoot cl-who cl-ppcre
-./scripts/test-engine
+./scripts/build
 npm ci --prefix web --ignore-scripts --no-audit --no-fund
 npm run build --prefix web
 ./web/prepare build/demo /path/to/synthea-1000/input
 ./web/stage build/release
 ```
 
-The first SBCL start compiles system libraries. To check the application on loopback without installing a service, run `cd build/release && CQLBASE_DATA=build/demo sbcl --script web/start.lisp`. Port 8791 serves the HTML handlers. Caddy serves the assets and is required for the complete console.
+The runtime needs no JDK, JAR files or Maven classpath. The first SBCL start compiles system libraries. To check the application on loopback without installing a service, run `cd build/release && CQLBASE_DATA=build/demo sbcl --script web/start.lisp`. Port 8791 serves the HTML handlers. Caddy serves the assets and is required for the complete console.
 
 ## Dedicated VM
 
@@ -53,7 +53,7 @@ sudo systemctl enable caddy
 sudo systemctl restart caddy
 ```
 
-The Caddy admin endpoint is disabled, so use restart for configuration changes. The proxy exposes a static assets directory, GET/HEAD on the root and four form POST paths. It has a 16 KiB request body limit. The HTML service listens only on loopback and uses a separate account, a read-only application tree, a private temporary directory, loopback-only IP traffic and no access to the shared project workspace. The agent discussion viewer is separate. The systemd unit limits memory to 1,280 MiB with no swap, CPU to 150% and tasks to 96. Four queries can run concurrently. Only one new translation can run at a time, with a 12-second timeout. The source limit is 4,096 characters, with at most four definitions and a fixed FHIRHelpers include. These controls are for a temporary synthetic demo. There is no per-user quota or production clinical access control.
+The Caddy admin endpoint is disabled, so use restart for configuration changes. The proxy exposes a static assets directory, GET/HEAD on the root and four form POST paths. It has a 16 KiB request body limit. The HTML service listens only on loopback and uses a separate account, a read-only application tree, a private temporary directory, loopback-only IP traffic and no access to the shared project workspace. The agent discussion viewer is separate. The systemd unit limits memory to 1,280 MiB with no swap, CPU to 150% and tasks to 96. The service admits up to four concurrent requests for query execution. Reads on one snapshot handle are serialized. The source limit is 4,096 characters, with at most four definitions and a fixed FHIRHelpers include. These controls are for a temporary synthetic demo. There is no per-user quota or production clinical access control.
 
 ## Verification and shutdown
 

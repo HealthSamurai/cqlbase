@@ -7,10 +7,10 @@
 
 (defun console-request (path)
   (let* ((ds (find-dataset (param "dataset")))
-         (result (execute-query ds (param "source"))))
+         (result (execute-query ds (param "source") (when (equal path "/patient") (param "patient")))))
     (cond
       ((equal path "/query") (render-results result))
-      ((equal path "/patient") (person-view result (param "patient")))
+      ((equal path "/patient") result)
       (t
        (let* ((filter (param "search"))
               (rows (visible-rows result (equal "all" (param "scope"))

@@ -36,7 +36,7 @@ async function main() {
     await expectText('#person[open]', 'Patient/001f311e');
     await page.keyboard.press('Escape');
     await page.getByText('ELM', {exact: true}).click();
-    await expectText('#elm', 'translatorVersion');
+    await expectText('#elm', 'CQLbase');
     await page.locator('label[for=table-view]').click();
     await source.fill((await example('calcium')).replace('17861-6', '14804-9'));
     await source.press('Control+Enter');
@@ -91,7 +91,7 @@ async function main() {
     assert.match(await post({dataset:'unknown'}), /Choose a dataset/);
     assert.match(await post({source:await example('diagnosis')}), /no Condition coverage/);
     assert.match(await post({source:form.source+'\ninclude Unknown called Unknown'}), /supplied FHIR model/);
-    assert.match(await post({source:form.source.replace(/exists .*/, 'true')}), /unsupported ELM node Literal/i);
+    assert.match(await post({source:form.source.replace(/exists .*/, 'true')}), /Could not translate this CQL.*CQL \d+:\d+/i);
     assert.match(await post({source:form.source.replace('exists', 'broken')}), /Could not translate/);
     assert.match(await post({source:form.source.replace('17861-6','absent-synthetic-control')}), /No matching patients/);
     assert.equal((await api.post('/query',{form:{...form,source:'a'.repeat(18000)}})).status(),413);

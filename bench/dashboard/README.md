@@ -25,6 +25,10 @@ For one patient, [FHIR4DS](lookup.py) receives `patient_ids=[id]` and reads a te
 
 The initial Aidbox run at 1M spent over seven minutes on one DISTINCT query. A CPU profile showed most samples in PostgreSQL tuple hash iteration. We stopped that attempt and repeated both groups from the start on the same loaded database with `enable_hashagg=off`, `work_mem=128MB`, `max_parallel_workers_per_gather=0` and `jit=off`. This let PostgreSQL use the existing subject index to deduplicate rows in order. Other sizes used PostgreSQL defaults. No measured SQL or server data from the earlier arm64 experiments enters the main comparison. Individual answers come from an [independent scan of the export](subject.py). Every population sample must match the independent count and SHA-256 digest of sorted unique IDs. Empty matches, false answers and failures remain distinct.
 
+The first 1M Blaze population run stopped when the kernel killed the JVM at the group memory limit. The benchmark reader then failed while reading the exited process’s RSS. We reran the group from the start on the same loaded store. The runner releases each checked ID list before requesting the next one. If the JVM exits, the runner records the failed case, starts a new server on the same store and continues. It reports an out-of-memory failure only when the cgroup kill counter increases. The failed case has no ranked timings.
+
+For the 90 kg query, see the [separate comparison with handwritten ClickHouse SQL](weight/README.md). It tests the ID list and the playground chart independently.
+
 ## Earlier prepared population comparison
 
 The population runs use the engine at `e2f7efe` on the [shared Linux host](../results/README.md#reproduce). The [driver](run.py) is from `170e08c` for populations up to 100,000 and `278b025` for one million. It runs four processes sequentially, each pinned to CPU 3 under its own 3,584 MiB cgroup with swap off. Synthetic data generation on another CPU and OS file caches can affect timings. There is one process per reader and dataset. Do not interpret small differences as a stable ranking.

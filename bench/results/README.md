@@ -25,6 +25,8 @@ Both systems read the same [Patient and Observation files](../synthea/1000.json)
 
 ## Second run and direct SQL control
 
+The [memory limit sweep](limits.md) reuses the saved databases from the second run. It covers three enforced limits, two out-of-memory failures and four different code frequencies.
+
 A [second run](1000-rerun.csv) from a clean archive with the paired script produced the same cohorts in all 42 ID arrays. Median source CQL took 1.934 vs 3.673 s, saved ELM / SQL took 32.77 vs 3,548 ms, and import plus first query took 30.31 vs 26.76 s. The time and cgroup peak ratios for the saved paths were 108.29× and 35.62×. The two runs are separate observations on the same host.
 
 The [direct DuckDB control](../duckdb/README.md) shows why the choice of baseline matters. Querying typed columns with handwritten SQL took 167 ms including Python startup and just 8.5 ms inside the connected process. Loading this projection took 755 ms. This control supports no CQL. It strongly motivates a closer look at ingestion and startup before attributing the CLI difference to the core evaluator.

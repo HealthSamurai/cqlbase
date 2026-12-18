@@ -277,7 +277,7 @@ class SpoolTest(unittest.TestCase):
             tmp = pathlib.Path(tmp)
             pretty = text.replace(',"', ',\r\n  "')
             sample = write_parquet(tmp / "x.parquet", [pretty])
-            subprocess.run([sys.executable, "-B", ROOT / "scripts/sources/parquet.py",
+            subprocess.run(["sbcl", "--script", ROOT / "scripts/sources/parquet.lisp",
                             tmp / "parquet", sample], check=True, capture_output=True)
             spooled = (tmp / "parquet/0001-x.parquet.ndjson").read_text("utf-8")
             self.assertEqual(spooled, text.replace(',"', ',    "') + "\n")
@@ -285,7 +285,7 @@ class SpoolTest(unittest.TestCase):
             page = ('{"resourceType":"Bundle","type":"searchset","total":1,"entry":[{"resource":'
                     + text + "}]}").encode()
             with Endpoint({"Observation": []}, lambda *_: page) as server:
-                subprocess.run([sys.executable, "-B", ROOT / "scripts/sources/fhir.py",
+                subprocess.run(["sbcl", "--script", ROOT / "scripts/sources/fhir.lisp",
                                 tmp / "fhir", server.base, "--types", "Observation"],
                                check=True, capture_output=True)
             spooled = (tmp / "fhir/Observation.ndjson").read_text("utf-8")
@@ -363,11 +363,10 @@ class ParquetTest(SourceTest):
         self.reject("not a regular file", "import-parquet", self.tmp)
         self.reject("No patients imported", "import-parquet",
                     write_parquet(self.tmp / "empty.parquet", []))
-        stub = self.tmp / "python"
-        stub.write_text(f"#!/bin/sh\nexec '{sys.executable}' -S \"$@\"\n")
-        stub.chmod(0o755)
-        self.reject("needs pyarrow", "import-parquet", broken,
-                    environment={"CQLBASE_PYTHON": str(stub)})
+        # Production adapters must not need a Python interpreter or pyarrow.
+        valid = write_parquet(self.tmp / "native.parquet")
+        self.succeed("import-parquet", self.dbs / "native.db", valid,
+                     environment={"CQLBASE_PYTHON": "/does/not/exist"})
 
 
 if __name__ == "__main__":

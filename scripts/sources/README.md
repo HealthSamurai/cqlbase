@@ -2,7 +2,7 @@
 
 Both commands write the source to temporary NDJSON beside the database, then run the same importer as `cqlbase import`. The database is replaced only after the whole source has been read and imported. On failure, the previous database stays unchanged and the temporary files are removed. Allow disk space for the uncompressed resources in addition to the importer's own temporary files.
 
-The commands use `python3`, or the interpreter in `CQLBASE_PYTHON`. FHIR import needs only the standard library. Parquet import needs [pyarrow](requirements.txt).
+Both commands run Common Lisp scripts in SBCL. FHIR search uses the system `libcurl.so.4` and the engine's strict JSON reader. The [Parquet decoder](parquet.md) reads one dictionary and one data page at a time. On Ubuntu 24.04 install `libcurl4t64 zlib1g libbrotli1 libzstd1` alongside the engine prerequisites. Python and pyarrow are needed only to create test files and run the independent tests.
 
 ```sh
 python3 -m venv .venv
@@ -39,7 +39,7 @@ unset CQLBASE_FHIR_AUTHORIZATION
 
 ### Completeness
 
-The import stops on any status other than 200, an incomplete or invalid response, a Bundle that is not a `searchset`, an unexpected resource, an error outcome, a page loop or a page over 64 MiB. It does not retry. If the server states a total, it must stay the same on every page and match the number of resources received. The importer rejects repeated IDs. Without a total, a warning says that completeness is unchecked.
+The import stops on any status other than 200, an incomplete or invalid response, a Bundle that is not a `searchset`, an unexpected resource, an error outcome, a page loop or a page over 64 MiB. There is no application-level retry. Libcurl can reconnect if a reused connection closes. If the server states a total, it must stay the same on every page and match the number of resources received. The importer rejects repeated IDs. Without a total, a warning says that completeness is unchecked.
 
 **A paginated search is not a consistent snapshot.** Resources can change between pages and between types. The checks above catch some changes, but not all. For example, one deletion and one insertion leave the total unchanged, and an Observation can be updated after its page was read. Import while the server is not being written to, or use an export with snapshot guarantees.
 
@@ -59,7 +59,7 @@ Each file must have exactly one column:
 
 The column may be declared optional. Any other layout is rejected with a list of its columns. This includes flat views, nested columns, unannotated binary and files with additional columns. Select the resource column into a new file first. Rows may be in any order and may mix resource types. Inputs are local files, not directories or URLs.
 
-Rows are decoded in batches of 256, or `--batch-rows N`. An error names the file and row. Errors from the importer name a temporary file such as `0001-export.parquet.ndjson:6`, where 6 is the row number in the first input.
+The reader streams rows individually. `--batch-rows N` groups progress counts into batches of 256 by default. An error names the file and row. Errors from the importer name a temporary file such as `0001-export.parquet.ndjson:6`, where 6 is the row number in the first input.
 
 Create a sample of ten rows in three row groups from the test fixture:
 
@@ -82,14 +82,13 @@ The comparison imports the same five patients and five Observations from each so
 
 | Source | Import, median s | Import, peak MiB | Query, median s | Query, peak MiB |
 | --- | ---: | ---: | ---: | ---: |
-| NDJSON | 0.037 | 30.1 | 0.059 | 33.9 |
-| gzip NDJSON | 0.055 | 34.2 | 0.057 | 33.9 |
-| FHIR search (local) | 0.150 | 30.1 | 0.028 | 33.9 |
-| Parquet | 0.301 | 74.1 | 0.025 | 33.9 |
-| [Live Aidbox](../../bench/aidbox/README.md) | 1.23 (one import) | 30.1 | 0.015 | 33.3 |
+| NDJSON | 0.017 | 30.5 | 0.010 | 19.9 |
+| gzip NDJSON | 0.017 | 30.5 | 0.011 | 20.0 |
+| FHIR search (local) | 0.399 | 100.4 | 0.010 | 20.0 |
+| Parquet | 0.286 | 86.5 | 0.010 | 20.0 |
 
-The live check used a separate host over an SSH tunnel, page size two, and one timed import. The ten queries used saved ELM after disconnecting. GNU time rounded individual samples to hundredths of a second. The server and tunnel are outside the process memory measurements.
+The [historical live Aidbox check](../../bench/aidbox/README.md) used the earlier Python adapter. The SBCL run above exercised local paginated HTTP.
 
 Peak memory is the resident size of the largest single process, not the sum of concurrent processes. It excludes the test HTTP server. With ten resources, the times mostly reflect process startup and say nothing about throughput.
 
-In a separate check, the Parquet reader peaked at 84 MiB for both 10,000 and 100,000 rows of about 1 KB, each in one row group. The larger file was 102 MB. FHIR import keeps one page in memory.
+In a separate check, the Parquet reader peaked at 87 MiB for both 10,000 and 100,000 rows of about 1 KB, each in one row group. FHIR import keeps one page in memory.

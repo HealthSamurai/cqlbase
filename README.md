@@ -100,6 +100,8 @@ See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment
 
 ## Research results
 
+The [open-database benchmark](bench/resident/scan.md) checks prepared queries against FHIR4DS and direct DuckDB SQL. Skipping event payloads on unfiltered code lookups reduced the median time for 677 matching IDs from 14.14 ms to 0.77 ms on 5,000 patients. These measurements exclude startup and translation.
+
 The indexed CLI handles the [clinical query subset](#clinical-queries). The [separate CMS130 experiment](bench/qi/README.md) runs four original group definitions in SBCL on pinned inputs. It matched 256 of 256 group values on 64 synthetic cases, plus 64 values on 16 edge cases. The regular CLI does not execute this measure.
 
 - [Clinical reference checks](bench/cms130/README.md), [PostgreSQL](bench/cms130-sql/README.md) and [live Aidbox](bench/aidbox/README.md) document the comparisons. The live example needed a dependency fix. The SQL was unchanged.

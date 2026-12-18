@@ -31,19 +31,10 @@
       <div class="filter">
         <div class="choice"><span>Patients</span><div id="sizes" role="group" aria-label="Patients"></div></div>
         <label class="choice">Compare
-          <span class="picker"><select id="view" aria-label="Compare">
-            <option value="all">All tests</option>
-            <option value="search">FHIR search</option>
-            <option value="cohort">Population CQL</option>
-            <option value="blaze">Blaze CQL</option>
-            <option value="point">One patient</option>
-            <option value="resources">Memory &amp; storage</option>
-          </select><svg><use href="icons.svg#chevron-down"/></svg></span>
-        </label>
-        <label class="choice" id="stat-picker">Timing
-          <span class="picker"><select id="stat" aria-label="Timing">
-            <option value="time">Warm median</option>
-            <option value="first">First pass</option>
+          <span class="picker"><select id="stat" aria-label="Compare">
+            <option value="time">Warm time</option>
+            <option value="first">Cold time</option>
+            <option value="rss">Peak memory</option>
           </select><svg><use href="icons.svg#chevron-down"/></svg></span>
         </label>
       </div>
@@ -62,9 +53,11 @@
           </table>
         </div>
         <p id="limits" hidden></p>
-        <p id="note"><span id="fastest"><span class="key">Fastest</span> Lowest time in the row</span> <span class="dash">—</span> No measurement <span class="hint" id="hint">Select a test for the query, versions and timing range.</span></p>
+        <p id="note"><span id="fastest"><span class="key">Fastest</span> Lowest time in the row</span>
+          <span class="dash">—</span> No measurement
+          <span class="dash">N/A</span> Different interface
+          <span class="hint">Select a test for details.</span></p>
       </section>
-      <p id="availability"></p>
     </div>
   </main>
   <dialog id="inspect" aria-labelledby="test-title">
@@ -81,9 +74,9 @@
             </label>
             <label class="picker">
               <select id="metric" aria-label="Metric">
-                <option value="time">Median time</option>
-                <option value="first">First pass</option>
-                <option value="rss">Peak RSS</option>
+                <option value="time">Warm time</option>
+                <option value="first">Cold time</option>
+                <option value="rss">Peak memory</option>
                 <option value="disk">Storage</option>
               </select>
               <svg><use href="icons.svg#chevron-down"/></svg>

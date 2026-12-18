@@ -1,5 +1,7 @@
 # Filtering one Observation by date and quantity
 
+> Historical results for the revisions below. The current [Lisp reader](../../src/json.lisp) replaces Jansson. New imports preserve the source digits of quantities, so serialized bytes and numeric filter timings can differ.
+
 A code lookup alone skips the event payload. These queries need a date and sometimes a numeric value from the **same Observation**. The baseline uses engine `70eb019` and [the comparison scripts](https://github.com/HealthSamurai/hackathon2026-cqlbase/tree/a287a13/bench/resident) from `a287a13`. The two revisions have identical engine source.
 
 ## Baseline on 5,000 synthetic patients

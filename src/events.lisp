@@ -49,22 +49,10 @@
       (error "Unsupported nonnegative decimal ~S" text))
     (/ (parse-integer digits) (expt 10 scale))))
 
-;; Jansson's F format checks for an integer or real before extracting a double.
-(sb-alien:define-alien-routine ("json_unpack" unpack-number) sb-alien:int
-  (value sb-sys:system-area-pointer) (format sb-alien:c-string) (number sb-alien:double :out))
-(sb-alien:define-alien-routine ("json_null" json-null) sb-sys:system-area-pointer)
-(sb-alien:define-alien-routine ("json_loadb" json-load-buffer) sb-sys:system-area-pointer
-  (bytes sb-sys:system-area-pointer) (size sb-alien:unsigned-long)
-  (flags sb-alien:unsigned-long) (error sb-sys:system-area-pointer))
-
 (defun read-quantity (row start end)
-  ;; Jansson consumes the bounded UTF-8 field directly. As in parse-resource,
-  ;; reject duplicate keys and keep the returned object only during evaluation.
-  (let ((object (sb-sys:with-pinned-objects (row)
-                  (json-load-buffer (sb-sys:sap+ (sb-sys:vector-sap row) start)
-                                    (- end start) 1 (sb-sys:int-sap 0)))))
-    (when (zerop (sb-sys:sap-int object)) (error "Invalid quantity JSON in snapshot"))
-    object))
+  (handler-case (values (parse-json (sb-ext:octets-to-string row :external-format :utf-8
+                                                                 :start start :end end)))
+    (error () (error "Invalid quantity JSON in snapshot"))))
 
 (defun ascii-field (row start end)
   "Patient IDs and full timestamps are ASCII. Allocate the exact field length."
@@ -83,13 +71,13 @@
   (let* ((event (1+ patient-end))
          (date (position 9 row :start event :end end))
          (payload (and date (position 9 row :start (1+ date) :end end)))
-         (quantity nil))
-    (labels ((field-value (key)
+         (quantity :unread))
+    (labels ((field-member (key)
                ;; The v2 payload is JSON. Decode it once, only when needed.
                (when payload
-                 (unless quantity (setf quantity (read-quantity row (1+ payload) end)))
-                 (let ((value (optional-field quantity key)))
-                   (when (and value (not (sb-sys:sap= value (json-null)))) value))))
+                 (when (eq quantity :unread) (setf quantity (read-quantity row (1+ payload) end)))
+                 (let ((member (json-member quantity key)))
+                   (unless (eq :null (cdr member)) member))))
              (test (expr)
                (case (first expr)
                  (:and (let ((a (test (second expr))))
@@ -101,18 +89,16 @@
                       (let ((text (ascii-field row (1+ date) (or payload end))))
                         (<= (second expr) (parse-instant text) (third expr)))
                       :null))
-                 (:equal (let ((actual (field-value (second expr))))
-                           (if actual (equal (json-string actual) (third expr)) :null)))
+                 (:equal (let ((actual (field-member (second expr))))
+                           (if actual (equal (cdr actual) (third expr)) :null)))
                  (:at-least
-                  (let ((value (field-value "value")))
-                    (if (null value) :null
-                        (multiple-value-bind (status number) (unpack-number value "F")
-                          (unless (and (zerop status) (null (optional-field quantity "comparator")))
-                            (error "Expected an unqualified numeric Quantity.value"))
-                          (>= (rationalize number) (second expr))))))
+                  (let ((value (field-member "value")))
+                    (cond ((null value) :null)
+                          ((or (not (realp (cdr value))) (json-member quantity "comparator"))
+                           (error "Expected an unqualified numeric Quantity.value"))
+                          (t (>= (rationalize (the real (cdr value))) (the rational (second expr)))))))
                  (otherwise (error "Unsupported event predicate ~S" expr)))))
-      (unwind-protect (test filter)
-        (when quantity (json-delete quantity))))))
+      (test filter))))
 
 (defun event-test (filter row)
   (let ((bytes (sb-ext:string-to-octets row :external-format :utf-8)))

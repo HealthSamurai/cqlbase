@@ -22,20 +22,37 @@
              (write-line (if result "true" "false")))
             (t (yason:encode result) (terpri))))))
 
+(defun usage ()
+  (error "Usage: cqlbase import|import-full DB FILE_OR_DIR...
+       cqlbase inspect|verify|export DB
+       cqlbase get DB TYPE/ID
+       cqlbase translate LIBRARY.cql
+       cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --patient Patient/id]"))
+
+(defun run-command (command args)
+  (cond
+    ((and (member command '("import" "import-full") :test #'equal) (rest args))
+     (report-counts (import-database (first args) (rest args) :retain (equal command "import-full"))))
+    ((and (equal command "translate") (= 1 (length args)))
+     (write-line (with-output-to-string (out)
+                   (yason:encode (compile-cql (read-source (first args))) out))))
+    ((and (equal command "query") (>= (length args) 3)) (apply #'query args))
+    ((and (equal command "inspect") (= 1 (length args)))
+     (with-open-file (db (native-path (first args)) :external-format :utf-8)
+       (report-counts (nth-value 1 (read-header db)))))
+    ((and (equal command "get") (= 2 (length args)))
+     (with-database (db (first args))
+       (write-line (or (get-resource db (second args))
+                       (error "Unknown resource ~A" (second args))))))
+    ((and (equal command "export") (= 1 (length args)))
+     (with-database (db (first args)) (export-resources db *standard-output*)))
+    ((and (equal command "verify") (= 1 (length args)))
+     (with-database (db (first args))
+       (format t "{\"verifiedResources\":~D}~%" (verify-database db))))
+    (t (usage))))
+
 (defun main ()
-  (handler-case
-      (destructuring-bind (command &rest arguments) (cdr sb-ext:*posix-argv*)
-        (cond ((equal command "import")
-               (report-counts (create-snapshot (first arguments) (rest arguments))))
-              ((equal command "translate")
-               (destructuring-bind (path) arguments
-                 (write-line (with-output-to-string (out)
-                               (yason:encode (compile-cql (read-source path)) out)))))
-              ((equal command "query") (apply #'query arguments))
-              ((equal command "inspect")
-               (with-open-file (db (sb-ext:parse-native-namestring (first arguments)))
-                 (report-counts (nth-value 1 (read-header db)))))
-              (t (error "Unknown engine command ~A" command))))
+  (handler-case (run-command (second sb-ext:*posix-argv*) (cddr sb-ext:*posix-argv*))
     (error (cause)
       (format *error-output* "cqlbase: ~A~%" cause)
       (sb-ext:exit :code 1))))

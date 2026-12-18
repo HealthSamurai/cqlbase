@@ -1,5 +1,7 @@
 # Parsing FHIR once
 
+> Historical results for the revisions below. The current [Lisp reader](../../src/json.lisp) replaces Jansson. New imports preserve the source digits of quantities, so serialized bytes and numeric filter timings can differ.
+
 On the [1,000-patient snapshot](../synthea/1000.json), parsing each FHIR resource once reduced import time from 28.98 to 9.63 seconds. Both builds wrote **identical database bytes**. The highest memory charge to the command's cgroup rose from 220 to 403 MiB. Maximum process RSS fell from 97 to 86 MiB. File cache was uncontrolled.
 
 ## Why change the reader

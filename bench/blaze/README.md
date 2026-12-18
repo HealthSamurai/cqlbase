@@ -78,7 +78,7 @@ Other work on the shared CPUs more than doubled some timings in earlier runs. Th
 
 ## Synthea results
 
-The [1,000-patient run](1000.json) used the same two input files as the CLI comparison. The first process took 14.24 s to start. Median health request time was 0.88 ms. Loading 1,000 Patients and 347,693 Observations in 349 sequential transactions took 112.11 s including client work. Peak import RSS was 1,160 MiB. Allocated space after checks was 3,813,117,952 bytes. The two report files replace machine paths with placeholders.
+The [1,000-patient run](1000.json) used the same two input files as the CLI comparison. The first process took 14.24 s to start. Median health request time was 0.88 ms. Loading 1,000 Patients and 347,693 Observations in 349 sequential transactions took 112.11 s including client work. Peak import RSS was 1,160 MiB. Allocated space after checks was 3,813,117,952 bytes. The two report files replace machine paths with placeholders. The published 1,000-patient report replaces sorted IDs with their SHA-256 digests, verified against the manifest.
 
 | LOINC code or control | Patients | Count, ms | Subject list, ms |
 | --- | ---: | ---: | ---: |

@@ -1,0 +1,4 @@
+services:
+  sql-evaluate-app:
+    volumes:
+      - ./transport-cqlbase.py:/app/app/sqlquery_transport.py:ro

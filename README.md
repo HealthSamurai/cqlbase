@@ -94,7 +94,16 @@ The fixture uses ICD-10-CM E11.9 and LOINC 17861-6. Its measurement period inclu
 
 See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment setup, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
 
-### Reproduce the checks
+## Research results
+
+The indexed CLI handles the [clinical query subset](#clinical-queries). The [separate CMS130 experiment](bench/qi/README.md) runs four original group definitions in SBCL on pinned inputs. It matched 256 of 256 group values on 64 synthetic cases, plus 64 values on 16 edge cases. The regular CLI does not execute this measure.
+
+- [Clinical reference checks](bench/cms130/README.md), [PostgreSQL](bench/cms130-sql/README.md) and [live Aidbox](bench/aidbox/README.md) document the comparisons. The live example needed a dependency fix. The SQL was unchanged.
+- [FHIR search and Parquet](scripts/sources/README.md) produced the same database bytes as plain and gzipped NDJSON on the fixture. The [import profile](bench/import/README.md) explains the speed and memory trade-off of the new reader.
+- [Blaze](bench/blaze/README.md) matched the five query cohorts on 1,000 patients. Its warm service timings include different work from a CLI invocation. The optional Mercury comparison was skipped because no authorized compatible build was available.
+- The [paired FHIR4DS measurements](https://github.com/HealthSamurai/hackathon2026-cqlbase/tree/d607d58/bench/results) use the original CLI build, 44bebcb. On [5,000 patients](https://github.com/HealthSamurai/hackathon2026-cqlbase/blob/d607d58/bench/results/scale.md), repeated source CQL took 1.876 s versus 5.220 s with peak cgroup charges of 169 and 1,064 MiB. Only saved artifacts cleared the 10× target on both time and memory. Those CLI ratios include process startup and different storage models. The 100,000-patient run exceeded the planned preparation budget and was skipped.
+
+## Reproduce the checks
 
 On Ubuntu 24.04 x86-64 with SBCL 2.2.9, cl-yason 0.7.6, libjansson 2.14, GNU coreutils 9.4, gzip 1.12, JDK 21, Maven 3.8.7 and Node 24.24.0, `./scripts/test-engine` reported `ELM and snapshot tests passed` and `Offline regression passed`. The test deletes the imported copies, disables Java and Maven on PATH, and compares each answer to the fixture and to one Bundle per patient in the reference executor. It also checks failed imports against a byte-for-byte copy of the previous snapshot.
 

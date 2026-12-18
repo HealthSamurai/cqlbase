@@ -25,7 +25,7 @@
     (if group (patient-hits db group patient count-p) total)))
 
 (defun patient-value (db expr patient)
-  (multiple-value-bind (total present) (gethash patient (database-patients db))
+  (multiple-value-bind (total present) (patient-total db patient)
     (unless present (error 'unknown-patient :id patient))
     (labels ((value (node)
                (case (expression-op node)
@@ -96,8 +96,8 @@
                        ((eq value t) (if count (incf n) (push id ids)))))))
         (if driver
             (map-postings source driver
-                          (lambda (id) (emit id (gethash id (database-patients source)))))
-            (progn (read-header in) (patient-rows in counts #'emit))))
+                          (lambda (id) (emit id (patient-total source id))))
+            (map-current-patients source counts #'emit)))
       (cond (table table) (count n) (t (coerce (nreverse ids) 'vector))))))
 
 (defun execute-query (db query &key (patient nil patient-p) count ((:values all-values) nil))

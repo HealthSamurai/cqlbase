@@ -5,12 +5,28 @@
 (defstruct (database (:constructor %make-database (stream counts path)))
   stream counts path originals
   ;; Durable stores use a monotonic commit number. Standalone files have none.
-  generation
+  generation frame overlay
   ;; Only the serialized point reader uses this scratch space.
   seek-buffer
   (lock (sb-thread:make-mutex :name "CQLbase snapshot"))
   (patients (make-hash-table :test 'equal))
   (groups (make-hash-table :test 'equal)))
+
+;; These maps contain only differences from the pinned base. A NIL record
+;; masks a deleted key. Patient totals use NIL for deletion and 0 for no events.
+(defstruct overlay
+  (records (make-hash-table :test 'equal))
+  (patients (make-hash-table :test 'equal))
+  (groups (make-hash-table :test 'equal))
+  (bytes 0))
+
+(defstruct group-edit (adjustment 0) rows)
+
+(defun patient-total (db id)
+  (when (database-overlay db)
+    (multiple-value-bind (n changed) (gethash id (overlay-patients (database-overlay db)))
+      (when changed (return-from patient-total (values n (not (null n)))))))
+  (gethash id (database-patients db)))
 
 (defstruct posting-group start end rows splits)
 
@@ -95,6 +111,11 @@
     (error "No Condition coverage in this snapshot. Import Condition data first."))
   (when (and (getf plan :where) (= 1 (totals-version counts)))
     (error "Reimport for event filters. Version 1 lacks effective dates and quantities.")))
+
+(defun group-edit-for (db plan)
+  (when (database-overlay db)
+    (gethash (list (getf plan :operation) (getf plan :system) (getf plan :code))
+             (overlay-groups (database-overlay db)))))
 
 (defun indexed-group (db plan)
   (check-coverage (database-counts db) plan)

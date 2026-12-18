@@ -127,6 +127,96 @@ async function checkBenchmarks(page) {
   console.log('Benchmark samples, mobile, shared scenario links and sandbox cohort digest passed.');
 }
 
+async function checkFeed(page, errors) {
+  page.on('pageerror', err => errors.push(err.message));
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  page.setDefaultTimeout(18000);
+  const play = page.locator('#play'), restart = page.getByRole('button', {name:'Restart'});
+  const selected = n => page.locator('#event-' + n + '[aria-current=step]').waitFor();
+  const json = async css => JSON.parse(await page.locator(css + ' pre').first().textContent());
+  const changes = () => page.locator('.member:has(.change)').evaluateAll(rows => rows.map(row =>
+    [row.querySelector('strong').textContent, row.querySelector('.change').textContent,
+     ...Array.from(row.querySelectorAll('.value'), v => v.textContent)].join(' ')));
+
+  // The correction changes two members while the size stays the same.
+  await selected(3);
+  assert.equal(new URL(page.url()).search, '?replay=3');
+  assert.deepEqual(await changes(), ['Patient B Entered false true', 'Patient C Left true false']);
+  assert.match(await page.locator('#event-summary').textContent(), /2 patients in cohort.*1 entered, 1 left\. The total stays at 2\./);
+  const before = await json('.before'), after = await json('.after');
+  assert.equal(before.subject.reference, 'Patient/C');
+  assert.deepEqual(after, {...before, status:'corrected', subject:{reference:'Patient/B'}});
+  assert.equal(await page.locator('.before .differs').count(), 2);
+  assert.equal(await page.locator('.after .differs').count(), 2);
+  assert.deepEqual(await page.locator('.chart-value').allTextContents(), ['1','1','2','2','1']);
+
+  // Every event can be selected directly and has a shareable address.
+  for (const [n, patients, members, rows, versions] of [
+    [0, '1 patient in', 3, [], 4], [1, '1 patient in', 4, ['Patient D Added absent false'], 1],
+    [2, '2 patients in', 4, ['Patient C Entered false true'], 1],
+    [4, '1 patient in', 4, ['Patient A Left true absent'], 2]]) {
+    await page.locator('#event-' + n).click();
+    await selected(n);
+    await page.waitForURL('**/?replay=' + n);
+    assert.ok((await page.locator('#event-summary').textContent()).startsWith(patients));
+    assert.equal(await page.locator('.member').count(), members);
+    assert.deepEqual(await changes(), rows);
+    assert.equal(await page.locator('.versions pre').count(), versions);
+  }
+  await page.reload();
+  await selected(4);
+  await page.locator('.resource summary').first().click();
+  assert.equal(await page.locator('.resource[open]').count(), 1);
+
+  // Arrow keys stop at both ends. A fast sequence settles on the last choice.
+  await page.locator('#event-4').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await selected(2);
+  await page.waitForFunction(() => document.activeElement.id === 'event-2');
+  await page.waitForFunction(() => document.querySelector('#announce').textContent.includes('New test for C'));
+
+  // Play, pause, resume and reach the end. Restart plays from the beginning.
+  await play.click();
+  await selected(3);
+  assert.equal(await play.textContent(), 'Pause');
+  await play.click();
+  assert.equal(await play.textContent(), 'Play');
+  await page.waitForTimeout(2500);
+  await selected(3);
+  await play.click();
+  await selected(4);
+  await page.locator('#play').filter({hasText:'Play'}).waitFor();
+  await restart.click();
+  await selected(0);
+  await selected(1);
+  await page.locator('#event-3').click();
+  await selected(3);
+  assert.equal(await play.textContent(), 'Play');
+
+  // A failed request stops playback and leaves the page usable.
+  const known = errors.length;
+  await page.route('**/?replay=4', route => route.abort());
+  await play.click();
+  await page.locator('#toast').filter({hasText:'Request failed'}).waitFor();
+  assert.equal(await play.textContent(), 'Play');
+  await selected(3);
+  await page.unroute('**/?replay=4');
+  errors.length = known;
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({width, height:844});
+    for (const n of [0, 1, 2, 3, 4]) {
+      await page.locator('#event-' + n).click();
+      await selected(n);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), width + ' ' + n);
+    }
+    assert.ok(await play.isVisible() && await restart.isVisible());
+  }
+  console.log('Change feed membership, FHIR versions, selection, keyboard, playback, failure and mobile passed.');
+}
+
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ baseURL: base.href, viewport: {width: 1360, height: 900} });
@@ -143,19 +233,12 @@ async function main() {
     assert.ok(response.headers()['content-security-policy'].includes("script-src 'self'"));
     assert.equal(await page.locator('.badge').textContent(), '129');
     assert.equal(await page.locator('tbody tr').count(), 12);
-    await page.locator('.open-feed').click();
-    await expectText('#replay[open]', 'Initial snapshot');
-    assert.equal(await page.locator('.feed-row').count(), 3);
-    for (const [label, matches, rows] of [['New patient',1,1], ['New calcium test',2,1],
-        ['Corrected patient reference',2,2], ['Patient removed',1,1]]) {
-      await page.getByText('Next change', {exact:true}).click();
-      await expectText('#replay h3', label);
-      assert.equal(await page.locator('.feed-count strong').textContent(), String(matches));
-      assert.equal(await page.locator('.feed-row').count(), rows);
-    }
-    await page.getByText('Replay', {exact:true}).click();
-    await expectText('#replay h3', 'Initial snapshot');
-    await control('Close replay').click();
+    await source.fill('// Unsaved edit');
+    const [feed] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', {name:'Change feed'}).click()]);
+    await checkFeed(feed, errors);
+    await feed.close();
+    assert.equal(await source.inputValue(), '// Unsaved edit');
+    await control('Reset example').click();
     await control('Next page').click();
     await expectText('footer', 'Page 2 of 11');
     await control('Last page').click();
@@ -217,10 +300,7 @@ async function main() {
     await page.goto('/');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await control('Toggle sidebar').click();
-    await page.locator('.open-feed').click();
-    await expectText('#replay[open]', 'Initial snapshot');
-    assert.ok(await page.locator('#replay').evaluate(d => d.scrollWidth <= d.clientWidth));
-    await control('Close replay').click();
+    assert.ok(await page.getByRole('link', {name:'Change feed'}).isVisible());
     await page.getByText('Missing calcium test', {exact:true}).click();
     await page.waitForURL(/example=missing/, {waitUntil:'load'});
     await expectText('.badge', /^871$/);
@@ -237,7 +317,12 @@ async function main() {
     for (const path of ['/general.md','/discussions/','/build/demo/fixture.db','/web/query.lisp','/assets/query.lisp']) {
       assert.equal((await api.get(path)).status(), 404, path);
     }
-    assert.equal((await api.get('/?replay=5')).status(), 404);
+    for (const step of ['5', '-1', '', '3x']) {
+      assert.equal((await api.get('/?replay=' + step)).status(), 404, 'replay ' + step);
+    }
+    assert.equal((await api.post('/?replay=3', {form:{}})).status(), 404);
+    assert.match(await (await api.get('/?replay=1')).text(), /^<!DOCTYPE html>/);
+    assert.doesNotMatch(await (await api.get('/?replay=1', {headers:{'HX-Request':'true'}})).text(), /<html/);
     const form = {dataset:'fixture',source:await example('calcium')};
     assert.equal((await api.post('/query',{data:form})).status(),415);
     assert.equal((await api.post('/query',{form,headers:{'Sec-Fetch-Site':'cross-site'}})).status(),403);

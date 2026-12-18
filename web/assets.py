@@ -8,7 +8,7 @@ from benchmarks import bundle
 modules = Path("node_modules")
 public = Path("public")
 public.mkdir(exist_ok=True)
-for path in ("console.css", "console.js", "tokens.css", "mark.svg",
+for path in ("console.css", "console.js", "tokens.css", "mark.svg", "live.css", "live.js",
              "benchmarks.html", "benchmarks.css", "benchmarks.js"):
     shutil.copyfile(path, public / path)
 (public / "benchmarks.json").write_text(json.dumps(bundle(), separators=(",", ":")) + "\n")
@@ -28,7 +28,8 @@ copy rotate-ccw play pause chevron-up chevron-down chevron-right chevron-left ch
 chevrons-right timer clock-3 circle-help circle-check circle-minus code-xml hash
 stethoscope droplet chart-no-axes-column-increasing clipboard-list test-tube-diagonal
 flask-conical table-2 braces x circle-alert filter arrow-up-right check info menu
-list-filter user-round activity layers-3 file-text arrow-left""".split()
+list-filter user-round activity layers-3 file-text arrow-left plus trash-2 save history
+arrow-right arrow-right-left pencil-line git-commit-horizontal""".split()
 with (public / "icons.svg").open("w") as out:
     out.write('<svg xmlns="http://www.w3.org/2000/svg">\n')
     for icon in icons:

@@ -14,7 +14,9 @@ The [5,000-patient run](bench/results/scale.md) also checks an integer result fo
 
 The [interactive benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) compare CQLbase and FHIR4DS across eight scenarios on up to one million synthetic patients. Choose a dataset, compare products across each test row and select a row for details. [Aidbox & Blaze](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?size=100000) appear alongside a CQLbase benchmark adapter in the HTTP search rows. The [benchmark guide](bench/dashboard/README.md) explains how to reproduce each workload and interpret incomplete runs.
 
-Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. It runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the query plan and ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
+Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. The CQL console runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the query plan and ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
+
+The [Live Playground](https://cqlbase.5-222-102-166.sslip.io/live) gives your browser a temporary database. Change `Observation/test` from `Patient/C` to `Patient/B` and choose **Save changes**. The CQL cohort stays at two while B enters and C leaves. Expand the commit to inspect the JSON before and after the write. Use **New resource**, **Delete** and **Reset** to explore other changes. The [live guide](web/README.md#live-playground) covers supported resources, session expiry and limits.
 
 ## Native CQL in Common Lisp
 
@@ -303,7 +305,7 @@ The catalog includes copies of the bound helper libraries and ValueSets. Recover
 
 ### Subscribe to CQL changes
 
-The embedded API supports pull-based subscriptions to persistent views. The [Change feed dashboard](https://cqlbase.5-222-102-166.sslip.io/?replay=3) opens at a correction that moves an Observation from C to B. The cohort stays at two. At service startup the [recorder](web/replay.lisp) creates a temporary store, subscribes, commits four synthetic changes and checks the feed against the live view. It then discards the store. Playback and event selection only read the recorded results. For a live subscription, continue the `views.store` example after removing D’s test.
+The embedded API supports pull-based subscriptions to persistent views. The [Change feed dashboard](https://cqlbase.5-222-102-166.sslip.io/?replay=3) opens at a correction that moves an Observation from C to B. The cohort stays at two. At service startup the [recorder](web/replay.lisp) creates a temporary store, subscribes, commits four synthetic changes and checks the feed against the live view. It then discards the store. Playback and event selection only read the recorded results. For an interactive database, open [Live Playground](https://cqlbase.5-222-102-166.sslip.io/live). For a live subscription, continue the `views.store` example after removing D’s test.
 
 ```lisp
 (cqlbase:with-live-database (live "views.store" :durable t)

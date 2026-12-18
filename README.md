@@ -12,7 +12,7 @@ The [5,000-patient run](bench/results/scale.md) also checks an integer result fo
 
 ## Interactive console
 
-Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. It runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
+Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. It runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the query plan and ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
 
 ## Native CQL in Common Lisp
 
@@ -131,9 +131,28 @@ Build a snapshot and access the original JSON directly from Lisp with the same A
 
 `prepare-query` accepts either a `.cql` or `.json` file. `prepare-cql` accepts CQL text and returns a prepared query plus the ELM document as a second value. `compile-cql` returns just the ELM document. `prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
 
-Opening a database indexes the patient IDs, Observation totals and coding group offsets. A point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The one-shot CLI streams population queries without building the extra indexes.
+Opening a database indexes the patient IDs, Observation totals and coding group offsets. A point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The CLI opens an indexed handle for point queries, explanations and top-level conjunctions in cohort or count mode. Other population queries stream the snapshot.
 
 Each handle keeps its file open across atomic replacements. Calls on one handle serialize access to the stream. Use independent handles for concurrent work. Outside `with-database`, pair `open-database` with `close-database`. Closing twice is safe. Subsequent execution signals `cqlbase:database-closed`.
+
+### Explain a query
+
+Use `explain` with the same arguments as `query`. It reads the snapshot catalog and validates the requested mode and coverage. It does not evaluate events, so an invalid value inside an event can still fail at execution time.
+
+```sh
+./cqlbase explain study.db tests/clinical/Predicates.cql RepeatCalcium --count
+./cqlbase explain study.db examples/Cohort.cql InInitialPopulation --patient Patient/A
+./cqlbase explain study.db examples/Cohort.cql InInitialPopulation --values
+```
+
+On the five-patient fixture the first plan scans three postings for `17861-6` and requires two events per patient. The second seeks A in the same group. The third visits all five patients to preserve every value. From Lisp, use `(cqlbase:explain-query db q :count t)` or pass `:patient "A"` or `:values t`. It returns a hash table that the CLI encodes as JSON.
+
+The version 1 plan includes the result type, mode, strategy, patient count, scalar expression and reads. Each `read` number indexes the `reads` array from zero. A posting represents a matching event before filters. An `eventFilter` applies to a single event, with inclusive time bounds in milliseconds since 1900-01-01 UTC.
+
+- A patient query uses `patient-lookup` for totals and constants or `patient-seek` for coded events.
+- An existence test or a positive coded count threshold can use a `code-group-scan`. An absent driving code yields `empty-group`. Other required checks still run.
+- For a conjunction the [planner](src/plan.lisp) can start with the smallest required existence group when its posting count is below the population size. It probes unfiltered secondary groups if they have over 64 times as many postings. This ratio is a heuristic. Filtered groups retain their full checks, including unsupported dates outside the candidate set.
+- A `population-scan` visits every patient. This preserves patients who have no matching events for negation, disjunction and full result maps.
 
 ### Atomic changes from Lisp
 

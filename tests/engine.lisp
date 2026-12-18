@@ -10,6 +10,7 @@
 (load "tests/batch.lisp")
 (load "tests/scalars.lisp")
 (load "tests/views.lisp")
+(load "tests/planner.lisp")
 (in-package #:cqlbase)
 
 (let ((work (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*))))
@@ -20,6 +21,8 @@
   (assert (test-batch work))
   (assert (test-scalars work))
   (assert (test-views work))
+  (assert (test-planner work))
+  (assert (test-explain work))
   (assert (test-cql))
   (assert (test-seek work))
   (test-database work)

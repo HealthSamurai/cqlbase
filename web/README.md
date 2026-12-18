@@ -7,7 +7,7 @@ The [temporary public console](https://cqlbase.5-222-102-166.sslip.io/) runs on 
 1. Open **Calcium test** on **Synthea**. It finds 129 of 1,000 patients. Replace `17861-6` with `14804-9` and press **Run query** or Ctrl/⌘ + Enter. The result is 11.
 2. Select **Five patients** to reload the example. The calcium query matches A and D. Choose **All patients** to see the three false values. **Observation count** returns 2, 1, 0, 1, 1. Click a name for an individual evaluation against the snapshot.
 3. Choose **Diabetes care gap**. It switches to **Clinical cases**, the dataset with diagnoses. B, C, G and H match. Test the numeric and date predicates on one Observation with **High calcium**.
-4. Search by patient ID or name. **Export CSV** includes all filtered rows across pages. The **ELM** tab shows the last successfully translated library. Selecting a dataset or example replaces edits.
+4. Search by patient ID or name. **Export CSV** includes all filtered rows across pages. The **Plan** tab shows the [access paths](../README.md#explain-a-query), counts before filtering and predicates used by the engine. The table requests values for every patient so switching display filters can reveal false and unknown results. The **ELM** tab shows the last successfully translated library. Selecting a dataset or example replaces edits.
 
 The editor expects the supplied three-line header, Patient context and a final definition named `Result`. It supports the [engine subset](../README.md#supported-subset). Use the examples as starting points. Try `define Result: null or Count([Observation]) > 1` on Five patients. Only A matches. Select All patients to see the other four nulls. The table, patient detail and CSV distinguish null, false and zero. The clock measures the engine read and evaluation, excluding translation, networking, label lookup and HTML rendering. It is an interactive indicator, not a benchmark.
 
@@ -64,7 +64,7 @@ From the repository root with the full dataset, run the browser checks against t
 CQLBASE_URL=https://cqlbase.5-222-102-166.sslip.io npm test --prefix web
 ```
 
-The checks cover the real query and translation path, ELM, individual results, filters, pagination, CSV, invalid queries, unavailable diagnosis data, a mobile viewport and public route boundaries. The test expects the unmodified synthetic datasets. It sends no real clinical information.
+The checks cover the real query and translation path, plan, ELM, individual results, filters, pagination, CSV, invalid queries, unavailable diagnosis data, a mobile viewport and public route boundaries. The test expects the unmodified synthetic datasets. It sends no real clinical information.
 
 To retire this dedicated demo, disable both services before releasing the address and remove any links to it. Copy results and discussions you need before deleting the VM.
 

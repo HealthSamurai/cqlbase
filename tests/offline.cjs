@@ -158,6 +158,20 @@ async function main() {
   const cqlQuery = ["query", study, cohort, original.definition];
   assert.deepEqual(JSON.parse(succeed(cqlQuery)).sort(), ["A", "D"]);
   assert.deepEqual(JSON.parse(succeed(["query",study,temp("Variant.cql"),variant.definition])), ["E"]);
+  const explain = (...args) => JSON.parse(succeed(["explain", study, ...args]));
+  const plan = explain(original.library, original.definition, "--count");
+  assert.equal(plan.version, 1);
+  assert.equal(plan.mode, "count");
+  assert.equal(plan.strategy, "code-group-scan");
+  assert.deepEqual(plan.expression, {read: 0});
+  assert.equal(plan.reads[0].postings, 3);
+  assert.equal(plan.reads[0].access, "driver");
+  assert.equal(explain(cohort, original.definition, "--patient", "Patient/A").strategy, "patient-seek");
+  const predicates = repo("tests/clinical/Predicates.cql");
+  assert.equal(explain(predicates, "RepeatCalcium", "--count").minimumEvents, 2);
+  assert.deepEqual(explain(predicates, "UnknownOrHit", "--values").expression,
+    {op: "or", operands: [{literal: null}, {read: 0}]});
+  fail(["explain", study, cohort, original.definition, "--patient", "Patient/Nobody"], /Nobody/);
   assert.ok(!fs.existsSync(javaCalls), "Native CQL must not start Java or Maven");
 
   // Errors must not turn into false or an empty cohort.

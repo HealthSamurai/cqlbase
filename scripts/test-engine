@@ -50,3 +50,4 @@ echo '{"resourceType":"Encounter","id":"x"}' >"$work/other.ndjson"
 jq -e '.skippedOtherTypes == 1 and .patients == 5 and .observations == 0' "$work/counts" >/dev/null
 test "$(./cqlbase query "$db" build/Cohort.json InInitialPopulation)" = '[]'
 node tests/offline.cjs
+node tests/clinical/predicates.cjs

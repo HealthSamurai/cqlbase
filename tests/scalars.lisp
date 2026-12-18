@@ -1,0 +1,37 @@
+(in-package #:cqlbase)
+
+(defun test-scalars (work)
+  (with-database (db (merge-pathnames "study.db" work))
+    (flet ((check (text expected)
+             (let* ((q (prepare-cql (cql-test-source "define R: ~A" text) "R"))
+                    (expr (prepared-query-expression q))
+                    (values (execute-query db q :values t)))
+               (assert (expression-locator expr))
+               (assert (= 5 (hash-table-count values)))
+               (loop for patient in '("A" "B" "C" "D" "E") do
+                 (assert (eql expected (gethash patient values :absent)))
+                 (assert (eql expected (execute-query db q :patient patient))))
+               (when (eq :boolean (query-result-type q))
+                 (assert (= (if (eq expected t) 5 0) (execute-query db q :count t)))))))
+      (loop for op in '("and" "or")
+            for table in '((t nil :null nil nil nil :null nil :null)
+                           (t t t t nil :null t :null :null)) do
+        (loop for a in '("true" "false" "null") do
+          (loop for b in '("true" "false" "null") do
+            (check (format nil "~A ~A ~A" a op b) (pop table)))))
+      (check "null" :null)
+      (check "not null" :null)
+      (check "null is null" t)
+      (check "false is null" nil)
+      (check "0 is null" nil)
+      (check "Count([Observation]) >= 0" t)
+      (check "Count([Observation]) != null" :null))
+    (let* ((elm (compile-cql (cql-test-source "define R: true or false")))
+           (expr (elm-test-get elm "library" "statements" "def" '("name" "R") "expression"))
+           (bad (elm-test-get expr "operand" 1)))
+      (setf (gethash "valueType" bad) "{urn:hl7-org:elm-types:r1}Integer"
+            (gethash "value" bad) "1")
+      (elm-test-failure "invalid operands" elm "R" "Incompatible operands" "CQL 7:")
+      (setf (gethash "value" bad) "1.5")
+      (elm-test-failure "invalid literal" elm "R" "Integer literal" ".operand[1]")))
+  t)

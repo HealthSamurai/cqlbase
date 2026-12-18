@@ -164,12 +164,12 @@ async function main() {
   const unsupported = readJson(original.library);
   const statement = unsupported.library.statements.def
     .find(({name}) => name === original.definition);
-  statement.expression = {type: "IsNull", operand: statement.expression};
+  statement.expression = {type: "IsFalse", operand: statement.expression};
   fs.writeFileSync(temp("Unsupported.json"), JSON.stringify(unsupported));
   fail(["query", study, original.library, "NoSuchDefinition"], /NoSuchDefinition/);
   fail(["query", study, original.library, original.definition, "--patient", "Patient/Nobody"],
     /Nobody/);
-  fail(["query", study, temp("Unsupported.json"), original.definition], /IsNull/);
+  fail(["query", study, temp("Unsupported.json"), original.definition], /IsFalse/);
 
   // Both bad inputs decode to a full Observation that would make C match.
   // The gzip stream lacks only its last four bytes, so all its data is readable.

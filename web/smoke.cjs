@@ -156,7 +156,9 @@ async function checkPopulation(page) {
   await page.locator('.figure strong').filter({hasText:/^620,260$/}).waitFor();
   assert.match(await page.locator('.dataset').innerText(), /8,910,746/);
   await page.getByRole('link', {name:'Weight distribution'}).click();
-  await page.locator('.bins').waitFor();
+  // Server-rendered bins appear before the deferred editor and HTMX initialize.
+  await page.waitForURL(/example=distribution/, {waitUntil:'load'});
+  await page.locator('.code.enhanced #source').waitFor();
   const buckets = page.locator('.bins div span:last-child');
   // Group the independently checked 2025 FHIR observations by patient, including zeros.
   assert.deepEqual(await buckets.allTextContents(), ['379,740','344,900','179,433','69,992','20,307','5,628']);
@@ -179,6 +181,20 @@ async function checkPopulation(page) {
   assert.equal(plan.reads[0].postings, 8000399);
   await run(original.replace('90.0', '100.0'), '0');
   assert.equal(await buckets.first().textContent(), '1,000,000');
+
+  // Exercise several million-patient reads on the same small SBCL heap.
+  // Include the separate path for totals from the patient table.
+  const totals = original.split('define Result:')[0] + 'define Result: Count([Observation])';
+  await run(totals, '1,000,000');
+  assert.match(await page.locator('.summary').textContent(), /8,910,746 matching observations/);
+  const responses = await Promise.all(Array.from({length:3}, () =>
+    page.request.get('/?dataset=million&example=distribution')));
+  for (const response of responses) {
+    assert.equal(response.status(), 200);
+    const html = await response.text();
+    assert.match(html, /<strong>620,260<\/strong>/);
+    assert.match(html, /<strong>1,024,273<\/strong>/);
+  }
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({width:1360,height:900});

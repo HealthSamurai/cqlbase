@@ -125,9 +125,34 @@
 
 (declaim (ftype function person-view))
 
+(defun population-distribution (db read)
+  ;; The compact snapshot orders distinct events by patient. Close each
+  ;; patient's count as soon as the ID changes, including the final run.
+  (let* ((counts (engine::database-counts db))
+         (source (getf read :source))
+         (bins (make-array 6 :initial-element 0))
+         (matches 0) (events 0))
+    (flet ((record (n)
+             (when (plusp n)
+               (incf matches)
+               (incf events n)
+               (incf (aref bins (min n 5))))))
+      (if source
+          (let ((previous nil) (hits 0))
+            (engine::map-postings db source
+              (lambda (id)
+                (unless (equal id previous)
+                  (record hits)
+                  (setf previous id hits 0))
+                (incf hits))
+              :per-event t)
+            (record hits))
+          (engine::map-current-patients db counts
+            (lambda (id n) (declare (ignore id)) (record n)))))
+    (setf (aref bins 0) (- (engine::totals-patients counts) matches))
+    (values matches bins events)))
+
 (defun population-answer (ds program)
-  ;; Restrict a public request to one indexed read. The engine executes the
-  ;; original CQL. Only integer results need a per-patient distribution.
   (let* ((db (dataset-database ds))
          (plan (program-plan program))
          (expr (engine::prepared-query-expression plan))
@@ -137,19 +162,15 @@
                               '(:exists-observation :observation-count :count-at-least)))
       (fail "Use exists, Count or Count(…) >= 2 with one Observation code on this dataset."))
     (let* ((info (engine:explain-query db plan :count (not histogram)))
-           (start (get-internal-real-time))
-           (values (engine:execute-query db plan :count (not histogram)))
-           (bins (when histogram (make-array 6 :initial-element 0)))
-           (events 0))
-      (when histogram
-        (loop for n being the hash-values of values do
-          (incf (aref bins (min n 5)))
-          (incf events n)))
-      (make-answer :dataset ds :source (program-source program) :plan info
-                   :matches (if histogram (- (hash-table-count values) (aref bins 0)) values)
-                   :bins bins :events events :elm (program-elm program)
-                   :millis (* 1000.0 (/ (- (get-internal-real-time) start)
-                                       internal-time-units-per-second))))))
+           (start (get-internal-real-time)))
+      (multiple-value-bind (matches bins events)
+          (if histogram
+              (engine::call-with-reader db (lambda (reader) (population-distribution reader read)))
+              (engine:execute-query db plan :count t))
+        (make-answer :dataset ds :source (program-source program) :plan info
+                     :matches matches :bins bins :events events :elm (program-elm program)
+                     :millis (* 1000.0 (/ (- (get-internal-real-time) start)
+                                         internal-time-units-per-second)))))))
 
 (defun execute-query (ds source &optional patient)
   (unless (sb-thread:try-semaphore *query-slots*)

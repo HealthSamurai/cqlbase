@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run from the repository root in an isolated CPU/memory scope.
+set -euo pipefail
+db=$1
+plans=$2
+filters=$3
+out=$4
+mkdir "$out"
+sources=("$plans"/{original,rare,frequent,absent}.json "$filters"/{calcium_date,calcium_high,weight_date,weight_high}.json)
+sbcl --script bench/rocks/worker.lisp "$out/file-worker"
+sbcl --script bench/rocks/worker.lisp "$out/kv-worker" rocks
+sbcl --script bench/rocks/load.lisp "$db" "$out/rocks.db"
+sbcl --script bench/rocks/load.lisp "$db" "$out/raw.db" raw
+echo 'backend,bytes,sst_bytes,wall_seconds,max_rss_kib' > "$out/workers.csv"
+for engine in rocks native raw; do
+    path=$db
+    program=$out/file-worker
+    sst=0
+    if [[ $engine != native ]]; then
+        path=$out/$engine.db
+        program=$out/kv-worker
+        sst=$(du -cb -- "$path"/*.sst | tail -1 | cut -f1)
+    fi
+    size=$(du -sb -- "$path" | cut -f1)
+    /usr/bin/time -a -o "$out/workers.csv" -f "$engine,$size,$sst,%e,%M" \
+        "$program" "$path" "${sources[@]}" > "$out/$engine.out"
+done
+cp -R "$out/rocks.db" "$out/disposable.db"
+sbcl --script bench/rocks/update.lisp "$out/disposable.db" "$plans/absent.json" > "$out/updates.out"
+python3 bench/rocks/check.py "$out"

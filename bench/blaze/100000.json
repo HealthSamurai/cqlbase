@@ -1,0 +1,1826 @@
+{
+ "blaze": "1.14.0",
+ "input": "<snapshot>/input",
+ "cql_sha256": "71c19341d8576b3313e24b2449944f4f85fc672c14727d855ae3e814a5d6d54a",
+ "heap": "2g",
+ "cpus": [
+  2,
+  3
+ ],
+ "batch_size": 1000,
+ "warmups": 2,
+ "kernel": "6.8.0-155-generic",
+ "python": "3.12.3",
+ "queries": [
+  {
+   "label": "rare",
+   "code": "2857-1",
+   "partition": {
+    "ResultIsTrue": 1000,
+    "ResultIsFalse": 99000,
+    "ResultIsNull": 0
+   },
+   "modes": {
+    "population": {
+     "startup_ms": 32023.867698000686,
+     "health_ms": [
+      11.104441,
+      4.826663,
+      3.986539,
+      1.742902,
+      3.265964,
+      3.566737,
+      2.241933,
+      5.705456,
+      1.599658,
+      1.318104,
+      2.995296,
+      5.383621,
+      4.254162,
+      3.650303,
+      1.081218,
+      1.604264,
+      0.850821,
+      1.090591,
+      0.815999,
+      2.49867
+     ],
+     "memory_before": {
+      "rss_bytes": 1122758656,
+      "peak_rss_bytes": 1384390656
+     },
+     "memory_after": {
+      "rss_bytes": 1270927360,
+      "peak_rss_bytes": 1384390656
+     },
+     "wall_s": 7.097359709001466,
+     "own_cpu_s": 14.086975691000006,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      3.72265625,
+      3.83203125,
+      3.2265625
+     ],
+     "first": {
+      "count": 1000,
+      "evaluate_request_ms": 2427.586376,
+      "server_evaluation_ms": 1142.168426,
+      "report_parse_ms": 0.107422,
+      "request_bytes": 0,
+      "response_bytes": 999,
+      "total_ms": 2427.693798,
+      "server_compile_ms": 1151.9934309999999,
+      "request_remainder_ms": 133.42451900000037
+     },
+     "warmups": [
+      {
+       "count": 1000,
+       "evaluate_request_ms": 862.790394,
+       "server_evaluation_ms": 645.592039,
+       "report_parse_ms": 0.049183,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 862.839577,
+       "server_compile_ms": 210.98658700000007,
+       "request_remainder_ms": 6.211767999999893
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 486.339724,
+       "server_evaluation_ms": 313.38108,
+       "report_parse_ms": 0.052649,
+       "request_bytes": 0,
+       "response_bytes": 997,
+       "total_ms": 486.392373,
+       "server_compile_ms": 161.59268800000004,
+       "request_remainder_ms": 11.365955999999983
+      }
+     ],
+     "samples": [
+      {
+       "count": 1000,
+       "evaluate_request_ms": 558.03987,
+       "server_evaluation_ms": 266.048635,
+       "report_parse_ms": 0.048583,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 558.088453,
+       "server_compile_ms": 285.85024300000003,
+       "request_remainder_ms": 6.140991999999926
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 492.502817,
+       "server_evaluation_ms": 348.402814,
+       "report_parse_ms": 0.043125,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 492.545942,
+       "server_compile_ms": 139.07622400000008,
+       "request_remainder_ms": 5.023778999999934
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 433.385077,
+       "server_evaluation_ms": 292.29328799999996,
+       "report_parse_ms": 0.051878,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 433.436955,
+       "server_compile_ms": 135.3315289999999,
+       "request_remainder_ms": 5.76026000000013
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 376.706014,
+       "server_evaluation_ms": 248.019484,
+       "report_parse_ms": 0.047221,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 376.753235,
+       "server_compile_ms": 123.02334700000017,
+       "request_remainder_ms": 5.663182999999805
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 410.632928,
+       "server_evaluation_ms": 288.40927300000004,
+       "report_parse_ms": 0.055795,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 410.688723,
+       "server_compile_ms": 115.43507900000006,
+       "request_remainder_ms": 6.788575999999864
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 500.256115,
+       "server_evaluation_ms": 304.97742500000004,
+       "report_parse_ms": 0.044477,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 500.300592,
+       "server_compile_ms": 190.07882500000005,
+       "request_remainder_ms": 5.199864999999932
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 317.492479,
+       "server_evaluation_ms": 229.846397,
+       "report_parse_ms": 0.047762,
+       "request_bytes": 0,
+       "response_bytes": 999,
+       "total_ms": 317.540241,
+       "server_compile_ms": 82.56398500000017,
+       "request_remainder_ms": 5.082096999999834
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 433.385077,
+       "min": 317.492479,
+       "max": 558.03987
+      },
+      "server_evaluation_ms": {
+       "median": 288.40927300000004,
+       "min": 229.846397,
+       "max": 348.402814
+      },
+      "report_parse_ms": {
+       "median": 0.047762,
+       "min": 0.043125,
+       "max": 0.055795
+      },
+      "total_ms": {
+       "median": 433.436955,
+       "min": 317.540241,
+       "max": 558.088453
+      },
+      "server_compile_ms": {
+       "median": 135.3315289999999,
+       "min": 82.56398500000017,
+       "max": 285.85024300000003
+      },
+      "request_remainder_ms": {
+       "median": 5.663182999999805,
+       "min": 5.023778999999934,
+       "max": 6.788575999999864
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    },
+    "subject-list": {
+     "startup_ms": 12877.293310000823,
+     "health_ms": [
+      3.002066,
+      0.891241,
+      0.680144,
+      2.460403,
+      0.622447,
+      0.806093,
+      0.768405,
+      0.70383,
+      0.488525,
+      0.903561,
+      0.707244,
+      0.506823,
+      1.404784,
+      1.245104,
+      0.476166,
+      1.646248,
+      0.626723,
+      0.914656,
+      2.149014,
+      0.99035
+     ],
+     "memory_before": {
+      "rss_bytes": 1427705856,
+      "peak_rss_bytes": 1427705856
+     },
+     "memory_after": {
+      "rss_bytes": 1236221952,
+      "peak_rss_bytes": 1436917760
+     },
+     "wall_s": 6.969175402999099,
+     "own_cpu_s": 13.806278001999999,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      3.94482421875,
+      3.8759765625,
+      3.2548828125
+     ],
+     "first": {
+      "count": 1000,
+      "evaluate_request_ms": 2275.654413,
+      "server_evaluation_ms": 1081.9528970000001,
+      "report_parse_ms": 0.046399,
+      "request_bytes": 188,
+      "response_bytes": 1059,
+      "list_request_ms": 17.329348,
+      "list_parse_and_map_ms": 0.556678,
+      "list_bytes": 41162,
+      "total_ms": 2293.586838,
+      "server_compile_ms": 1061.0759890000002,
+      "request_remainder_ms": 132.62552699999992
+     },
+     "warmups": [
+      {
+       "count": 1000,
+       "evaluate_request_ms": 727.736363,
+       "server_evaluation_ms": 463.921729,
+       "report_parse_ms": 0.041594,
+       "request_bytes": 188,
+       "response_bytes": 1059,
+       "list_request_ms": 5.756912,
+       "list_parse_and_map_ms": 0.497889,
+       "list_bytes": 41162,
+       "total_ms": 734.032758,
+       "server_compile_ms": 228.18635899999995,
+       "request_remainder_ms": 35.62827500000003
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 429.064536,
+       "server_evaluation_ms": 245.345381,
+       "report_parse_ms": 0.047892,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 6.657267,
+       "list_parse_and_map_ms": 0.555035,
+       "list_bytes": 41162,
+       "total_ms": 436.32473,
+       "server_compile_ms": 153.36410599999994,
+       "request_remainder_ms": 30.355049000000037
+      }
+     ],
+     "samples": [
+      {
+       "count": 1000,
+       "evaluate_request_ms": 498.252301,
+       "server_evaluation_ms": 311.213981,
+       "report_parse_ms": 0.070145,
+       "request_bytes": 188,
+       "response_bytes": 1059,
+       "list_request_ms": 5.672356,
+       "list_parse_and_map_ms": 0.533714,
+       "list_bytes": 41162,
+       "total_ms": 504.528516,
+       "server_compile_ms": 157.53092599999997,
+       "request_remainder_ms": 29.507394000000033
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 567.954349,
+       "server_evaluation_ms": 394.99656,
+       "report_parse_ms": 0.046049,
+       "request_bytes": 188,
+       "response_bytes": 1057,
+       "list_request_ms": 6.346191,
+       "list_parse_and_map_ms": 0.974496,
+       "list_bytes": 41162,
+       "total_ms": 575.321085,
+       "server_compile_ms": 127.214575,
+       "request_remainder_ms": 45.74321400000002
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 425.208082,
+       "server_evaluation_ms": 216.882781,
+       "report_parse_ms": 0.043706,
+       "request_bytes": 188,
+       "response_bytes": 1059,
+       "list_request_ms": 4.670569,
+       "list_parse_and_map_ms": 0.550949,
+       "list_bytes": 41162,
+       "total_ms": 430.473306,
+       "server_compile_ms": 181.622108,
+       "request_remainder_ms": 26.703193
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 376.840679,
+       "server_evaluation_ms": 230.544379,
+       "report_parse_ms": 0.046138,
+       "request_bytes": 188,
+       "response_bytes": 1059,
+       "list_request_ms": 3.158834,
+       "list_parse_and_map_ms": 0.528165,
+       "list_bytes": 41162,
+       "total_ms": 380.573816,
+       "server_compile_ms": 124.12265199999983,
+       "request_remainder_ms": 22.173648000000185
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 401.838255,
+       "server_evaluation_ms": 276.99611000000004,
+       "report_parse_ms": 0.04667,
+       "request_bytes": 188,
+       "response_bytes": 1057,
+       "list_request_ms": 3.792888,
+       "list_parse_and_map_ms": 0.517378,
+       "list_bytes": 41161,
+       "total_ms": 406.195191,
+       "server_compile_ms": 97.83859999999977,
+       "request_remainder_ms": 27.0035450000002
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 414.259326,
+       "server_evaluation_ms": 305.574817,
+       "report_parse_ms": 0.044336,
+       "request_bytes": 188,
+       "response_bytes": 1059,
+       "list_request_ms": 6.049643,
+       "list_parse_and_map_ms": 0.525001,
+       "list_bytes": 41162,
+       "total_ms": 420.878306,
+       "server_compile_ms": 88.88584799999988,
+       "request_remainder_ms": 19.798661000000095
+      },
+      {
+       "count": 1000,
+       "evaluate_request_ms": 564.438128,
+       "server_evaluation_ms": 412.383995,
+       "report_parse_ms": 0.051878,
+       "request_bytes": 188,
+       "response_bytes": 1059,
+       "list_request_ms": 3.864526,
+       "list_parse_and_map_ms": 0.547003,
+       "list_bytes": 41160,
+       "total_ms": 568.901535,
+       "server_compile_ms": 131.49345400000013,
+       "request_remainder_ms": 20.560678999999823
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 425.208082,
+       "min": 376.840679,
+       "max": 567.954349
+      },
+      "server_evaluation_ms": {
+       "median": 305.574817,
+       "min": 216.882781,
+       "max": 412.383995
+      },
+      "report_parse_ms": {
+       "median": 0.046138,
+       "min": 0.043706,
+       "max": 0.070145
+      },
+      "list_request_ms": {
+       "median": 4.670569,
+       "min": 3.158834,
+       "max": 6.346191
+      },
+      "list_parse_and_map_ms": {
+       "median": 0.533714,
+       "min": 0.517378,
+       "max": 0.974496
+      },
+      "total_ms": {
+       "median": 430.473306,
+       "min": 380.573816,
+       "max": 575.321085
+      },
+      "server_compile_ms": {
+       "median": 127.214575,
+       "min": 88.88584799999988,
+       "max": 181.622108
+      },
+      "request_remainder_ms": {
+       "median": 26.703193,
+       "min": 19.798661000000095,
+       "max": 45.74321400000002
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    }
+   },
+   "ids_sha256": "fa6b675865f2f690505821ab323ac0352d81f364498bd5c3964ad0a403314664"
+  },
+  {
+   "label": "frequent",
+   "code": "29463-7",
+   "partition": {
+    "ResultIsTrue": 100000,
+    "ResultIsFalse": 0,
+    "ResultIsNull": 0
+   },
+   "modes": {
+    "population": {
+     "startup_ms": 17855.37630700128,
+     "health_ms": [
+      5.200746,
+      1.211974,
+      0.704099,
+      0.630088,
+      1.258754,
+      0.581255,
+      0.672502,
+      0.52466,
+      0.505491,
+      2.523888,
+      0.49856,
+      0.443618,
+      0.517539,
+      0.948096,
+      2.580194,
+      0.450218,
+      0.504669,
+      3.391814,
+      0.437598,
+      0.540113
+     ],
+     "memory_before": {
+      "rss_bytes": 1520758784,
+      "peak_rss_bytes": 1520930816
+     },
+     "memory_after": {
+      "rss_bytes": 1712656384,
+      "peak_rss_bytes": 1737936896
+     },
+     "wall_s": 6.912220055000944,
+     "own_cpu_s": 13.701602915000002,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      3.783203125,
+      3.85400390625,
+      3.2685546875
+     ],
+     "first": {
+      "count": 100000,
+      "evaluate_request_ms": 2131.839493,
+      "server_evaluation_ms": 1096.673892,
+      "report_parse_ms": 0.050716,
+      "request_bytes": 0,
+      "response_bytes": 1005,
+      "total_ms": 2131.890209,
+      "server_compile_ms": 977.8901020000001,
+      "request_remainder_ms": 57.275498999999854
+     },
+     "warmups": [
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1306.69134,
+       "server_evaluation_ms": 1099.3768479999999,
+       "report_parse_ms": 0.049584,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 1306.740924,
+       "server_compile_ms": 201.083295,
+       "request_remainder_ms": 6.231197000000293
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 535.053161,
+       "server_evaluation_ms": 400.47234999999995,
+       "report_parse_ms": 0.051697,
+       "request_bytes": 0,
+       "response_bytes": 1003,
+       "total_ms": 535.104858,
+       "server_compile_ms": 129.7967419999999,
+       "request_remainder_ms": 4.7840690000002155
+      }
+     ],
+     "samples": [
+      {
+       "count": 100000,
+       "evaluate_request_ms": 391.962966,
+       "server_evaluation_ms": 260.133475,
+       "report_parse_ms": 0.043785,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 392.006751,
+       "server_compile_ms": 126.71950899999996,
+       "request_remainder_ms": 5.109982000000059
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 567.753971,
+       "server_evaluation_ms": 437.470976,
+       "report_parse_ms": 0.058247,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 567.812218,
+       "server_compile_ms": 124.40549800000001,
+       "request_remainder_ms": 5.8774969999999485
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 373.550298,
+       "server_evaluation_ms": 264.514218,
+       "report_parse_ms": 0.043847,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 373.594145,
+       "server_compile_ms": 104.82549399999996,
+       "request_remainder_ms": 4.210586000000035
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 406.723608,
+       "server_evaluation_ms": 325.34545799999995,
+       "report_parse_ms": 0.046671,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 406.770279,
+       "server_compile_ms": 75.19361299999994,
+       "request_remainder_ms": 6.184537000000148
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 346.08038,
+       "server_evaluation_ms": 269.987694,
+       "report_parse_ms": 0.042884,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 346.123264,
+       "server_compile_ms": 71.1628179999999,
+       "request_remainder_ms": 4.929868000000113
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 401.810825,
+       "server_evaluation_ms": 315.542646,
+       "report_parse_ms": 0.044066,
+       "request_bytes": 0,
+       "response_bytes": 1005,
+       "total_ms": 401.854891,
+       "server_compile_ms": 81.93696100000003,
+       "request_remainder_ms": 4.331218000000035
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 282.05926,
+       "server_evaluation_ms": 212.910492,
+       "report_parse_ms": 0.061071,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 282.120331,
+       "server_compile_ms": 65.60285099999996,
+       "request_remainder_ms": 3.5459170000000313
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 391.962966,
+       "min": 282.05926,
+       "max": 567.753971
+      },
+      "server_evaluation_ms": {
+       "median": 269.987694,
+       "min": 212.910492,
+       "max": 437.470976
+      },
+      "report_parse_ms": {
+       "median": 0.044066,
+       "min": 0.042884,
+       "max": 0.061071
+      },
+      "total_ms": {
+       "median": 392.006751,
+       "min": 282.120331,
+       "max": 567.812218
+      },
+      "server_compile_ms": {
+       "median": 81.93696100000003,
+       "min": 65.60285099999996,
+       "max": 126.71950899999996
+      },
+      "request_remainder_ms": {
+       "median": 4.929868000000113,
+       "min": 3.5459170000000313,
+       "max": 6.184537000000148
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    },
+    "subject-list": {
+     "startup_ms": 13394.017327998881,
+     "health_ms": [
+      5.831344,
+      1.362361,
+      1.189721,
+      2.138939,
+      0.884912,
+      0.762648,
+      1.087668,
+      0.728126,
+      1.684835,
+      0.747105,
+      1.131743,
+      1.538385,
+      0.750801,
+      0.879633,
+      2.054381,
+      0.907525,
+      0.891092,
+      1.546467,
+      1.388009,
+      2.004146
+     ],
+     "memory_before": {
+      "rss_bytes": 1100333056,
+      "peak_rss_bytes": 1292447744
+     },
+     "memory_after": {
+      "rss_bytes": 1835454464,
+      "peak_rss_bytes": 1912033280
+     },
+     "wall_s": 22.60357536399897,
+     "own_cpu_s": 34.471734051,
+     "other_cpu_share": 0.00018284605130543152,
+     "loadavg": [
+      3.27880859375,
+      3.7255859375,
+      3.24853515625
+     ],
+     "first": {
+      "count": 100000,
+      "evaluate_request_ms": 3903.733691,
+      "server_evaluation_ms": 1287.0292160000001,
+      "report_parse_ms": 0.047631,
+      "request_bytes": 188,
+      "response_bytes": 1065,
+      "list_request_ms": 156.353056,
+      "list_parse_and_map_ms": 105.905288,
+      "list_bytes": 4100162,
+      "total_ms": 4166.039666,
+      "server_compile_ms": 946.19618,
+      "request_remainder_ms": 1670.5082949999999
+     },
+     "warmups": [
+      {
+       "count": 100000,
+       "evaluate_request_ms": 2469.396614,
+       "server_evaluation_ms": 1124.445445,
+       "report_parse_ms": 0.051758,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 53.12288,
+       "list_parse_and_map_ms": 91.785292,
+       "list_bytes": 4100162,
+       "total_ms": 2614.356544,
+       "server_compile_ms": 164.01557599999995,
+       "request_remainder_ms": 1180.9355930000004
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1900.547686,
+       "server_evaluation_ms": 486.506778,
+       "report_parse_ms": 0.058107,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 54.197607,
+       "list_parse_and_map_ms": 99.26012,
+       "list_bytes": 4100162,
+       "total_ms": 2054.06352,
+       "server_compile_ms": 155.8929120000001,
+       "request_remainder_ms": 1258.1479960000001
+      }
+     ],
+     "samples": [
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1946.854538,
+       "server_evaluation_ms": 365.8892,
+       "report_parse_ms": 0.046932,
+       "request_bytes": 188,
+       "response_bytes": 1061,
+       "list_request_ms": 84.326796,
+       "list_parse_and_map_ms": 98.986117,
+       "list_bytes": 4100162,
+       "total_ms": 2130.214383,
+       "server_compile_ms": 99.61292100000007,
+       "request_remainder_ms": 1481.3524169999998
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1889.453611,
+       "server_evaluation_ms": 520.8428590000001,
+       "report_parse_ms": 0.054012,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 49.455251,
+       "list_parse_and_map_ms": 88.315159,
+       "list_bytes": 4100162,
+       "total_ms": 2027.278033,
+       "server_compile_ms": 180.98886699999994,
+       "request_remainder_ms": 1187.6218849999998
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1745.07653,
+       "server_evaluation_ms": 385.94887700000004,
+       "report_parse_ms": 0.04708,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 59.981972,
+       "list_parse_and_map_ms": 102.51638,
+       "list_bytes": 4100162,
+       "total_ms": 1907.621962,
+       "server_compile_ms": 105.30134000000002,
+       "request_remainder_ms": 1253.826313
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1782.850283,
+       "server_evaluation_ms": 361.29885299999995,
+       "report_parse_ms": 0.042403,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 46.065501,
+       "list_parse_and_map_ms": 84.962494,
+       "list_bytes": 4100162,
+       "total_ms": 1913.920681,
+       "server_compile_ms": 88.99689499999997,
+       "request_remainder_ms": 1332.554535
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1772.123161,
+       "server_evaluation_ms": 354.218208,
+       "report_parse_ms": 0.043115,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 45.286198,
+       "list_parse_and_map_ms": 91.362444,
+       "list_bytes": 4100162,
+       "total_ms": 1908.814918,
+       "server_compile_ms": 85.33039799999997,
+       "request_remainder_ms": 1332.574555
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1789.498488,
+       "server_evaluation_ms": 420.679331,
+       "report_parse_ms": 0.045689,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 52.245911,
+       "list_parse_and_map_ms": 90.211342,
+       "list_bytes": 4100161,
+       "total_ms": 1932.00143,
+       "server_compile_ms": 73.17712799999998,
+       "request_remainder_ms": 1295.6420289999999
+      },
+      {
+       "count": 100000,
+       "evaluate_request_ms": 1580.696777,
+       "server_evaluation_ms": 292.271067,
+       "report_parse_ms": 0.050196,
+       "request_bytes": 188,
+       "response_bytes": 1065,
+       "list_request_ms": 47.614872,
+       "list_parse_and_map_ms": 87.538991,
+       "list_bytes": 4100162,
+       "total_ms": 1715.900836,
+       "server_compile_ms": 71.25885199999993,
+       "request_remainder_ms": 1217.166858
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 1782.850283,
+       "min": 1580.696777,
+       "max": 1946.854538
+      },
+      "server_evaluation_ms": {
+       "median": 365.8892,
+       "min": 292.271067,
+       "max": 520.8428590000001
+      },
+      "report_parse_ms": {
+       "median": 0.046932,
+       "min": 0.042403,
+       "max": 0.054012
+      },
+      "list_request_ms": {
+       "median": 49.455251,
+       "min": 45.286198,
+       "max": 84.326796
+      },
+      "list_parse_and_map_ms": {
+       "median": 90.211342,
+       "min": 84.962494,
+       "max": 102.51638
+      },
+      "total_ms": {
+       "median": 1913.920681,
+       "min": 1715.900836,
+       "max": 2130.214383
+      },
+      "server_compile_ms": {
+       "median": 88.99689499999997,
+       "min": 71.25885199999993,
+       "max": 180.98886699999994
+      },
+      "request_remainder_ms": {
+       "median": 1295.6420289999999,
+       "min": 1187.6218849999998,
+       "max": 1481.3524169999998
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    }
+   },
+   "ids_sha256": "a7f5b892aef0ac0e370a2b3c333d249694067aa6482ed0923362cf814a9f6790"
+  },
+  {
+   "label": "absent",
+   "code": "absent-synthetic-control",
+   "partition": {
+    "ResultIsTrue": 0,
+    "ResultIsFalse": 100000,
+    "ResultIsNull": 0
+   },
+   "modes": {
+    "population": {
+     "startup_ms": 17762.316054999246,
+     "health_ms": [
+      5.15007,
+      2.534795,
+      1.57402,
+      1.18929,
+      1.349522,
+      0.891281,
+      1.11574,
+      0.702877,
+      1.622671,
+      0.83112,
+      1.164101,
+      0.695878,
+      1.62835,
+      1.750676,
+      0.831742,
+      0.882949,
+      0.780413,
+      0.887697,
+      0.89704,
+      0.999233
+     ],
+     "memory_before": {
+      "rss_bytes": 1384390656,
+      "peak_rss_bytes": 1384390656
+     },
+     "memory_after": {
+      "rss_bytes": 1201537024,
+      "peak_rss_bytes": 1396088832
+     },
+     "wall_s": 3.1290668149995327,
+     "own_cpu_s": 6.205032118000005,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      2.994140625,
+      3.63232421875,
+      3.23095703125
+     ],
+     "first": {
+      "count": 0,
+      "evaluate_request_ms": 1241.518004,
+      "server_evaluation_ms": 284.943172,
+      "report_parse_ms": 0.04642,
+      "request_bytes": 0,
+      "response_bytes": 997,
+      "total_ms": 1241.564424,
+      "server_compile_ms": 921.13985,
+      "request_remainder_ms": 35.43498199999999
+     },
+     "warmups": [
+      {
+       "count": 0,
+       "evaluate_request_ms": 323.214734,
+       "server_evaluation_ms": 136.18779,
+       "report_parse_ms": 0.044657,
+       "request_bytes": 0,
+       "response_bytes": 996,
+       "total_ms": 323.259391,
+       "server_compile_ms": 180.02034099999997,
+       "request_remainder_ms": 7.006603000000041
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 217.827624,
+       "server_evaluation_ms": 63.883172,
+       "report_parse_ms": 0.043325,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 217.870949,
+       "server_compile_ms": 148.56793000000002,
+       "request_remainder_ms": 5.376521999999966
+      }
+     ],
+     "samples": [
+      {
+       "count": 0,
+       "evaluate_request_ms": 194.823957,
+       "server_evaluation_ms": 62.407653,
+       "report_parse_ms": 0.060331,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 194.884288,
+       "server_compile_ms": 127.53258600000007,
+       "request_remainder_ms": 4.883717999999938
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 171.74664,
+       "server_evaluation_ms": 60.852833000000004,
+       "report_parse_ms": 0.045909,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 171.792549,
+       "server_compile_ms": 106.461307,
+       "request_remainder_ms": 4.4325000000000045
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 193.491361,
+       "server_evaluation_ms": 58.74107600000001,
+       "report_parse_ms": 0.046089,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 193.53745,
+       "server_compile_ms": 129.20996899999992,
+       "request_remainder_ms": 5.5403160000000895
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 165.184905,
+       "server_evaluation_ms": 50.755098,
+       "report_parse_ms": 0.050956,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 165.235861,
+       "server_compile_ms": 109.29230599999995,
+       "request_remainder_ms": 5.137501000000036
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 163.876466,
+       "server_evaluation_ms": 43.942777,
+       "report_parse_ms": 0.049734,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 163.9262,
+       "server_compile_ms": 113.8468290000001,
+       "request_remainder_ms": 6.086859999999895
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 145.669368,
+       "server_evaluation_ms": 37.482185,
+       "report_parse_ms": 0.043505,
+       "request_bytes": 0,
+       "response_bytes": 998,
+       "total_ms": 145.712873,
+       "server_compile_ms": 102.61508899999994,
+       "request_remainder_ms": 5.57209400000005
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 127.985637,
+       "server_evaluation_ms": 38.492414000000004,
+       "report_parse_ms": 0.042424,
+       "request_bytes": 0,
+       "response_bytes": 997,
+       "total_ms": 128.028061,
+       "server_compile_ms": 82.10540500000008,
+       "request_remainder_ms": 7.387817999999918
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 165.184905,
+       "min": 127.985637,
+       "max": 194.823957
+      },
+      "server_evaluation_ms": {
+       "median": 50.755098,
+       "min": 37.482185,
+       "max": 62.407653
+      },
+      "report_parse_ms": {
+       "median": 0.046089,
+       "min": 0.042424,
+       "max": 0.060331
+      },
+      "total_ms": {
+       "median": 165.235861,
+       "min": 128.028061,
+       "max": 194.884288
+      },
+      "server_compile_ms": {
+       "median": 109.29230599999995,
+       "min": 82.10540500000008,
+       "max": 129.20996899999992
+      },
+      "request_remainder_ms": {
+       "median": 5.5403160000000895,
+       "min": 4.4325000000000045,
+       "max": 7.387817999999918
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    },
+    "subject-list": {
+     "startup_ms": 14034.841690998292,
+     "health_ms": [
+      4.569957,
+      1.95372,
+      1.607379,
+      1.064511,
+      0.892134,
+      0.860506,
+      0.640553,
+      0.77052,
+      0.761446,
+      0.635988,
+      0.676978,
+      0.869099,
+      0.767084,
+      0.758521,
+      0.580284,
+      0.774785,
+      0.659293,
+      0.600173,
+      0.729678,
+      0.563668
+     ],
+     "memory_before": {
+      "rss_bytes": 1340026880,
+      "peak_rss_bytes": 1340026880
+     },
+     "memory_after": {
+      "rss_bytes": 1390239744,
+      "peak_rss_bytes": 1390886912
+     },
+     "wall_s": 3.7517756020024535,
+     "own_cpu_s": 7.330991869999998,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      2.75537109375,
+      3.54052734375,
+      3.208984375
+     ],
+     "first": {
+      "count": 0,
+      "evaluate_request_ms": 1262.212267,
+      "server_evaluation_ms": 334.204052,
+      "report_parse_ms": 0.054022,
+      "request_bytes": 188,
+      "response_bytes": 1058,
+      "list_request_ms": 6.501303,
+      "list_parse_and_map_ms": 0.025779,
+      "list_bytes": 152,
+      "total_ms": 1268.793371,
+      "server_compile_ms": 860.588622,
+      "request_remainder_ms": 67.41959300000013
+     },
+     "warmups": [
+      {
+       "count": 0,
+       "evaluate_request_ms": 459.173529,
+       "server_evaluation_ms": 193.814147,
+       "report_parse_ms": 0.044127,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 6.97781,
+       "list_parse_and_map_ms": 0.020701,
+       "list_bytes": 152,
+       "total_ms": 466.216167,
+       "server_compile_ms": 249.04399900000007,
+       "request_remainder_ms": 16.315382999999912
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 318.995987,
+       "server_evaluation_ms": 74.900351,
+       "report_parse_ms": 0.049554,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 3.557403,
+       "list_parse_and_map_ms": 0.024877,
+       "list_bytes": 152,
+       "total_ms": 322.627821,
+       "server_compile_ms": 230.68894800000007,
+       "request_remainder_ms": 13.406687999999946
+      }
+     ],
+     "samples": [
+      {
+       "count": 0,
+       "evaluate_request_ms": 250.687693,
+       "server_evaluation_ms": 46.247365,
+       "report_parse_ms": 0.044807,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 3.463572,
+       "list_parse_and_map_ms": 0.021763,
+       "list_bytes": 152,
+       "total_ms": 254.217835,
+       "server_compile_ms": 187.33860400000003,
+       "request_remainder_ms": 17.10172399999996
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 258.776326,
+       "server_evaluation_ms": 56.250619,
+       "report_parse_ms": 0.044927,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 5.394508,
+       "list_parse_and_map_ms": 0.022363,
+       "list_bytes": 152,
+       "total_ms": 264.238124,
+       "server_compile_ms": 191.00139399999995,
+       "request_remainder_ms": 11.524313000000035
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 236.226502,
+       "server_evaluation_ms": 63.790243,
+       "report_parse_ms": 0.045438,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 3.557243,
+       "list_parse_and_map_ms": 0.021192,
+       "list_bytes": 152,
+       "total_ms": 239.850375,
+       "server_compile_ms": 157.50066100000004,
+       "request_remainder_ms": 14.935597999999978
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 207.210828,
+       "server_evaluation_ms": 35.692600999999996,
+       "report_parse_ms": 0.045208,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 4.81753,
+       "list_parse_and_map_ms": 0.019318,
+       "list_bytes": 152,
+       "total_ms": 212.092884,
+       "server_compile_ms": 162.10919699999994,
+       "request_remainder_ms": 9.409030000000058
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 190.712501,
+       "server_evaluation_ms": 53.198755,
+       "report_parse_ms": 0.058297,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 2.410768,
+       "list_parse_and_map_ms": 0.018819,
+       "list_bytes": 152,
+       "total_ms": 193.200385,
+       "server_compile_ms": 121.51132599999981,
+       "request_remainder_ms": 16.002420000000193
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 176.722498,
+       "server_evaluation_ms": 53.392436000000004,
+       "report_parse_ms": 0.045297,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 3.941011,
+       "list_parse_and_map_ms": 0.844581,
+       "list_bytes": 152,
+       "total_ms": 181.553387,
+       "server_compile_ms": 110.43271200000015,
+       "request_remainder_ms": 12.897349999999847
+      },
+      {
+       "count": 0,
+       "evaluate_request_ms": 133.787588,
+       "server_evaluation_ms": 51.939541,
+       "report_parse_ms": 0.04622,
+       "request_bytes": 188,
+       "response_bytes": 1058,
+       "list_request_ms": 5.258834,
+       "list_parse_and_map_ms": 0.022013,
+       "list_bytes": 152,
+       "total_ms": 139.114655,
+       "server_compile_ms": 71.0836800000001,
+       "request_remainder_ms": 10.7643669999999
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 207.210828,
+       "min": 133.787588,
+       "max": 258.776326
+      },
+      "server_evaluation_ms": {
+       "median": 53.198755,
+       "min": 35.692600999999996,
+       "max": 63.790243
+      },
+      "report_parse_ms": {
+       "median": 0.045297,
+       "min": 0.044807,
+       "max": 0.058297
+      },
+      "list_request_ms": {
+       "median": 3.941011,
+       "min": 2.410768,
+       "max": 5.394508
+      },
+      "list_parse_and_map_ms": {
+       "median": 0.021763,
+       "min": 0.018819,
+       "max": 0.844581
+      },
+      "total_ms": {
+       "median": 212.092884,
+       "min": 139.114655,
+       "max": 264.238124
+      },
+      "server_compile_ms": {
+       "median": 157.50066100000004,
+       "min": 71.0836800000001,
+       "max": 191.00139399999995
+      },
+      "request_remainder_ms": {
+       "median": 12.897349999999847,
+       "min": 9.409030000000058,
+       "max": 17.10172399999996
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    }
+   },
+   "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "label": "original",
+   "code": "17861-6",
+   "partition": {
+    "ResultIsTrue": 20000,
+    "ResultIsFalse": 80000,
+    "ResultIsNull": 0
+   },
+   "modes": {
+    "population": {
+     "startup_ms": 17021.384596002463,
+     "health_ms": [
+      6.54537,
+      1.997656,
+      1.462801,
+      0.953535,
+      1.661209,
+      1.206366,
+      0.892422,
+      0.755657,
+      0.748295,
+      0.757429,
+      0.502346,
+      0.676146,
+      0.528324,
+      0.657839,
+      0.557519,
+      0.715858,
+      0.694925,
+      0.632812,
+      0.681866,
+      0.667154
+     ],
+     "memory_before": {
+      "rss_bytes": 1197547520,
+      "peak_rss_bytes": 1197547520
+     },
+     "memory_after": {
+      "rss_bytes": 1378430976,
+      "peak_rss_bytes": 1386930176
+     },
+     "wall_s": 7.48614752299909,
+     "own_cpu_s": 14.893225725,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      2.90771484375,
+      3.51220703125,
+      3.20751953125
+     ],
+     "first": {
+      "count": 20000,
+      "evaluate_request_ms": 2417.248609,
+      "server_evaluation_ms": 1346.640471,
+      "report_parse_ms": 0.050565,
+      "request_bytes": 0,
+      "response_bytes": 1003,
+      "total_ms": 2417.299174,
+      "server_compile_ms": 1035.548138,
+      "request_remainder_ms": 35.06000000000017
+     },
+     "warmups": [
+      {
+       "count": 20000,
+       "evaluate_request_ms": 1057.456957,
+       "server_evaluation_ms": 774.102367,
+       "report_parse_ms": 0.048032,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 1057.504989,
+       "server_compile_ms": 276.696952,
+       "request_remainder_ms": 6.657638000000134
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 558.144786,
+       "server_evaluation_ms": 331.905253,
+       "report_parse_ms": 0.044917,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 558.189703,
+       "server_compile_ms": 219.90666299999995,
+       "request_remainder_ms": 6.332869999999957
+      }
+     ],
+     "samples": [
+      {
+       "count": 20000,
+       "evaluate_request_ms": 474.215676,
+       "server_evaluation_ms": 276.42731799999996,
+       "report_parse_ms": 0.047431,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 474.263107,
+       "server_compile_ms": 192.15100600000002,
+       "request_remainder_ms": 5.637352000000021
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 641.165878,
+       "server_evaluation_ms": 408.35683,
+       "report_parse_ms": 0.046771,
+       "request_bytes": 0,
+       "response_bytes": 1001,
+       "total_ms": 641.212649,
+       "server_compile_ms": 223.28762199999997,
+       "request_remainder_ms": 9.521426000000076
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 534.168286,
+       "server_evaluation_ms": 342.651803,
+       "report_parse_ms": 0.217287,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 534.385573,
+       "server_compile_ms": 185.30500399999994,
+       "request_remainder_ms": 6.211479000000054
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 393.260692,
+       "server_evaluation_ms": 249.624774,
+       "report_parse_ms": 0.04653,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 393.307222,
+       "server_compile_ms": 137.0701080000001,
+       "request_remainder_ms": 6.565809999999942
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 409.035431,
+       "server_evaluation_ms": 276.95855600000004,
+       "report_parse_ms": 0.061131,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 409.096562,
+       "server_compile_ms": 126.02475600000007,
+       "request_remainder_ms": 6.052118999999891
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 344.297029,
+       "server_evaluation_ms": 223.588233,
+       "report_parse_ms": 0.045598,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 344.342627,
+       "server_compile_ms": 115.70589799999986,
+       "request_remainder_ms": 5.00289800000013
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 470.619595,
+       "server_evaluation_ms": 384.34695800000003,
+       "report_parse_ms": 0.044628,
+       "request_bytes": 0,
+       "response_bytes": 1004,
+       "total_ms": 470.664223,
+       "server_compile_ms": 80.78801299999982,
+       "request_remainder_ms": 5.484624000000167
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 470.619595,
+       "min": 344.297029,
+       "max": 641.165878
+      },
+      "server_evaluation_ms": {
+       "median": 276.95855600000004,
+       "min": 223.588233,
+       "max": 408.35683
+      },
+      "report_parse_ms": {
+       "median": 0.046771,
+       "min": 0.044628,
+       "max": 0.217287
+      },
+      "total_ms": {
+       "median": 470.664223,
+       "min": 344.342627,
+       "max": 641.212649
+      },
+      "server_compile_ms": {
+       "median": 137.0701080000001,
+       "min": 80.78801299999982,
+       "max": 223.28762199999997
+      },
+      "request_remainder_ms": {
+       "median": 6.052118999999891,
+       "min": 5.00289800000013,
+       "max": 9.521426000000076
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    },
+    "subject-list": {
+     "startup_ms": 14803.48260699975,
+     "health_ms": [
+      6.788135,
+      1.693608,
+      1.768913,
+      1.740068,
+      1.647159,
+      1.170841,
+      0.892323,
+      1.232874,
+      1.453327,
+      1.102148,
+      0.91668,
+      1.939258,
+      0.888017,
+      0.695206,
+      1.699437,
+      0.746693,
+      0.721506,
+      1.020656,
+      0.966063,
+      0.760324
+     ],
+     "memory_before": {
+      "rss_bytes": 1292263424,
+      "peak_rss_bytes": 1297170432
+     },
+     "memory_after": {
+      "rss_bytes": 1499824128,
+      "peak_rss_bytes": 1517174784
+     },
+     "wall_s": 8.703507655998692,
+     "own_cpu_s": 16.495979704000007,
+     "other_cpu_share": 0.0,
+     "loadavg": [
+      2.76953125,
+      3.423828125,
+      3.185546875
+     ],
+     "first": {
+      "count": 20000,
+      "evaluate_request_ms": 2022.733252,
+      "server_evaluation_ms": 890.267908,
+      "report_parse_ms": 0.04708,
+      "request_bytes": 188,
+      "response_bytes": 1064,
+      "list_request_ms": 35.867035,
+      "list_parse_and_map_ms": 18.246076,
+      "list_bytes": 820162,
+      "total_ms": 2076.893443,
+      "server_compile_ms": 768.566686,
+      "request_remainder_ms": 363.89865799999984
+     },
+     "warmups": [
+      {
+       "count": 20000,
+       "evaluate_request_ms": 1076.351774,
+       "server_evaluation_ms": 621.290891,
+       "report_parse_ms": 0.044657,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 21.952776,
+       "list_parse_and_map_ms": 13.41008,
+       "list_bytes": 820162,
+       "total_ms": 1111.759287,
+       "server_compile_ms": 204.67754599999998,
+       "request_remainder_ms": 250.38333699999998
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 970.183257,
+       "server_evaluation_ms": 393.16951500000005,
+       "report_parse_ms": 0.057596,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 20.935776,
+       "list_parse_and_map_ms": 20.29476,
+       "list_bytes": 820162,
+       "total_ms": 1011.471389,
+       "server_compile_ms": 175.18562500000002,
+       "request_remainder_ms": 401.828117
+      }
+     ],
+     "samples": [
+      {
+       "count": 20000,
+       "evaluate_request_ms": 599.531146,
+       "server_evaluation_ms": 265.046081,
+       "report_parse_ms": 0.046821,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 14.440641,
+       "list_parse_and_map_ms": 13.931714,
+       "list_bytes": 820162,
+       "total_ms": 627.950322,
+       "server_compile_ms": 119.95120600000008,
+       "request_remainder_ms": 214.53385899999995
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 607.731375,
+       "server_evaluation_ms": 270.34159,
+       "report_parse_ms": 0.064729,
+       "request_bytes": 188,
+       "response_bytes": 1062,
+       "list_request_ms": 12.100448,
+       "list_parse_and_map_ms": 12.317866,
+       "list_bytes": 820162,
+       "total_ms": 632.214418,
+       "server_compile_ms": 119.89089600000003,
+       "request_remainder_ms": 217.49888899999996
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 654.900377,
+       "server_evaluation_ms": 285.754544,
+       "report_parse_ms": 0.047442,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 18.178115,
+       "list_parse_and_map_ms": 12.395674,
+       "list_bytes": 820162,
+       "total_ms": 685.521608,
+       "server_compile_ms": 86.22177899999994,
+       "request_remainder_ms": 282.92405400000007
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 576.350052,
+       "server_evaluation_ms": 247.467678,
+       "report_parse_ms": 0.277227,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 11.560307,
+       "list_parse_and_map_ms": 9.96125,
+       "list_bytes": 820162,
+       "total_ms": 598.148836,
+       "server_compile_ms": 100.971586,
+       "request_remainder_ms": 227.910788
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 590.587268,
+       "server_evaluation_ms": 281.202213,
+       "report_parse_ms": 0.047952,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 13.957203,
+       "list_parse_and_map_ms": 12.884729,
+       "list_bytes": 820161,
+       "total_ms": 617.477152,
+       "server_compile_ms": 79.72565399999998,
+       "request_remainder_ms": 229.65940100000006
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 593.859131,
+       "server_evaluation_ms": 229.557176,
+       "report_parse_ms": 0.045728,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 19.147245,
+       "list_parse_and_map_ms": 12.68621,
+       "list_bytes": 820162,
+       "total_ms": 625.738314,
+       "server_compile_ms": 83.36618200000001,
+       "request_remainder_ms": 280.93577300000004
+      },
+      {
+       "count": 20000,
+       "evaluate_request_ms": 510.692008,
+       "server_evaluation_ms": 204.510654,
+       "report_parse_ms": 0.053571,
+       "request_bytes": 188,
+       "response_bytes": 1064,
+       "list_request_ms": 12.332348,
+       "list_parse_and_map_ms": 9.97481,
+       "list_bytes": 820162,
+       "total_ms": 533.052737,
+       "server_compile_ms": 69.21035000000009,
+       "request_remainder_ms": 236.97100399999994
+      }
+     ],
+     "summary": {
+      "evaluate_request_ms": {
+       "median": 593.859131,
+       "min": 510.692008,
+       "max": 654.900377
+      },
+      "server_evaluation_ms": {
+       "median": 265.046081,
+       "min": 204.510654,
+       "max": 285.754544
+      },
+      "report_parse_ms": {
+       "median": 0.047952,
+       "min": 0.045728,
+       "max": 0.277227
+      },
+      "list_request_ms": {
+       "median": 13.957203,
+       "min": 11.560307,
+       "max": 19.147245
+      },
+      "list_parse_and_map_ms": {
+       "median": 12.395674,
+       "min": 9.96125,
+       "max": 13.931714
+      },
+      "total_ms": {
+       "median": 625.738314,
+       "min": 533.052737,
+       "max": 685.521608
+      },
+      "server_compile_ms": {
+       "median": 86.22177899999994,
+       "min": 69.21035000000009,
+       "max": 119.95120600000008
+      },
+      "request_remainder_ms": {
+       "median": 229.65940100000006,
+       "min": 214.53385899999995,
+       "max": 282.92405400000007
+      }
+     },
+     "contended": false,
+     "rejected_attempts": []
+    }
+   },
+   "ids_sha256": "2119ace9115f5a4735fa4e813cf1eba6bd73fa458c4630fbe29fe53b92577313"
+  }
+ ],
+ "command": [
+  "<blaze-1.14.0>/opt/java/openjdk/bin/java",
+  "-XX:+UseCompactObjectHeaders",
+  "--enable-native-access=ALL-UNNAMED",
+  "--sun-misc-unsafe-memory-access=allow",
+  "-Xmx2g",
+  "-cp",
+  "<blaze-1.14.0>/app/blaze-standalone.jar",
+  "clojure.main",
+  "<checkout>/bench/blaze/launcher.clj"
+ ],
+ "environment": {
+  "PATH": "/usr/bin:/bin",
+  "HOME": "<work>",
+  "LANG": "C.UTF-8",
+  "LD_PRELOAD": "<blaze-1.14.0>/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+  "STORAGE": "standalone",
+  "SERVER_PORT": "19654",
+  "METRICS_SERVER_PORT": "19655",
+  "BASE_URL": "http://127.0.0.1:19654",
+  "ENFORCE_REFERENTIAL_INTEGRITY": "false",
+  "FHIR_OPERATION_EVALUATE_MEASURE_REPORT_PERSISTENCE": "false",
+  "INDEX_DB_DIR": "<work>/db/index",
+  "TRANSACTION_DB_DIR": "<work>/db/transaction",
+  "RESOURCE_DB_DIR": "<work>/db/resource",
+  "ADMIN_INDEX_DB_DIR": "<work>/db/admin_index",
+  "ADMIN_TRANSACTION_DB_DIR": "<work>/db/admin_transaction"
+ },
+ "sockets": [
+  [
+   "0000000000000000FFFF00000100007F",
+   19654
+  ],
+  [
+   "0000000000000000FFFF00000100007F",
+   19655
+  ]
+ ],
+ "empty_server": {
+  "startup_ms": 15316.224268000951,
+  "health_ms": [
+   2.096294,
+   1.237173,
+   3.28947,
+   1.210331,
+   1.364503,
+   3.884296,
+   0.776989,
+   0.619133,
+   0.831279,
+   1.165014,
+   0.780464,
+   1.413887,
+   1.091082,
+   1.023421,
+   0.448765,
+   2.789618,
+   0.528306,
+   0.47975,
+   0.89642,
+   1.379835
+  ],
+  "rss_bytes": 898605056,
+  "peak_rss_bytes": 1201872896
+ },
+ "import": {
+  "resources": {
+   "Patient": 100000,
+   "Observation": 891768
+  },
+  "bundles": 992,
+  "request_bytes": 338720151,
+  "total_ms": 168784.456128,
+  "request_ms": 165111.192591,
+  "rss_bytes": 1037574144,
+  "peak_rss_bytes": 1201872896,
+  "database_allocated_bytes_after_checks": 3607547904
+ },
+ "files": {
+  "Patient.ndjson": {
+   "rows": 100000,
+   "bytes": 4500000,
+   "sha256": "91e7dd8f4069c359fcc5eda4f6b813a095d2fb42d6eaee4620be682aef0a82fb"
+  },
+  "Observation.ndjson": {
+   "rows": 891768,
+   "bytes": 265211903,
+   "sha256": "a49096a539a02666e95c3762e56f680f52fe443611b15e0cab0b8b6877b2f08a"
+  }
+ }
+}

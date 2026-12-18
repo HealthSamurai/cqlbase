@@ -5,45 +5,63 @@
           (totals-patients counts) (totals-observations counts)
           (totals-codings counts) (totals-skipped counts) (totals-conditions counts)))
 
+(defun json-result (value)
+  (cond ((elm-array-p value) (map 'vector #'json-result value))
+        ((typep value 'ratio) (coerce value 'double-float))
+        ((hash-table-p value)
+         (let ((result (make-hash-table :test 'equal)))
+           (maphash (lambda (k v) (setf (gethash k result) (json-result v))) value)
+           result))
+        (t (json-scalar value))))
+
 (defun write-result (result)
-  (if (hash-table-p result)
-      (progn
-        (maphash (lambda (key value) (setf (gethash key result) (json-scalar value))) result)
-        (yason:encode result))
-      (yason:encode (json-scalar result)))
+  (yason:encode (json-result result))
   (terpri))
 
-(defun query (command path library definition &rest options)
-  (let* ((query (prepare-query library definition))
-         (point (and (= 2 (length options)) (equal "--patient" (first options))))
-         (all-values (equal options '("--values")))
-         (count (equal options '("--count"))))
-    (unless (or point count all-values (null options))
-      (error "Expected --values, --count or --patient Patient/id"))
-    (cond
-      ((equal command "explain")
-       (with-database (db path)
-         (yason:encode (if point
-                           (explain-query db query :patient (patient-id (second options)))
-                           (explain-query db query :count count :values all-values)))
-         (terpri)))
-      (point
-       (with-database (db path)
-         (write-result (execute-query db query :patient (patient-id (second options))))))
-      ((and (not all-values) (eq :and (expression-op (prepared-query-expression query))))
-       ;; A conjunction can use a sparse driver and indexed probes.
-       (with-database (db path)
-         (write-result (execute-query db query :count count))))
-      (t
-       (with-open-file (db (native-path path) :external-format :utf-8)
-         (write-result (population-value db query count all-values)))))))
+(defun query-inputs (options)
+  (let ((libraries nil) (sets nil) (mode nil))
+    (loop while options for option = (pop options) do
+      (cond ((equal option "--library")
+             (push (or (pop options) (error "Expected a library path")) libraries))
+            ((equal option "--value-set")
+             (push (or (pop options) (error "Expected a ValueSet path")) sets))
+            (t (push option mode))))
+    (values (nreverse mode) libraries sets)))
+
+(defun query (command path library definition &rest args)
+  (multiple-value-bind (options libraries sets) (query-inputs args)
+    (let* ((query (prepare-query library definition :libraries libraries :value-sets sets))
+          (point (and (= 2 (length options)) (equal "--patient" (first options))))
+          (all-values (equal options '("--values")))
+          (count (equal options '("--count"))))
+     (unless (or point count all-values (null options))
+        (error "Expected --values, --count or --patient Patient/id"))
+      (cond
+        ((equal command "explain")
+         (with-database (db path)
+           (yason:encode (if point
+                             (explain-query db query :patient (patient-id (second options)))
+                             (explain-query db query :count count :values all-values)))
+           (terpri)))
+        (point
+         (with-database (db path)
+           (write-result (execute-query db query :patient (patient-id (second options))))))
+        ((or (eq :resources (expression-op (prepared-query-expression query)))
+             (and (not all-values) (eq :and (expression-op (prepared-query-expression query)))))
+         ;; A conjunction can use a sparse driver and indexed probes.
+         (with-database (db path)
+           (write-result (execute-query db query :count count :values all-values))))
+        (t
+         (with-open-file (db (native-path path) :external-format :utf-8)
+           (write-result (population-value db query count all-values))))))))
 
 (defun usage ()
   (error "Usage: cqlbase import|import-full DB FILE_OR_DIR...
        cqlbase inspect|verify|export DB
        cqlbase get DB TYPE/ID
        cqlbase translate LIBRARY.cql
-       cqlbase query|explain DB LIBRARY.cql|ELM.json DEFINITION [--count | --values | --patient Patient/id]"))
+       cqlbase query|explain DB LIBRARY.cql|ELM.json DEFINITION [--library FILE]... [--value-set FILE]...
+                             [--count | --values | --patient Patient/id]"))
 
 (defun run-command (command args)
   (cond

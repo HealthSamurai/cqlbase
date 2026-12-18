@@ -87,7 +87,7 @@
           (database-seek-buffer candidate) nil)
     (labels ((project (text sign)
                (let* ((n (make-totals))
-                      (projection (with-output-to-string (s) (import-resource text s n))))
+                      (projection (with-output-to-string (s) (import-resource text s n :sparse t))))
                  (incf (totals-patients counts) (* sign (totals-patients n)))
                  (incf (totals-observations counts) (* sign (totals-observations n)))
                  (incf (totals-conditions counts) (* sign (totals-conditions n)))

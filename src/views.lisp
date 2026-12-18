@@ -3,17 +3,21 @@
 ;; A live database owns its current pinned reader and a set of patient-local
 ;; scalar expressions. Ordinary open-database handles never switch generation.
 (defstruct (live-database (:constructor %live (reader)))
-  reader (views nil) (lock (sb-thread:make-mutex :name "CQLbase live database")))
+  reader (views nil) (catalog-revision 0) (lock (sb-thread:make-mutex :name "CQLbase live database")))
 
 (defstruct (materialization (:constructor %view (name query rows matches)))
-  name query rows matches)
+  name query rows matches source definition)
+
+(defgeneric restore-views (live))
 
 (defun open-live-database (path &key durable)
   (let ((reader (if durable (open-store path) (open-database path))))
     (handler-case
         (progn (require-originals reader)
                (check-current-snapshot reader)
-               (%live reader))
+               (let ((live (%live reader)))
+                 (when durable (restore-views live))
+                 live))
       (error (cause) (close-database reader) (error cause)))))
 
 (defun close-live-database (live)

@@ -1,5 +1,8 @@
 (in-package #:playground)
 
+(defun param (name &optional (default ""))
+  (or (ht:post-parameter name) default))
+
 (defparameter *data-dir*
   (uiop:ensure-directory-pathname (or (uiop:getenv "CQLBASE_DATA") "build/web")))
 (defparameter *examples*

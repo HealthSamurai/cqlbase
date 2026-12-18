@@ -207,6 +207,7 @@
               (destructuring-bind (class label)
                   (cond ((entered-p change) '("entered" "Entered"))
                         ((left-p change) '("left" "Left"))
+                        ((eq :absent (getf change :after)) '("left" "Deleted"))
                         (t '("added" "Added")))
                 (htm (:span :class (format nil "change ~A" class) (esc label)))))
             (:span :class "values"
@@ -236,12 +237,12 @@
                      (t (list (pad depth (format nil "~A~A" prefix (quoted value)))))))))
     (walk (yason:parse json :json-arrays-as-vectors t) 0 "")))
 
-(defun version-view (title class json other)
-  (let ((compare (when other (json-lines other))))
+(defun version-view (title class json other &optional (lines #'json-lines))
+  (let ((compare (when other (funcall lines other))))
     (markup
      (:div :class class (:h3 (esc title))
       (:pre :tabindex 0 :aria-label (format nil "FHIR JSON, ~A" title)
-       (dolist (line (json-lines json))
+       (dolist (line (funcall lines json))
          (htm (:span :class (when (and other (not (member line compare :test #'equal))) "differs")
                (cl-ppcre:register-groups-bind (indent key value) ("^( *)(\"[^\"]*\": )?(.*)$" line)
                  (htm (str indent)
@@ -306,12 +307,12 @@
       (:span :class "slash" "/") (:span :class "page-name" "Change feed")
       (:div :class "top-actions"
        (:span :class "synthetic" (str (icon "flask-conical")) "Synthetic data")
-       (:a :href "/assets/benchmarks.html" "Benchmarks")
+       (:a :href "/live" (str (icon "database")) "Live Playground")
        (:a :href "/" (str (icon "square-terminal")) "CQL console")))
      (:main
       (:div :class "feed-heading"
        (:div (:h1 "Change feed")
-             (:p "See how FHIR updates change the result of one saved CQL query."))
+             (:p "Replay four recorded changes or " (:a :class "live-link" :href "/live" "edit FHIR resources in Live Playground") "."))
        (:div :class "player"
         (:span :class "keys" (:kbd "←") (:kbd "→") "Step through")
         (:button :type "button" :id "restart" (str (icon "rotate-ccw")) "Restart")

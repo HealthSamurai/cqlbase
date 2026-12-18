@@ -226,6 +226,8 @@ nav + .page-link { margin-top: 12px; }
 .page-link svg:last-child { margin-left: auto; color: var(--muted); }
 
 /* Change feed */
+.live-link { color: var(--color-blue-600); }
+.live-link:hover { text-decoration: underline; }
 .feed { --muted: #596679; display: block; height: auto; min-height: 100dvh; padding-bottom: 64px; background: #f7f9fc; font-variant-numeric: tabular-nums; }
 .feed header { background: white; padding-left: 28px; font-weight: 500; }
 .feed .top-actions { font-size: 13px; color: var(--muted); gap: 24px; }
@@ -320,6 +322,7 @@ nav + .page-link { margin-top: 12px; }
 }
 @media (max-width: 760px) {
   .feed header { padding: 0 16px; }
+  .feed header .top-actions a:first-of-type { display: none; }
   .feed header .slash { display: inline; }
   .feed .top-actions { gap: 16px; }
   .feed .top-actions svg { display: none; }

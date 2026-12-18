@@ -127,9 +127,9 @@
       (incf (overlay-bytes overlay) (+ +frame-size+ (length data)))
       (values candidate data))))
 
-(defun decode-batch (data)
+(defun decode-batch (data start)
   (let ((changes nil))
-    (with-input-from-string (in (sb-ext:octets-to-string data :start +frame-size+ :external-format :utf-8))
+    (with-input-from-string (in (sb-ext:octets-to-string data :start start :external-format :utf-8))
       (loop for row = (read-line in nil) while row do
         (case (char row 0)
           ((#\I #\R)
@@ -141,39 +141,9 @@
           (otherwise (error "Invalid layer operation")))))
     (index-changes changes)))
 
-(defmethod restore-layer ((reader database) data)
+(defmethod restore-layer ((reader database) data &optional (start +frame-size+))
   ;; Verify persisted index changes using the same validation as new batches.
-  (multiple-value-bind (candidate expected) (project-batch reader (decode-batch data))
-    (when (mismatch expected data :start2 +frame-size+) (error "Inconsistent layer projections"))
+  (multiple-value-bind (candidate expected) (project-batch reader (decode-batch data start))
+    (when (mismatch expected data :start2 start) (error "Inconsistent layer projections"))
     (setf (database-counts reader) (database-counts candidate)
           (database-overlay reader) (database-overlay candidate))))
-
-(defmethod commit-layer ((reader database) work pending prepare record-changes)
-  (let* ((parent (database-frame reader))
-         (depth (1+ (frame-depth parent))))
-    (when (and (incremental-frame-p parent) (<= depth +max-layers+)
-               (<= (loop for change being the hash-values of pending
-                         sum (length (resource-change-json change))) +max-layer-bytes+))
-      (multiple-value-bind (candidate data) (project-batch reader pending)
-        (when (<= (overlay-bytes (database-overlay candidate)) +max-layer-bytes+)
-          (let ((temp (merge-pathnames "layer" work)))
-            (with-open-file (out temp :direction :output :element-type '(unsigned-byte 8))
-              (sb-posix:fchmod (sb-sys:fd-stream-fd out) #o600)
-              (write-sequence parent out)
-              (write-sequence data out))
-            (let ((frame (store-frame temp (1+ (frame-generation parent)) (frame-identity parent)
-                                      :slot (frame-slot parent) :depth depth)))
-              (when prepare (funcall prepare candidate frame))
-              (publish-commit (store-root reader) temp frame record-changes)
-              t)))))))
-
-(defun compact-store (path)
-  "Replace the base and all layers by a verified full snapshot at the same generation."
-  (with-store (reader path)
-    (call-with-batch-workspace
-     reader (lambda (work)
-              (let ((input (merge-pathnames "export.ndjson" work)))
-                (with-open-file (out input :direction :output :external-format :utf-8)
-                  (export-resources reader out))
-                (commit-store reader work (list (sb-ext:native-namestring input)) nil nil :compact t))))
-    (database-generation reader)))

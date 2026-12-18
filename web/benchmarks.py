@@ -9,6 +9,7 @@ BENCH = Path(__file__).resolve().parents[1] / "bench"
 CASES = ("original", "rare", "frequent", "absent", "calcium_date", "calcium_high",
          "weight_date", "weight_high")
 ENGINES = {"cqlbase", "duckdb", "fhir4ds", "rocks"}
+PRODUCTS = ("cqlbase", "blaze", "aidbox", "fhir4ds")
 
 
 def validate_times(report, engines):
@@ -114,6 +115,60 @@ def service_samples(report):
                 rounds=["first", *report["rounds"][2:]], queries=rows)
 
 
+def comparison(report, folder):
+    """Require a checked result or recorded failure for every product and predicate."""
+    pending = json.loads((folder.parent / "pending.json").read_text())
+    matrix = {"cohort": {}, "point": {}}
+    for mode, runs in matrix.items():
+        for key in PRODUCTS:
+            path = folder / f"{key}-{mode}.json"
+            if (mode == "cohort" and key == "fhir4ds" and key in report["workers"]
+                    and not path.exists()):
+                worker = report["workers"][key]
+                runs[key] = dict(version=worker["version"], peak_bytes=worker["max_rss_kib"] * 1024,
+                                 queries={k: dict(samples_ns=q["samples_ns"][key])
+                                          for k, q in report["queries"].items()})
+                continue
+            if not path.exists() and int(folder.name) in pending.get(key, []):
+                runs[key] = dict(pending=True, queries={k: dict(outcome="pending") for k in CASES})
+                continue
+            run = json.loads(path.read_text())
+            if (run.pop("files") != report["files"] or set(run["queries"]) != set(CASES)
+                    or not run["version"]):
+                raise ValueError(f"{path}: different inputs, cases or missing version")
+            if key == "aidbox":
+                if run["peak_pss_kib"] <= 0 or run["memory_samples"] < 1:
+                    raise ValueError(f"{path}: missing service memory samples")
+            elif run["peak_bytes"] <= 0:
+                raise ValueError(f"{path}: missing peak RSS")
+            for name, result in run["queries"].items():
+                if result.get("outcome") in ("error", "mismatch", "timeout", "oom"):
+                    if "samples_ns" in result:
+                        raise ValueError(f"{path}: failed test with ranked timings")
+                    continue
+                samples = result["samples_ns"]
+                if ("outcome" in result or len(samples) not in (3, len(report["rounds"]))
+                        or any(type(t) is not int or t <= 0 for t in samples)):
+                    raise ValueError(f"{path}: invalid samples for {name}")
+                if mode == "cohort":
+                    if result["ids_sha256"] != report["queries"][name]["ids_sha256"]:
+                        raise ValueError(f"{path}: different patients for {name}")
+                elif type(result["answer"]) is not bool:
+                    raise ValueError(f"{path}: expected a Boolean for {name}")
+            runs[key] = run
+    for key in PRODUCTS:
+        if any(group[key].get("pending") for group in matrix.values()):
+            continue
+        if matrix["cohort"][key]["version"] != matrix["point"][key]["version"]:
+            raise ValueError(f"{folder}: mixed {key} versions")
+    for name in CASES:
+        answers = {q["answer"] for run in matrix["point"].values()
+                   if "answer" in (q := run["queries"][name])}
+        if len(answers) != 1:
+            raise ValueError(f"{folder}: inconsistent individual answers for {name}")
+    return matrix
+
+
 def bundle():
     cohorts = {}
     for path in sorted((BENCH / "dashboard/results").glob("*.json")):
@@ -135,5 +190,19 @@ def bundle():
         raise ValueError("Population runs used different CPUs")
     searches = {size: search_samples(cohorts[size]) for size in ("1000", "100000")}
     measures = {size: service_samples(cohorts[size]) for size in ("1000", "100000")}
-    return dict(cohorts=cohorts, point_ns=point_samples(cohorts["5000"]),
-                point_peak_kib=point_peaks(), measures=measures, searches=searches)
+    if set(cohorts) != {"1000", "5000", "10000", "100000", "1000000"}:
+        raise ValueError("Missing or unexpected population size")
+    matrix = {size: comparison(report, BENCH / "dashboard/coverage" / size)
+              for size, report in cohorts.items()}
+    protocol = dict(host="Linux x86-64, AMD EPYC", cpu=3, memory_mib=3584, swap=False,
+                    rounds=["first", "warm-1", "warm-2"], subject="first Patient in input order",
+                    cold="first execution, uncontrolled OS caches", warm="median of executions 2 and 3",
+                    memory="peak per group, RSS except sampled combined PSS for Aidbox + PostgreSQL",
+                    interfaces=dict(cqlbase="prepared CQL", fhir4ds="prepared CQL to DuckDB SQL",
+                                    aidbox="HTTP /$sql", blaze="HTTP $evaluate-measure"))
+    archive = dict(point_ns=point_samples(cohorts["5000"]), point_peak_kib=point_peaks(),
+                   measures=measures, searches=searches, prepared=cohorts)
+    inputs = {size: dict(files=r["files"], queries={name: {k: v for k, v in q.items() if k != "samples_ns"}
+                                                   for name, q in r["queries"].items()})
+              for size, r in cohorts.items()}
+    return dict(protocol=protocol, matrix=matrix, cohorts=inputs, archive=archive)

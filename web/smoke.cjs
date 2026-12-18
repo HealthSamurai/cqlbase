@@ -19,11 +19,15 @@ async function checkBenchmarks(page) {
   const currentSize = () => page.locator('#sizes [aria-pressed=true]').getAttribute('value');
   const selectSize = n => sizeButton(n).click();
   const chart = page.locator('#chart');
-  assert.ok(data.cohorts[100000].workers.rocks && data.cohorts[100000].workers.duckdb);
+  assert.ok(data.archive.prepared[100000].workers.rocks && data.archive.prepared[100000].workers.duckdb);
+  assert.equal(data.protocol.cpu, 3);
+  assert.equal(data.protocol.memory_mib, 3584);
   const columns = ['cqlbase', 'blaze', 'aidbox', 'fhir4ds'];
-  assert.deepEqual(await page.locator('#columns th').allTextContents(),
-    ['Test', 'Matches', 'CQLbase', 'Blaze', 'Aidbox', 'FHIR4DS']);
-  assert.equal(await currentSize(), '100000');
+  assert.deepEqual(await page.locator('#columns th').evaluateAll(cells => cells.map(c =>
+    Array.from(c.childNodes).filter(node => node.nodeType === 3).map(node => node.textContent).join(''))),
+    ['Test', 'Result', 'CQLbase', 'Blaze', 'Aidbox', 'FHIR4DS']);
+  const ready100k = Object.values(data.matrix[100000]).every(group => columns.every(k => !group[k].pending));
+  assert.equal(await currentSize(), ready100k ? '100000' : '1000');
   assert.equal(await page.locator('#inspect').isVisible(), false);
   assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
   const open = (group, name) => page.locator('#' + group + ' [data-case="' + name + '"] button').click();
@@ -32,128 +36,80 @@ async function checkBenchmarks(page) {
     const shown = parseFloat(value.replaceAll(',', ''));
     assert.ok(Math.abs(shown - expected) <= Math.max(0.000051, expected * 0.005), label);
   }
+  const outcomes = {error:'Request failed', mismatch:'Wrong result', timeout:'Timeout', oom:'Out of memory'};
+  assert.deepEqual(Object.keys(data.matrix), ['1000','5000','10000','100000','1000000']);
   for (const [size, report] of Object.entries(data.cohorts)) {
     await selectSize(size);
-    assert.equal(await page.locator('#limits').isVisible(), Boolean(report.incomplete));
-    assert.equal(await page.locator('#search [data-case]').count(), data.searches[size] ? 4 : 0);
-    assert.equal(await page.locator('#cohort [data-case]').count(), 8);
-    for (const [group, study] of [['cohort', report], ['search', data.searches[size]]]) {
-      if (!study) continue;
-      await open(group, 'original');
-      assert.equal(await metric.isVisible(), true);
-      for (const [name, query] of Object.entries(study.queries)) {
-        await scenario.selectOption(name);
-        const source = await page.locator('#cql').textContent();
-        if (group === 'search') assert.equal(source.replace(/\n +/g, ''), 'GET /fhir' + decodeURIComponent(query.path));
-        else assert.equal(source, query.cql.trim());
-        assert.equal(await page.locator('#result b').textContent(), query.patients.toLocaleString('en-US'));
-        const row = page.locator('#' + group + ' [data-case="' + name + '"]');
-        const [count, ...values] = await row.locator('td').allTextContents();
-        assert.equal(count, query.patients.toLocaleString('en-US'));
-        const times = [];
-        for (const [index, reader] of columns.entries()) {
-          const samples = query.samples_ns[reader];
-          if (!samples) {
-            assert.equal(values[index], study.incomplete?.[reader] ? 'Incomplete' : 'N/A');
-            continue;
+    const cases = Object.keys(report.queries);
+    for (const by of ['time','first','rss']) {
+      await stat.selectOption(by);
+      const table = await page.locator('tbody').evaluateAll(groups => groups.map(body => ({
+        mode:body.id,
+        rows:Array.from(body.querySelectorAll('tr[data-case]'), tr => ({
+          name:tr.dataset.case, expected:tr.cells[1].textContent,
+          cells:Array.from(tr.cells).slice(2).map(c => [c.textContent, c.rowSpan])
+        }))
+      })));
+      assert.deepEqual(table.map(g => g.mode), ['cohort','point']);
+      for (const {mode, rows} of table) {
+        const runs = data.matrix[size][mode];
+        assert.deepEqual(rows.map(row => row.name), cases);
+        for (const [i, row] of rows.entries()) {
+          const label = [size,mode,row.name,by].join(' ');
+          const expected = mode === 'cohort' ? report.queries[row.name].patients.toLocaleString('en-US') :
+            String(columns.map(k => runs[k].queries[row.name].answer).find(v => typeof v === 'boolean'));
+          assert.equal(row.expected, expected, label);
+          assert.equal(row.cells.length, by === 'rss' && i ? 0 : columns.length, label);
+          for (const [col, [text, span]] of row.cells.entries()) {
+            const run = runs[columns[col]], test = run.queries[row.name];
+            assert.equal(span, by === 'rss' ? 8 : 1);
+            if (run.pending) {
+              assert.equal(text, 'Pending', label);
+            } else if (by === 'rss') {
+              near(text, run.peak_pss_kib ? run.peak_pss_kib / 1024 : run.peak_bytes / 1048576, label);
+              assert.match(text, columns[col] === 'aidbox' ? /PSS/ : /RSS/);
+            } else if (test.outcome) {
+              assert.equal(text, outcomes[test.outcome], label);
+            } else {
+              assert.ok([3, 9].includes(test.samples_ns.length));
+              const ns = by === 'first' ? test.samples_ns[0] : (test.samples_ns[1] + test.samples_ns[2]) / 2;
+              near(text, ns / 1e6, label + ' ' + columns[col]);
+            }
           }
-          const median = samples.slice(2).sort((a,b) => a-b)[3] / 1e6;
-          times.push(median);
-          const label = [group, size, reader, name].join(' ');
-          near(values[index], median, 'table ' + label);
-          near(await chart.locator('svg.' + reader + ' + strong').textContent(), median, 'chart ' + label);
         }
-        assert.equal(await chart.locator('circle').count(), times.length);
-        if (times.length > 1) near(await row.locator('.best').first().textContent(), Math.min(...times), group + ' fastest');
-        else assert.equal(await row.locator('.best').count(), 0);
       }
+    }
+    for (const group of ['cohort', 'point']) {
+      await open(group, 'original');
+      assert.equal(await metric.inputValue(), 'rss');
+      assert.equal(await chart.locator('rect').count(), columns.filter(k => !data.matrix[size][group][k].pending).length);
+      await metric.selectOption('time');
+      for (const [name, query] of Object.entries(report.queries)) {
+        await scenario.selectOption(name);
+        assert.equal(await page.locator('#cql').textContent(), query.cql.trim());
+        const runs = data.matrix[size][group];
+        const successes = columns.filter(k => !runs[k].queries[name].outcome);
+        assert.equal(await chart.locator('circle').count(), successes.length);
+        for (const k of successes) {
+          const samples = runs[k].queries[name].samples_ns;
+          near(await chart.locator('svg.' + k + ' + strong').textContent(),
+            (samples[1] + samples[2]) / 2 / 1e6, group + ' ' + name + ' ' + k);
+        }
+      }
+      await metric.selectOption('first');
+      assert.match(await page.locator('#caption').textContent(), /First call/);
+      await page.locator('#test-method').click();
+      assert.ok((await page.locator('#guide').textContent()).includes(report.queries.weight_high.ids_sha256));
+      await page.keyboard.press('Escape');
       await close();
     }
-    const tests = () => page.locator('tbody [data-case] th').allTextContents();
-    const names = await tests();
-    for (const timing of ['first', 'rss', 'time']) {
-      await stat.selectOption(timing);
-      assert.deepEqual(await tests(), names);
-      assert.equal(await currentSize(), size);
-      assert.equal(await page.locator('#sizes button:enabled').count(), Object.keys(data.cohorts).length);
-      if (timing !== 'rss') continue;
-      assert.equal(await page.locator('.best').count(), 0);
-      assert.equal(await page.locator('#search td:not(:nth-child(2)):not(.missing)').count(), 0);
-      if (data.searches[size]) assert.deepEqual(
-        (await page.locator('#search [data-case=original] td').allTextContents()).slice(1), ['—','—','—','N/A']);
-      for (const [i, key] of columns.entries()) {
-        if (!report.workers[key]) continue;
-        const peak = page.locator('#cohort [data-case=original] td').nth(i+1);
-        assert.equal(await peak.getAttribute('rowspan'), '8');
-        near(await peak.textContent(), report.workers[key].max_rss_kib / 1024, key + ' RSS');
-      }
-      if (data.measures[size]) {
-        for (const [name, bytes] of Object.entries(data.measures[size].peak_rss_bytes)) {
-          near(await page.locator('#blaze [data-case="' + name + '"] td').nth(2).textContent(),
-               bytes / 1048576, size + ' Blaze RSS ' + name);
-        }
-        await open('blaze', 'original');
-        assert.equal(await metric.inputValue(), 'rss');
-        assert.equal(await chart.locator('rect').count(), 1);
-        await close();
-        await open('search', 'original');
-        assert.match(await chart.textContent(), /not recorded/);
-        await close();
-      }
-      if (size === '5000') {
-        near(await page.locator('#point td[rowspan]').textContent(), data.point_peak_kib.end / 1024, 'lookup RSS');
-      }
-    }
   }
-  await selectSize('100000');
-  await stat.selectOption('first');
-  near(await page.locator('#search [data-case=original] td').nth(2).textContent(),
-    data.searches[100000].queries.original.samples_ns.blaze[0] / 1e6, 'first Blaze search');
-  assert.deepEqual(Object.keys(data.measures), ['1000', '100000']);
-  for (const [size, study] of Object.entries(data.measures)) {
-    await selectSize(size);
-    for (const timing of ['first', 'time']) {
-      await stat.selectOption(timing);
-      for (const [name, query] of Object.entries(study.queries)) {
-        const expected = timing === 'first' ? query.total_ms[0] : query.total_ms.slice(1).sort((a,b) => a-b)[3];
-        near(await page.locator('#blaze [data-case="' + name + '"] td').nth(2).textContent(),
-          expected, size + ' Blaze CQL ' + timing + ' ' + name);
-      }
-    }
-    await open('blaze', 'original');
-    await page.reload();
-    await page.locator('#inspect[open]').waitFor();
-    assert.equal(await currentSize(), size);
-    assert.equal(await stat.inputValue(), 'time');
-    assert.equal(await chart.locator('circle').count(), 4);
-    await close();
-  }
-  await selectSize('100000');
-  await stat.selectOption('first');
-  await open('cohort', 'weight_high');
-  assert.equal(await metric.inputValue(), 'first');
-  near(await chart.locator('svg.cqlbase + strong').textContent(),
-    data.cohorts[100000].queries.weight_high.samples_ns.cqlbase[0] / 1e6, 'first CQLbase population');
-  await metric.selectOption('rss');
-  assert.equal(await chart.locator('rect').count(), 2);
-  assert.match(await page.locator('#caption').textContent(), /complete process/);
-  await metric.selectOption('disk');
-  assert.match(await page.locator('#caption').textContent(), /whole database/);
-  await metric.selectOption('first');
-  assert.match(await page.locator('#caption').textContent(), /First call/);
-  await page.locator('#test-method').click();
-  assert.ok((await page.locator('#guide').textContent()).includes(data.cohorts[100000].queries.weight_high.ids_sha256));
-  await page.keyboard.press('Escape');
-  await close();
   await stat.selectOption('time');
-  await selectSize('5000');
-  await open('point', 'weight_high');
-  assert.match(await chart.textContent(), /10.52 µs/);
-  assert.equal(await chart.locator('circle').count(), 2);
-  assert.equal(await page.locator('#point [data-case=weight_high] td').nth(1).textContent(), '10.52');
-  await close();
   await selectSize('100000');
-  await open('search', 'frequent');
+  await page.locator('#method').click();
+  await page.getByRole('link', {name:'FHIR search over HTTP'}).click();
+  await page.locator('#inspect[open]').waitFor();
+  await scenario.selectOption('frequent');
   await page.reload();
   await page.locator('#inspect[open]').waitFor();
   assert.equal(await currentSize(), '100000');
@@ -162,7 +118,7 @@ async function checkBenchmarks(page) {
   await close();
   await page.setViewportSize({width:375,height:820});
   const scroll = page.locator('.scroll');
-  const label = page.locator('#search [data-case=original] th');
+  const label = page.locator('#cohort [data-case=original] th');
   const left = (await label.boundingBox()).x;
   assert.ok(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.setViewportSize({width:320,height:820});
@@ -170,9 +126,9 @@ async function checkBenchmarks(page) {
   assert.equal((await label.boundingBox()).x, left);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await selectSize('1000');
-  await open('blaze', 'original');
-  assert.equal(await page.locator('#blaze .best').count(), 0);
-  assert.equal(await page.locator('#blaze [data-case=original] td').nth(2).textContent(), '128.7');
+  await page.locator('#method').click();
+  await page.getByRole('link', {name:'Blaze request breakdown'}).click();
+  await page.locator('#inspect[open]').waitFor();
   assert.match(await chart.textContent(), /128.7 ms/);
   await close();
   await open('cohort', 'calcium_high');

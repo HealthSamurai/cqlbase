@@ -61,7 +61,7 @@ def measure(args, study, point=False):
     peak = 0
     try:
         server.start()
-        for iteration in study["rounds"]:
+        for iteration in study["rounds"][:3]:
             for name, query in study["queries"].items():
                 if "outcome" in results.get(name, {}):
                     continue

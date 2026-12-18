@@ -40,7 +40,7 @@
       </div>
       <div class="sample" aria-live="polite">
         <span id="volume"></span>
-        <span class="verify"><svg><use href="icons.svg#circle-check"/></svg>Patient IDs verified</span>
+        <span class="verify"><svg><use href="icons.svg#circle-check"/></svg>Same VM · Results checked</span>
       </div>
       <section class="matrix" aria-label="Product comparison">
         <div class="matrix-head">
@@ -49,13 +49,12 @@
         </div>
         <div class="scroll" tabindex="0" role="region" aria-label="Benchmark results by product">
           <table aria-label="Benchmark tests and product results">
-            <thead><tr id="columns"><th scope="col">Test</th><th scope="col">Matches</th></tr></thead>
+            <thead><tr id="columns"><th scope="col">Test</th><th scope="col">Result</th></tr></thead>
           </table>
         </div>
         <p id="limits" hidden></p>
-        <p id="note"><span id="fastest"><span class="key">Fastest</span> Lowest time in the row</span>
-          <span class="dash">—</span> No measurement
-          <span class="dash">N/A</span> Different interface
+        <p id="note"><span id="fastest"><span class="key">Lowest</span> Recorded time in this row</span>
+          <span id="boundary">Same VM · 1 CPU · 3,584 MiB per product · HTTP included for Blaze and Aidbox.</span>
           <span class="hint">Select a test for details.</span></p>
       </section>
     </div>
@@ -77,7 +76,6 @@
                 <option value="time">Warm time</option>
                 <option value="first">Cold time</option>
                 <option value="rss">Peak memory</option>
-                <option value="disk">Storage</option>
               </select>
               <svg><use href="icons.svg#chevron-down"/></svg>
             </label>

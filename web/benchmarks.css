@@ -119,21 +119,21 @@ tbody th { background: white; font-weight: 500; }
 tbody button { text-align: left; min-height: 21px; }
 tbody td { font: 12px var(--mono); }
 td[rowspan] { background: #f7faff; vertical-align: middle; font-weight: 600; }
-td small { display: block; color: var(--muted); margin-top: 4px; font: 11px Inter, sans-serif; }
+td small, th small { display: block; color: var(--muted); margin-top: 4px; font: 11px Inter, sans-serif; }
 .band th { background: #f3f6fa; font-size: 12px; height: 34px; }
 .band b { font-weight: 620; }
 .band span { margin-left: 18px; color: var(--muted); font-weight: 410; }
 tr[data-case] { cursor: pointer; }
 tr[data-case]:is(:hover, :focus-within) > * { background: #f1f7ff; }
 tr[data-case]:is(:hover, :focus-within) button { color: var(--blue); }
-.missing, .dash { color: #728198; font: 11px Inter, sans-serif; }
-.dash { font-weight: 600; }
+.pending { color: var(--muted); font: 11px Inter, sans-serif; }
 .failed { color: #90451e; font: 12px Inter, sans-serif; }
 .best span, .key { background: #e2f5eb; color: #12663b; border-radius: 4px; padding: 3px 6px; font-weight: 600; }
 .best span { margin: 0 -6px; }
 #note { display: flex; align-items: center; gap: 7px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .key { margin-right: 4px; }
-#fastest:not([hidden]) + .dash { margin-left: 12px; }
+#fastest:not([hidden]) + #boundary { margin-left: 12px; }
+#details a { display: inline-block; font-size: 13px; margin: 8px 18px 0 0; color: var(--blue); }
 .hint { margin-left: auto; }
 dialog { width: min(590px, 94vw); color: var(--ink); padding: 0; max-height: 85dvh; }
 dialog::backdrop { background: #13233954; }
@@ -203,7 +203,8 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   .band th { padding: 0; }
   .band b { position: sticky; left: 10px; }
   .band span { display: none; }
-  td small { font-size: 9px; }
+  td small, th small { font-size: 9px; white-space: normal; }
+  #fastest:not([hidden]) + #boundary { margin-left: 0; }
   .memory .band th { white-space: normal; padding: 8px 10px; }
   .memory .band span { display: block; margin: 3px 0 0; font-size: 11px; }
   .memory .band b { position: static; }

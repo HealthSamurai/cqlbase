@@ -1,0 +1,88 @@
+{
+  "version": "0.0.30",
+  "files": {
+    "Patient.ndjson": {
+      "rows": 1000000,
+      "bytes": 45000000,
+      "sha256": "a0457a14a5362ea3dcb408df45fd148866692abf07662f55e1ef105afa68d0df"
+    },
+    "Observation.ndjson": {
+      "rows": 8910746,
+      "bytes": 2650045419,
+      "sha256": "8cc8bf3ce6e875ecddb214e38acca969d4012f0a4baa0bd95bda177fe13fe750"
+    }
+  },
+  "queries": {
+    "original": {
+      "samples_ns": [
+        6404862401,
+        6063163179,
+        5837665791
+      ],
+      "ids_sha256": "b9b4ac6e86b3106cc6c8ee60e966ef16bb8dd7955c30c2d7721b30b1df077a0b"
+    },
+    "rare": {
+      "samples_ns": [
+        3624218918,
+        3955281748,
+        3671909307
+      ],
+      "ids_sha256": "992215bd01d9e8fbc5ebf0bf8dfb621f0908361e3eff75f6c47484d41bf7f95e"
+    },
+    "frequent": {
+      "samples_ns": [
+        26548287003,
+        27329221649,
+        27741570466
+      ],
+      "ids_sha256": "fe5014a0105c8a5ef3b9f11febeca1a5c73abd59e6db54cfade23873ff651a3b"
+    },
+    "absent": {
+      "samples_ns": [
+        4667588621,
+        4384737743,
+        4386105078
+      ],
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "calcium_date": {
+      "samples_ns": [
+        10961198444,
+        10968556589,
+        10648067596
+      ],
+      "ids_sha256": "9c397949c372b7f3fc03c23ccebe666d9dccb6944128a34aa16f14ad332015ad"
+    },
+    "calcium_high": {
+      "samples_ns": [
+        18779966474,
+        18074251702,
+        18195382136
+      ],
+      "ids_sha256": "ef0607c70563734007e1ebb06a56220167ddd31c102e4173defef6ed4869d518"
+    },
+    "weight_date": {
+      "samples_ns": [
+        65226386205,
+        65046919759,
+        65228079018
+      ],
+      "ids_sha256": "5771cd434584f4a9fbcbb8b171b634e0effc0abe82707fd4552bb35c471133d5"
+    },
+    "weight_high": {
+      "samples_ns": [
+        134631160104,
+        131093598946,
+        133775760418
+      ],
+      "ids_sha256": "51864ce733e27ffb553d912bf4843daf6854d060992361a3444562e581e68ff7"
+    }
+  },
+  "peak_bytes": 3515256832,
+  "original_worker": {
+    "outcome": "timeout",
+    "wall_ns": 900172400783,
+    "verified_queries": 29,
+    "used_queries": 24
+  }
+}

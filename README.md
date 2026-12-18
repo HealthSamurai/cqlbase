@@ -12,7 +12,7 @@ The [5,000-patient run](bench/results/scale.md) also checks an integer result fo
 
 ## Interactive console
 
-The [interactive benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) compare CQLbase and FHIR4DS across eight scenarios on up to one million synthetic patients. Choose a dataset, compare products across each test row and select a row for details. [Aidbox & Blaze](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?size=100000) appear alongside a CQLbase benchmark adapter in the HTTP search rows. The [benchmark guide](bench/dashboard/README.md) explains how to reproduce each workload and interpret incomplete runs.
+The [interactive benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) compare CQLbase, Blaze, Aidbox and FHIR4DS on one Linux VM. Each dataset has eight population tests and eight individual tests. Choose a size from 1,000 to one million synthetic patients. Switch between warm time, first execution and peak memory without changing the rows. The [benchmark guide](bench/dashboard/README.md) explains the different interfaces and how to reproduce the runs.
 
 Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. The CQL console runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the query plan and ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
 

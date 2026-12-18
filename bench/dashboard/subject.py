@@ -51,5 +51,5 @@ def record(queries, name, query, ns, ids, patient, answers):
         expected = dict(answer=answers[name])
     samples = queries.setdefault(name, dict(samples_ns=[], **expected))["samples_ns"]
     samples.append(ns)
-    if len(samples) == 9:
-        print(name, "verified", samples[0], sorted(samples[2:])[3], flush=True)
+    if len(samples) == 3:
+        print(name, "verified", samples[0], sum(samples[1:3]) / 2, flush=True)

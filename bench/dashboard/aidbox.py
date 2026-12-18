@@ -96,7 +96,7 @@ def measure(client, study, version, out, pids, point):
     thread = threading.Thread(target=track_peak, args=(*pids, done, memory))
     thread.start()
     try:
-        for _ in study["rounds"]:
+        for _ in study["rounds"][:3]:
             for name, query in study["queries"].items():
                 if "outcome" in queries.get(name, {}):
                     continue

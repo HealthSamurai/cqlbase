@@ -6,6 +6,8 @@ engine=$build/engine
 
 usage() {
     echo 'Usage: cqlbase import DB FILE_OR_DIR...
+       cqlbase import-fhir DB BASE_URL [--page-size N] [--types Patient,Observation]
+       cqlbase import-parquet DB FILE.parquet... [--batch-rows N]
        cqlbase inspect DB
        cqlbase translate LIBRARY.cql
        cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --patient Patient/id]' >&2
@@ -30,8 +32,9 @@ translate() {
 }
 
 case ${1:-} in
-    import)
+    import|import-fhir|import-parquet)
         (( $# >= 3 )) || usage
+        source=$1
         db=$2
         shift 2
         if [[ -L $db || -d $db || ( -s $db && $(head -c 10 -- "$db") != "CQLbase/"[12]" " ) ]]; then
@@ -39,6 +42,13 @@ case ${1:-} in
             exit 1
         fi
         scratch "$(dirname -- "$db")"
+        if [[ $source != import ]]; then
+            # Download or decode everything before the importer sees any of it.
+            "${CQLBASE_PYTHON:-python3}" -B "$root/scripts/sources/${source#import-}.py" \
+                "$work/source" "$@"
+            set -- "$work"/source/*.ndjson
+        fi
+        unset CQLBASE_FHIR_AUTHORIZATION
         totals=$("$engine" import "$work" "$@")
         mv -fT -- "$work/snapshot" "$db"
         echo "$totals"

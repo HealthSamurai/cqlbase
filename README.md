@@ -38,7 +38,7 @@ For a second check, replace `17861-6` with `718-7` in a copy of the CQL library.
 
 ## Run CQLbase
 
-The first engine runs on Linux x86-64. In addition to the reference tools above, install SBCL, Yason, Jansson, gzip and GNU coreutils. On Ubuntu 24.04, run `sudo apt-get install sbcl cl-yason libjansson4 gzip coreutils`. From a clean checkout, one command prepares the reference, builds the executable and runs the integration tests.
+The engine runs on Linux x86-64. In addition to the reference tools above, install SBCL, Yason, Jansson, gzip and GNU coreutils. On Ubuntu 24.04, run `sudo apt-get install sbcl cl-yason libjansson4 gzip coreutils`. From a clean checkout, one command prepares the reference, builds the executable and runs the integration tests.
 
 ```sh
 ./scripts/test-engine
@@ -54,7 +54,7 @@ For development after the reference setup, rebuild with `./scripts/build`. The e
 ./cqlbase query study.db examples/Cohort.cql InInitialPopulation --patient Patient/B
 ```
 
-The first two commands each print `{"patients":5,"observations":5,"codings":7,"skippedOtherTypes":0}`. Each query starts a new process. Results on stdout are `["A","D"]`, `2` and `false`. Diagnostics go to stderr. Unknown patients, missing definitions and unsupported expressions fail with a nonzero exit.
+The first two commands each print `{"patients":5,"observations":5,"codings":7,"skippedOtherTypes":0,"conditions":0}`. Each query starts a new process. Results on stdout are `["A","D"]`, `2` and `false`. Diagnostics go to stderr. Unknown patients, missing definitions and unsupported expressions fail with a nonzero exit.
 
 To separate translation from execution, save the ELM. Only translation requires Java. For example, change both the code and the definition without rebuilding or importing again.
 
@@ -67,10 +67,32 @@ sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cq
 
 ### Supported subset
 
-- Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped. This is a projection for code queries, without full FHIR validation or resource round trips.
-- Duplicate Patient or Observation IDs, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in those two types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. GNU sort uses a 16 MiB buffer and spills to disk.
-- The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. The format is experimental and has no migration support.
-- The resolver accepts the CQFramework 3.29.0 ELM shape for a named Patient-context `exists [Observation: Code '…' from …]` expression over FHIR 4.0.1. The URI comes from the declared code system. `--patient` returns the Boolean value. Listing IDs and `--count` project that predicate over the population. Other operators, terminology expansion, date filters and arbitrary CQL result types are outside this first implementation.
+- Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped. This is a projection for code queries, without full FHIR validation or resource round trips.
+- Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. GNU sort uses a 16 MiB buffer and spills to disk.
+- The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. Version 2 also records distinct Observation counts and the effective date and quantity for each supported event. Version 1 remains readable for simple Observation code queries. Reimport to run event filters, counts per patient or Condition queries. Condition queries fail unless the input includes Condition resources.
+- The resolver accepts a tested subset of CQFramework 3.29.0 ELM for FHIR 4.0.1. This includes named code retrievals, Boolean existence, negation, conjunction, local definition references, date and quantity predicates and `Count([Observation])`. Unsupported expressions fail. The engine does not expand ValueSets or convert units.
+
+### Clinical queries
+
+Run `node tests/clinical/check.cjs` after the engine tests. The [clinical CQL library](tests/clinical/Clinical.cql) uses FHIRHelpers 4.0.1. The test compares every individual and population answer with cql-execution on both the original five patients and a separate 12-patient synthetic fixture. It generates that fixture locally, deletes the input and reopens the database.
+
+```sh
+./cqlbase translate tests/clinical/Clinical.cql >build/Clinical.json
+./cqlbase query study.db build/Clinical.json ObservationCount
+# {"A":2,"B":1,"C":0,"D":1,"E":1}
+./cqlbase query study.db build/Clinical.json ObservationCount --patient Patient/C
+# 0
+./cqlbase query study.db build/Clinical.json NoCalcium
+# ["B","C","E"]
+```
+
+A Boolean expression gives matching IDs by default, a cohort size with `--count` or a Boolean with `--patient`. An integer expression gives a JSON object keyed by patient ID or the integer for one known patient. An unknown patient is an error. Applying `--count` to an integer expression fails.
+
+The fixture uses ICD-10-CM E11.9 and LOINC 17861-6. Its measurement period includes both ends of 2026 UTC at millisecond precision. Event filters support full `effectiveDateTime` with seconds, a mandatory timezone and up to three fractional digits. Other effective types and partial dates are unsupported. Missing dates and quantities are unknown inside the filter and cannot satisfy it. HighResult requires a value of at least 10.0, the explicit UCUM system and code `mg/dL`, all on one event within the period. It checks the numeric value as a double with unqualified values at ordinary lab precision. A different unit is excluded. No UCUM conversion is performed.
+
+### Other input sources
+
+See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment setup, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
 
 ### Reproduce the checks
 

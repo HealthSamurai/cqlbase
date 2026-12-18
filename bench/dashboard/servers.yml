@@ -1,0 +1,65 @@
+# Temporary synthetic-only servers. Publish only to host loopback.
+services:
+  cqlbase:
+    image: cqlbase-search:local
+    build: .
+    cpuset: "${BENCH_CPUS:-0,1}"
+    mem_limit: 4g
+    memswap_limit: 4g
+    ports: ["127.0.0.1:18791:8080"]
+    volumes:
+      - ../../src:/work/src:ro
+      - ../../examples:/work/examples:ro
+      - ../../build/servers/study.db:/work/study.db:ro
+      - ./search.lisp:/work/search.lisp:ro
+    command: ["sbcl", "--script", "search.lisp"]
+  db:
+    image: postgres@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+    cpuset: "${BENCH_CPUS:-0,1}"
+    mem_limit: 1g
+    memswap_limit: 1g
+    environment:
+      POSTGRES_DB: aidbox
+      POSTGRES_PASSWORD: ${BENCH_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "aidbox"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  aidbox:
+    image: healthsamurai/aidboxone@sha256:36bc18df6df28642512436106280ff7fb0c3b9891808d1fbe14f52c2a6722d0a
+    cpuset: "${BENCH_CPUS:-0,1}"
+    mem_limit: 3g
+    memswap_limit: 3g
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:18888:8080"]
+    environment:
+      AIDBOX_LICENSE: ${AIDBOX_LICENSE:?}
+      BOX_ADMIN_PASSWORD: ${BENCH_PASSWORD:?}
+      BOX_ROOT_CLIENT_ID: bench
+      BOX_ROOT_CLIENT_SECRET: ${BENCH_PASSWORD:?}
+      BOX_WEB_PORT: "8080"
+      BOX_WEB_BASE_URL: http://127.0.0.1:18888
+      BOX_DB_HOST: db
+      BOX_DB_DATABASE: aidbox
+      BOX_DB_USER: postgres
+      BOX_DB_PASSWORD: ${BENCH_PASSWORD:?}
+      BOX_DB_PORT: "5432"
+      BOX_BOOTSTRAP_FHIR_PACKAGES: hl7.fhir.r4.core#4.0.1
+      BOX_FHIR_BUNDLE_EXECUTION_VALIDATION_MODE: limited
+      BOX_FHIR_VALIDATION_SKIP_REFERENCE: "true"
+      BOX_FHIR_COMPLIANT_MODE: "true"
+      BOX_FHIR_SEARCH_ENGINE: jsonpath
+      BOX_FHIR_SEARCH_CHAIN_SUBSELECT: "true"
+  blaze:
+    image: samply/blaze@sha256:fdfc93c77458b26dbfbc2cdc2cef60e285ae3870253c6aa62b783999f15c7200
+    cpuset: "${BENCH_CPUS:-0,1}"
+    mem_limit: 4g
+    memswap_limit: 4g
+    ports: ["127.0.0.1:18080:8080"]
+    environment:
+      BASE_URL: http://127.0.0.1:18080
+      ENFORCE_REFERENTIAL_INTEGRITY: "false"
+      JAVA_TOOL_OPTIONS: -Xmx2g

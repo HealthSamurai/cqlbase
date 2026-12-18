@@ -77,8 +77,9 @@ section, dialog { background: white; border: 1px solid var(--line); border-radiu
 .chart-row:last-child > :last-child { text-align: right; }
 .cqlbase, .end, .total_ms { color: #186bd5; }
 .rocks, .list_request_ms { color: #8960bf; }
-.duckdb, .server_evaluation_ms { color: #078679; }
-.fhir4ds, .start, .server_compile_ms { color: #c56826; }
+.duckdb, .server_evaluation_ms, .aidbox { color: #078679; }
+.fhir4ds, .start, .server_compile_ms, .blaze { color: #c56826; }
+#limits { color: #90451e; font-size: 12px; margin-top: 6px; }
 #caption, #note { font-size: 12px; line-height: 18px; }
 .query { padding: 19px 20px 20px; display: flex; flex-direction: column; }
 .query-head { min-height: 36px; }
@@ -140,8 +141,8 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   h1 { font-size: 24px; line-height: 30px; }
   .heading p { font-size: 12px; }
   .actions > * { font-size: 12px; height: 32px; }
-  .modes { justify-content: space-between; margin-top: 12px; gap: 8px; }
-  .modes button { font-size: 13px; gap: 5px; }
+  .modes { display: grid; grid-template-columns: repeat(2, 1fr); margin-top: 12px; gap: 0 8px; }
+  .modes button { justify-content: center; font-size: 13px; gap: 5px; }
   .filter { margin: 14px 0; font-size: 12px; }
   #volume { flex-basis: 100%; order: 2; }
   .verify { font-size: 11px; gap: 3px; }
@@ -155,7 +156,7 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   select { padding: 0 24px 0 8px; }
   .chart-row { grid-template-columns: 87px minmax(0, 1fr) 84px; gap: 11px; }
   .chart-row .name, .chart-row strong { font-size: 11px; }
-  .name small { font-size: 10px; }
+  .name small { font-size: 10px; overflow-wrap: anywhere; }
   .chart-row strong small { font-size: 10px; }
   .chart-row .axis { font-size: 9px; }
   .chart-row:last-child { font-size: 10px; }
@@ -166,9 +167,13 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   #note { padding: 12px; }
   tbody button { font-size: 12px; }
   tbody th { max-width: 130px; white-space: normal; }
+  table.search :is(th, td, button) { font-size: 11px; }
+  table.search :is(th, td) { padding: 10px 6px; }
+  table.search thead th span { display: none; }
+  table.search tbody td:not(:nth-child(2)) { font-size: 11px; }
 }
 @media (max-width: 400px) {
-  .modes svg, .return svg { display: none; }
+  .return svg { display: none; }
   .controls { flex-wrap: wrap; }
   .chart-row { grid-template-columns: 78px minmax(0, 1fr) 76px; }
   .verify { margin-left: 0; }

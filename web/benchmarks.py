@@ -2,6 +2,7 @@
 import csv
 import json
 from pathlib import Path
+from urllib.parse import urlencode
 
 BENCH = Path(__file__).resolve().parents[1] / "bench"
 CASES = ("original", "rare", "frequent", "absent", "calcium_date", "calcium_high",
@@ -9,16 +10,40 @@ CASES = ("original", "rare", "frequent", "absent", "calcium_date", "calcium_high
 ENGINES = {"cqlbase", "duckdb", "fhir4ds", "rocks"}
 
 
-def validate(report):
-    rounds = ["first", "warmup"] + [f"run-{i}" for i in range(1, 8)]
-    if (report["rounds"] != rounds or set(report["workers"]) != ENGINES
-            or set(report["queries"]) != set(CASES) or report["memory_mib"] != 3584):
-        raise ValueError("Unexpected benchmark protocol")
+def validate_times(report, engines):
     for query in report["queries"].values():
         times = query["samples_ns"]
-        if set(times) != ENGINES or any(len(row) != len(rounds) or
+        if set(times) != engines or any(len(row) != 9 or
                 any(type(ns) is not int or ns <= 0 for ns in row) for row in times.values()):
             raise ValueError("Missing or invalid timing samples")
+
+
+def validate(report):
+    rounds = ["first", "warmup"] + [f"run-{i}" for i in range(1, 8)]
+    engines = set(report["workers"])
+    incomplete = report.get("incomplete", {})
+    if (report["rounds"] != rounds or "cqlbase" not in engines or len(engines) < 2
+            or engines | set(incomplete) != ENGINES or engines.intersection(incomplete)
+            or any(v["outcome"] not in ("timeout", "oom") for v in incomplete.values())
+            or set(report["queries"]) != set(CASES) or report["memory_mib"] != 3584):
+        raise ValueError("Unexpected benchmark protocol")
+    validate_times(report, engines)
+
+
+def search_samples(report):
+    search = json.loads((BENCH / "dashboard/search-1000.json").read_text())
+    engines = {"cqlbase", "blaze", "aidbox"}
+    if (search["files"] != report["files"] or set(search["versions"]) != engines
+            or set(search["queries"]) != set(CASES[:4])):
+        raise ValueError("Unexpected HTTP benchmark inputs")
+    for name, row in search["queries"].items():
+        oracle = report["queries"][name]
+        token = oracle["system"] + "|" + oracle["code"]
+        path = "/Patient?" + urlencode({"_has:Observation:subject:code": token, "_elements": "id", "_count": "1000"})
+        if row["path"] != path or any(row[k] != oracle[k] for k in ("patients", "ids_sha256", "system", "code")):
+            raise ValueError(f"Different HTTP cohort for {name}")
+    validate_times(search, engines)
+    return search
 
 
 def point_samples(report):
@@ -85,4 +110,4 @@ def bundle():
     if len({r["cpu"] for r in cohorts.values()}) != 1:
         raise ValueError("Population runs used different CPUs")
     return dict(cohorts=cohorts, point_ns=point_samples(cohorts["5000"]),
-                blaze=service_samples(cohorts["1000"]))
+                blaze=service_samples(cohorts["1000"]), search=search_samples(cohorts["1000"]))

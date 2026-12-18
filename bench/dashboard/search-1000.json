@@ -1,0 +1,189 @@
+{
+  "files": {
+    "Patient.ndjson": {
+      "rows": 1000,
+      "bytes": 3347418,
+      "sha256": "3d0b75d2d0cc44c17b734bf1a0109c7b411fcb6772b7dda985615b36a3962b65"
+    },
+    "Observation.ndjson": {
+      "rows": 347693,
+      "bytes": 361143966,
+      "sha256": "4067c46bc8221ddd5eb8abb705919454e8c75f00e8a8c7f7d68a7c2bc735833a"
+    }
+  },
+  "versions": {
+    "cqlbase": "8571f37",
+    "aidbox": "edge:b77e14a1f0",
+    "blaze": "1.14.0"
+  },
+  "queries": {
+    "original": {
+      "system": "http://loinc.org",
+      "code": "17861-6",
+      "patients": 129,
+      "ids_sha256": "e1e4be8a50b5363d60c8377d1e56761efb634bc0b36a5cda1fc5a1d1ea2fc0ee",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7C17861-6&_elements=id&_count=1000",
+      "samples_ns": {
+        "aidbox": [
+          70489000,
+          59548875,
+          56398584,
+          54639875,
+          50031875,
+          53600625,
+          63957541,
+          60974250,
+          45406750
+        ],
+        "blaze": [
+          75618667,
+          6459875,
+          8623709,
+          3364708,
+          3820292,
+          4751083,
+          6080083,
+          3447833,
+          15147667
+        ],
+        "cqlbase": [
+          50498875,
+          1217792,
+          1493916,
+          1307625,
+          1048542,
+          1205583,
+          4911792,
+          1737083,
+          1599417
+        ]
+      }
+    },
+    "rare": {
+      "system": "http://loinc.org",
+      "code": "14804-9",
+      "patients": 11,
+      "ids_sha256": "953a61263fe9deb5584aa293cde7ce7de509eb65ea7f4995306396fbfa98b4d3",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7C14804-9&_elements=id&_count=1000",
+      "samples_ns": {
+        "aidbox": [
+          28024792,
+          29621958,
+          29273500,
+          35021458,
+          24666791,
+          42680000,
+          30486791,
+          35546042,
+          24078709
+        ],
+        "blaze": [
+          3102583,
+          1881792,
+          5693167,
+          7722875,
+          3407083,
+          4357000,
+          4657208,
+          4384833,
+          7824000
+        ],
+        "cqlbase": [
+          1051708,
+          432333,
+          439458,
+          472792,
+          377000,
+          406125,
+          1269292,
+          2459834,
+          601875
+        ]
+      }
+    },
+    "frequent": {
+      "system": "http://loinc.org",
+      "code": "29463-7",
+      "patients": 1000,
+      "ids_sha256": "9abbab45a470b2be398cb5508e0071f01b286a77deb273c97750bcff1f08d9bd",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7C29463-7&_elements=id&_count=1000",
+      "samples_ns": {
+        "aidbox": [
+          307514250,
+          300407417,
+          273739750,
+          338946000,
+          295662667,
+          417842000,
+          317136541,
+          325288958,
+          338166167
+        ],
+        "blaze": [
+          261441959,
+          16366667,
+          40746959,
+          13343667,
+          10818542,
+          11786000,
+          29696958,
+          13572167,
+          14020458
+        ],
+        "cqlbase": [
+          4888625,
+          3670500,
+          3190208,
+          3651917,
+          3558417,
+          3366000,
+          8703375,
+          4143875,
+          3626292
+        ]
+      }
+    },
+    "absent": {
+      "system": "http://loinc.org",
+      "code": "absent-synthetic-control",
+      "patients": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7Cabsent-synthetic-control&_elements=id&_count=1000",
+      "samples_ns": {
+        "aidbox": [
+          14474833,
+          15201500,
+          16184500,
+          16005000,
+          15060792,
+          19362750,
+          21156833,
+          16964625,
+          28696208
+        ],
+        "blaze": [
+          3430083,
+          2150583,
+          2664959,
+          1703792,
+          3255250,
+          1814334,
+          3635583,
+          2736125,
+          2204334
+        ],
+        "cqlbase": [
+          1046583,
+          696542,
+          609584,
+          744458,
+          538250,
+          849792,
+          991791,
+          1581750,
+          546541
+        ]
+      }
+    }
+  }
+}

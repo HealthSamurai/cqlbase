@@ -26,7 +26,13 @@ All nine passes are checked against [independent code memberships](../synthea/sn
 
 The [wide generator](wide.py) has a fixed seed and deliberately different selectivity. Every patient has 2–14 weight measurements. One in five has calcium measurements. One in a hundred has the rare code. Do not read the stress case as a larger Synthea sample. The values and thresholds are synthetic.
 
-**One patient** uses the [separate lookup study](../resident/lookup.md) on the same 5,000-patient export. Each point is the median of 14 pass means. **Blaze HTTP** uses the [1,000-patient server study](../blaze/README.md#synthea-results). The page verifies the subject-list digests for four shared scenarios before showing HTTP, compilation, evaluation and list retrieval separately. Neither study is pooled into the population ranking. Mercury had no compatible build on this host.
+## Other workloads
+
+- **Aidbox & Blaze** compares [three HTTP endpoints](servers.md) on the same 1,000 Synthea patients. The same four reverse-chain searches return checked patient IDs. The CQLbase endpoint is a benchmark-only adapter. The other two use FHIR search.
+- **One patient** uses the [separate lookup study](../resident/lookup.md) on the same 5,000-patient export. Each point is the median of 14 pass means.
+- **Blaze CQL** uses the [1,000-patient server study](../blaze/README.md#synthea-results). The page checks the subject-list digests for four shared scenarios before showing HTTP, compilation, evaluation and list retrieval separately.
+
+These studies have different timing boundaries and stay separate from the population ranking. Mercury had no compatible build on this host.
 
 ## Reproduce a population run
 

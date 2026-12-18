@@ -19,7 +19,7 @@
     <div class="heading">
       <div>
         <h1>Query benchmarks</h1>
-        <p>Recorded on 18 Dec 2026 · Synthetic FHIR R4 data</p>
+        <p>Recorded on 18 Dec 2026 · Synthetic FHIR R4 data <span id="scale"></span></p>
       </div>
       <div class="actions">
         <button id="method"><svg><use href="icons.svg#book-open"/></svg>Methodology</button>
@@ -30,8 +30,9 @@
     <div id="report" hidden>
       <div class="modes" role="group" aria-label="Workload">
         <button data-mode="cohort"><svg><use href="icons.svg#users"/></svg>Population</button>
+        <button data-mode="search"><svg><use href="icons.svg#search"/></svg>Aidbox &amp; Blaze</button>
         <button data-mode="point"><svg><use href="icons.svg#user-round"/></svg>One patient</button>
-        <button data-mode="blaze"><svg><use href="icons.svg#activity"/></svg>Blaze HTTP</button>
+        <button data-mode="blaze"><svg><use href="icons.svg#activity"/></svg>Blaze CQL</button>
       </div>
       <div class="filter">
         <label class="picker"><svg><use href="icons.svg#database"/></svg>
@@ -60,16 +61,17 @@
           </div>
           <div id="chart" aria-live="polite"></div>
           <p id="caption"></p>
+          <p id="limits" hidden></p>
         </section>
         <section class="query">
           <div class="query-head">
-            <h2><svg><use href="icons.svg#file-code-2"/></svg>Query</h2>
+            <h2><svg><use href="icons.svg#file-code-2"/></svg><span id="query-label">Query</span></h2>
             <button id="copy"><svg><use href="icons.svg#copy"/></svg><span>Copy CQL</span></button>
           </div>
           <div id="result"></div>
           <pre tabindex="0" aria-label="CQL source" id="cql"></pre>
           <div class="try">
-            <a id="open" href="/"><svg><use href="icons.svg#play"/></svg>Try in console</a>
+            <a id="open" href="/"><svg><use href="icons.svg#play"/></svg><span>Try in console</span></a>
             <span>1,000-patient sandbox</span>
           </div>
         </section>

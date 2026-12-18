@@ -1,0 +1,57 @@
+/* Health Samurai design tokens used by Aidbox UI. Static CSS subset of
+   aidbox-ts-sdk 17c524a, packages/react-components/src/{tokens,index}.css. */
+:root {
+  --font-family-sans: Inter;
+  --font-family-mono: JetBrains Mono;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --corner-corner-s: 4px;
+  --corner-corner-m: 6px;
+  --corner-corner-l: 8px;
+  --spacing-half: 4px;
+  --spacing-x1: 8px;
+  --spacing-x1point5: 12px;
+  --spacing-x2: 16px;
+  --spacing-x3: 24px;
+  --spacing-x4: 32px;
+  --color-brand-500: #ea4a35;
+  --color-brand-600: #d72710;
+  --color-violet-600: #931e83;
+  --color-green-600: #558300;
+  --color-green-200: #f1f8e6;
+  --color-green-700: #334e02;
+  --color-neutral-700: #364153;
+  --color-neutral-600: #4a5565;
+  --color-neutral-400: #98a1ae;
+  --color-neutral-800: #1e2938;
+  --color-blue-100: #f4f8fc;
+  --color-blue-200: #e9f2fc;
+  --color-blue-300: #d0e2f8;
+  --color-blue-600: #045ac3;
+  --color-blue-700: #014391;
+  --color-brand-50: #fef7f6;
+  --color-brand-100: #fdedea;
+  --color-neutral-900: #1d2331;
+  --hs-text-primary: var(--color-neutral-900);
+  --color-neutral-500: #717684;
+  --hs-text-secondary: var(--color-neutral-500);
+  --color-blue-500: #1e71d9;
+  --hs-text-link: var(--color-blue-500);
+  --hs-text-link-hover: var(--color-blue-600);
+  --color-red-500: #d7270f;
+  --hs-text-error-primary: var(--color-red-500);
+  --color-green-500: #547f04;
+  --hs-text-success-primary: var(--color-green-500);
+  --color-neutral-300: #ccced3;
+  --hs-border-primary: var(--color-neutral-300);
+  --color-neutral-200: #ebecee;
+  --hs-border-secondary: var(--color-neutral-200);
+  --hs-bg-primary: #ffffff;
+  --color-neutral-50: #f9f9f9;
+  --hs-bg-secondary: var(--color-neutral-50);
+  --color-neutral-100: #f5f5f6;
+  --hs-bg-tertiary: var(--color-neutral-100);
+  --hs-bg-hover: var(--color-blue-200);
+  --hs-bg-link: var(--color-blue-500);
+  --hs-bg-link-hover: var(--color-blue-600);
+}

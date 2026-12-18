@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Build the playground snapshots, patient metadata and translated examples."""
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CQLBASE = str(ROOT / "cqlbase")
+CHECKSUMS = ROOT / "bench/synthea/1000.json"
+
+
+def run(*command, **options):
+    return subprocess.run([str(part) for part in command], cwd=ROOT, check=True, **options)
+
+
+def verify(source):
+    """Compare every input file with the recorded size and SHA-256."""
+    paths = []
+    for name, wanted in json.loads(CHECKSUMS.read_text())["files"].items():
+        path = source / name
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if path.stat().st_size != wanted["bytes"] or digest != wanted["sha256"]:
+            raise ValueError(f"{path} does not match {CHECKSUMS.relative_to(ROOT)}")
+        paths.append(path)
+    return paths
+
+
+def display_name(patient):
+    name = patient["name"][0]
+    return " ".join([*name.get("given", []), name["family"]])
+
+
+def metadata(paths, name_of):
+    """Return only the fields shown in the playground, keyed by patient ID."""
+    patients, counts = {}, {"Observation": {}, "Condition": {}}
+    for path in paths:
+        with path.open(encoding="utf-8") as lines:
+            for line in lines:
+                resource = json.loads(line)
+                kind = resource["resourceType"]
+                if kind == "Patient":
+                    patients[resource["id"]] = resource
+                elif kind in counts:
+                    key = resource["subject"]["reference"].removeprefix("Patient/")
+                    counts[kind][key] = counts[kind].get(key, 0) + 1
+    return {key: {"name": name_of(patient),
+                  "birthDate": patient.get("birthDate", ""),
+                  "gender": patient.get("gender", ""),
+                  "observations": counts["Observation"].get(key, 0),
+                  "conditions": counts["Condition"].get(key, 0)}
+            for key, patient in sorted(patients.items())}
+
+
+def dataset(work, name, paths, name_of):
+    """Import one snapshot and check the metadata totals against it."""
+    database = work / f"{name}.db"
+    totals = json.loads(run(CQLBASE, "import", database, *paths, stdout=subprocess.PIPE).stdout)
+    people = metadata(paths, name_of)
+    summed = {"patients": len(people),
+              "observations": sum(row["observations"] for row in people.values()),
+              "conditions": sum(row["conditions"] for row in people.values())}
+    if any(totals[key] != value for key, value in summed.items()):
+        raise ValueError(f"{name}: metadata {summed} does not match snapshot {totals}")
+    (work / f"{name}.json").write_text(json.dumps(people, ensure_ascii=False, indent=1) + "\n",
+                                       encoding="utf-8")
+    print(f"{name}: {json.dumps(totals)}", file=sys.stderr)
+
+
+def translate(work, source):
+    with (work / f"{source.stem}.json").open("wb") as output:
+        run(CQLBASE, "translate", source, stdout=output)
+
+
+def build(output, synthea):
+    paths = verify(synthea) if synthea else None
+    output.mkdir(parents=True, exist_ok=True)
+    # Nothing is published until every step has succeeded.
+    with tempfile.TemporaryDirectory(prefix=".prepare.", dir=output) as scratch:
+        inputs, work = Path(scratch, "input"), Path(scratch, "output")
+        inputs.mkdir()
+        work.mkdir()
+        label = lambda patient: f"Patient {patient['id']}"
+        dataset(work, "fixture", sorted((ROOT / "tests/data").glob("[!.]*.ndjson")), label)
+        clinical = inputs / "clinical.ndjson"
+        with clinical.open("wb") as stream:
+            run("node", "tests/clinical/fixture.cjs", stdout=stream)
+        dataset(work, "clinical", [clinical], label)
+        if paths:
+            dataset(work, "synthea", paths, display_name)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda source: translate(work, source),
+                          sorted((ROOT / "web/examples").glob("[!.]*.cql"))))
+        for path in sorted(work.iterdir()):
+            path.chmod(0o444)
+            os.replace(path, output / path.name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", metavar="OUTPUT_DIR", type=lambda text: Path(text).resolve())
+    parser.add_argument("synthea", metavar="SYNTHEA_INPUT_DIR", nargs="?",
+                        type=lambda text: Path(text).resolve())
+    arguments = parser.parse_args()
+    try:
+        build(arguments.output, arguments.synthea)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        sys.exit(f"prepare: {error}")

@@ -1,0 +1,73 @@
+# CQLbase playground
+
+The [temporary public console](https://cqlbase.5-222-102-166.sslip.io/) runs on a disposable research VM. The address is valid only while this project controls that VM. Use synthetic data only. There is no login, write operation or connection to a clinical service.
+
+## Try it
+
+1. Open **Calcium test** on **Synthea**. It finds 129 of 1,000 patients. Replace `17861-6` with `14804-9` and press **Run query** or Ctrl/⌘ + Enter. The result is 11.
+2. Select **Five patients** to reload the example. The calcium query matches A and D. Choose **All patients** to see the three false values. **Observation count** returns 2, 1, 0, 1, 1. Click a name for an individual evaluation against the snapshot.
+3. Choose **Diabetes care gap**. It switches to **Clinical cases**, the dataset with diagnoses. B, C, G and H match. Test the numeric and date predicates on one Observation with **High calcium**.
+4. Search by patient ID or name. **Export CSV** includes all filtered rows across pages. The **ELM** tab shows the last successfully translated library. Selecting a dataset or example replaces edits.
+
+The editor expects the supplied three-line header, Patient context and a final definition named `Result`. It supports the [engine subset](../README.md#supported-subset). Use the examples as starting points. The clock measures the engine read and evaluation, excluding translation, networking, label lookup and HTML rendering. It is an interactive indicator, not a benchmark.
+
+## Architecture
+
+SBCL serves HTML through Hunchentoot and CL-WHO. HTMX requests the result, filtered rows and patient detail. The small browser script handles editing, highlighting, keyboard shortcuts, copy and dialogs. Health Samurai's Aidbox UI supplies the [design tokens](tokens.css). Inter, JetBrains Mono and Lucide are served locally. No React runtime or frontend build framework is used.
+
+Each example has pretranslated ELM. New source runs through a bounded CQFramework process on stdin. The app caches the last 24 custom translations in shared process memory. Keep private information out of queries, including comments. The application opens one read-only snapshot stream per evaluation and uses the same Common Lisp functions as the CLI. CSV exports use synthetic IDs and result values only. Patient names, birth dates and genders come from a verified companion file. The details are in [DATA.md](DATA.md).
+
+## Build
+
+On Ubuntu 24.04 x86-64, install the [CLI prerequisites](../README.md#run-cqlbase), Python 3.12 and these additional packages. Run as the project user from the repository root. The optional final argument to `web/prepare` is the [verified Synthea input](../bench/synthea/README.md). Omit it for just the two small fixtures. Use a fresh output directory when changing the datasets.
+
+```bash
+sudo apt-get install cl-hunchentoot cl-who cl-ppcre
+./scripts/test-engine
+npm ci --prefix web --ignore-scripts --no-audit --no-fund
+npm run build --prefix web
+./web/prepare build/demo /path/to/synthea-1000/input
+./web/stage build/release
+```
+
+The first SBCL start compiles system libraries. To check the application on loopback without installing a service, run `cd build/release && CQLBASE_DATA=build/demo sbcl --script web/start.lisp`. Port 8791 serves the HTML handlers. Caddy serves the assets and is required for the complete console.
+
+## Dedicated VM
+
+The supplied files assume a dedicated host with two available CPUs numbered 0 and 1, a systemd cgroup hierarchy, and an unused `/opt/cqlbase-demo` installation path. Use the distribution Caddy package. Preserve any pre-existing Caddy configuration. The [Caddyfile](Caddyfile) is for this disposable host only. Replace its example hostname with a DNS name you control before use on another host. The address must resolve to the server and ports 80 and 443 must be reachable for [Caddy HTTPS](https://caddyserver.com/docs/automatic-https).
+
+```bash
+sudo apt-get install caddy
+sudo useradd --system --home-dir /var/lib/cql-demo --shell /usr/sbin/nologin cql-demo
+sudo cp -R build/release /opt/cqlbase-demo
+sudo chown -R root:root /opt/cqlbase-demo
+sudo chmod -R a+rX,go-w /opt/cqlbase-demo
+sudo install -m 644 web/cqlbase-demo.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cqlbase-demo
+# Wait for the first compilation and verify loopback before publishing.
+curl -fsS http://127.0.0.1:8791/ -o /dev/null
+sudo caddy validate --config "$PWD/web/Caddyfile"
+sudo install -m 644 web/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl enable caddy
+sudo systemctl restart caddy
+```
+
+The Caddy admin endpoint is disabled, so use restart for configuration changes. The proxy exposes a static assets directory, GET/HEAD on the root and four form POST paths. It has a 16 KiB request body limit. The HTML service listens only on loopback and uses a separate account, a read-only application tree, a private temporary directory, loopback-only IP traffic and no access to the shared project workspace. The agent discussion viewer is separate. The systemd unit limits memory to 1,280 MiB with no swap, CPU to 150% and tasks to 96. Four queries can run concurrently. Only one new translation can run at a time, with a 12-second timeout. The source limit is 4,096 characters, with at most four definitions and a fixed FHIRHelpers include. These controls are for a temporary synthetic demo. There is no per-user quota or production clinical access control.
+
+## Verification and shutdown
+
+From the repository root with the full dataset, run the browser checks against the public URL. Use a separate machine with Chromium for the UI tests if the VM is busy.
+
+```bash
+(cd web && npx playwright install chromium)
+CQLBASE_URL=https://cqlbase.5-222-102-166.sslip.io npm test --prefix web
+```
+
+The checks cover the real query and translation path, ELM, individual results, filters, pagination, CSV, invalid queries, unavailable diagnosis data, a mobile viewport and public route boundaries. The test expects the unmodified synthetic datasets. It sends no real clinical information.
+
+To retire this dedicated demo, disable both services before releasing the address and remove any links to it. Copy results and discussions you need before deleting the VM.
+
+```sh
+sudo systemctl disable --now caddy cqlbase-demo
+```

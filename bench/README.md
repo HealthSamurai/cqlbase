@@ -2,6 +2,8 @@
 
 For prepared queries on open databases, see the [resident benchmark](resident/README.md) and [reader improvements](resident/scan.md#directory-lookup-follow-up). The `resident` stage runs one worker per system. Its peak covers the whole worker and its internal samples time each query separately.
 
+The [RocksDB experiment](rocks/README.md) compares the same v2 data with compressed and uncompressed key-value storage, including single-patient reads and synchronous updates.
+
 Use [the same synthetic input](synthea/README.md) for both builds. Verify membership before interpreting speed. Run one engine at a time on the same CPUs, RAM budget and disk. This harness measures local commands with no persistent server. An external server or separately launched container would escape its accounting. It cannot provide a comparable peak for that setup.
 
 ## Linux setup

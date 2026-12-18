@@ -1,0 +1,50 @@
+# RocksDB as a storage experiment
+
+**Keep the single file for bulk cohort reads.** Test a direct patient lookup in that file before attributing the point-read gain to RocksDB. Synchronous incremental writes are the strongest reason here to consider a mutable store.
+
+This probe uses [revision 388f635](https://github.com/HealthSamurai/hackathon2026-cqlbase/commit/388f635) with the engine from `6722d5c`. It changes no CLI commands or production dependencies. Both readers start with the same v2 snapshot from the [5,000-patient Synthea export](../results/scale.md) and CQFramework ELM. The experiment retains the existing sorted code index, patient counts and event rows. The [adapter](store.lisp) copies each run of rows for one patient into a single value. Its key is the directory prefix (resource type, system, code), a tab and the patient ID. A separate P key holds each patient’s Observation count. The adapter uses the existing ELM resolver and same-event predicate evaluator. Only the eight measured Observation predicates are supported.
+
+## Results
+
+[Raw samples](samples.csv) show one prepared execution per row. Population results are medians of seven calls after two warmups. Point reads are medians of 29 calls after two warmups on the same known patient. Conversion, translation, startup, output encoding and verification are outside the query timer. All times use a monotonic clock.
+
+| Query | Patients | v2 file ms | RocksDB Snappy ms | RocksDB uncompressed ms |
+| --- | ---: | ---: | ---: | ---: |
+| 17861-6 | 677 | 0.732 | 0.714 | 0.761 |
+| Rare 2857-1 | 48 | 0.050 | 0.056 | 0.052 |
+| Frequent 29463-7 | 5,000 | 2.115 | 3.651 | 3.875 |
+| Absent code | 0 | 0.059 | 0.029 | 0.028 |
+| Calcium in 2025 | 250 | 118.93 | 122.23 | 122.13 |
+| Calcium in 2025 ≥ 10 mg/dL | 100 | 183.16 | 188.00 | 188.78 |
+| Weight in 2025 | 3,771 | 411.62 | 425.41 | 429.47 |
+| Weight in 2025 ≥ 90 kg | 669 | 677.13 | 711.04 | 708.47 |
+| One patient, 17861-6 | 1 | 0.4864 | 0.0226 | 0.0224 |
+| Same patient, absent code | 0 | 0.0517 | 0.0039 | 0.0040 |
+
+The known patient is the first 17861-6 match. The v2 evaluator builds membership for the whole code and then checks the patient table. The adapter issues two Gets for the patient and the requested code. The 21.5× point-hit difference includes this change in access pattern. The miss is a globally absent code. These results do not describe random cold lookups. A prefix scan over a frequent code was 1.73× slower with Snappy. The time in the filtered cases is dominated by processing event rows in both layouts.
+
+| [Complete worker](workers.csv) | Database MB | Peak RSS MiB |
+| --- | ---: | ---: |
+| v2 file | 338.98 | 94.88 |
+| RocksDB Snappy | 97.59 | 128.25 |
+| RocksDB uncompressed | 353.09 | 127.97 |
+
+Database sizes use apparent bytes including metadata before the query worker opens the database. Peak RSS includes the runtime and all queries. The compressed data took 71% less space than the file. The raw control was larger. Compression and the key layout are separate decisions. The default block cache, process RSS and OS file cache measure different things. See the [RocksDB memory guide](https://github.com/facebook/rocksdb/wiki/Memory-usage-in-RocksDB).
+
+On a disposable copy, [31 synchronous writes](update.lisp) each added a synthetic test to a previously absent code and incremented that patient's count in one [WriteBatch](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates). Median **0.323 ms** over all 31 calls, including both reads, building the batch and committing with sync enabled. The process closed and reopened the database, then checked all 31 memberships and totals. This is a storage primitive. It excludes FHIR parsing, duplicate detection, correcting an existing observation, failures during writes, competing writers and sustained compaction. The file importer only replaces complete snapshots, so there is no equivalent incremental timing.
+
+## Reproduce
+
+From the checkout containing this report, use the [code](../resident/README.md#reproduce) and [filter](../resident/filters.md#reproduce) preparations to produce the original v2 database and two directories of ELM files. Pass the eight original ELM files in their respective directories. To repeat the recorded baseline on a newer engine, use the engine sources at `388f635`. Run on Ubuntu 24.04 x86-64 with SBCL 2.2.9, cl-cffi 0.24.1, GNU time and the [benchmark scope](../README.md#linux-setup). RocksDB 8.9.1-2 was unpacked privately. No service is needed.
+
+```bash
+mkdir deps
+(cd deps && apt-get download librocksdb-dev librocksdb8.9 libsnappy1v5 libgflags2.2 &&
+  for deb in *.deb; do dpkg-deb -x "$deb" .; done)
+scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
+  ./bench/rocks/run "$out/clinical.db" "$out/paired" "$out/filtered" "$out/rocks"
+```
+
+The [runner](run) requires a fresh output directory. Both copies are flushed, reopened and compared with all 5,000 counts and 210,023 patient runs across 248 groups. The [checker](check.py) verifies 216 cohort arrays against the two independent source manifests plus 186 point answers. Keep databases, generated ELM and patient-level output outside Git. Only the CSV files contain portable results.
+
+Workers ran sequentially in the order Snappy, file, uncompressed on CPUs 2 and 3 with a 4 GiB parent limit, no swap, uncontrolled file cache and no query result cache. This is one short run on synthetic data. No comparison of full FHIR import cost or large-scale write throughput was attempted.

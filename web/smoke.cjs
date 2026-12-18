@@ -15,9 +15,10 @@ async function checkBenchmarks(page) {
   const scenario = page.getByLabel('Scenario', {exact:true});
   const dataset = page.getByLabel('Benchmark dataset');
   const chart = page.locator('#chart');
-  const columns = ['cqlbase', 'blaze', 'aidbox', 'duckdb', 'fhir4ds', 'rocks'];
+  assert.ok(data.cohorts[100000].workers.rocks && data.cohorts[100000].workers.duckdb);
+  const columns = ['cqlbase', 'blaze', 'aidbox', 'fhir4ds'];
   assert.deepEqual(await page.locator('#columns th').allTextContents(),
-    ['Test', 'Matches', 'CQLbase', 'Blaze', 'Aidbox', 'DuckDB SQL', 'FHIR4DS', 'RocksDB adapter']);
+    ['Test', 'Matches', 'CQLbase', 'Blaze', 'Aidbox', 'FHIR4DS']);
   assert.equal(await dataset.inputValue(), '100000');
   assert.equal(await page.locator('#inspect').isVisible(), false);
   assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -58,7 +59,9 @@ async function checkBenchmarks(page) {
           near(values[index], median, 'table ' + label);
           near(await chart.locator('svg.' + reader + ' + strong').textContent(), median, 'chart ' + label);
         }
-        near(await row.locator('.best').first().textContent(), Math.min(...times), group + ' fastest');
+        assert.equal(await chart.locator('circle').count(), times.length);
+        if (times.length > 1) near(await row.locator('.best').first().textContent(), Math.min(...times), group + ' fastest');
+        else assert.equal(await row.locator('.best').count(), 0);
       }
       await close();
     }
@@ -73,7 +76,7 @@ async function checkBenchmarks(page) {
   await dataset.selectOption('100000');
   await open('cohort', 'weight_high');
   await metric.selectOption('rss');
-  assert.equal(await chart.locator('rect').count(), 4);
+  assert.equal(await chart.locator('rect').count(), 2);
   assert.match(await page.locator('#caption').textContent(), /complete process/);
   await metric.selectOption('disk');
   assert.match(await page.locator('#caption').textContent(), /whole database/);
@@ -86,6 +89,7 @@ async function checkBenchmarks(page) {
   await dataset.selectOption('5000');
   await open('point', 'weight_high');
   assert.match(await chart.textContent(), /10.52 µs/);
+  assert.equal(await chart.locator('circle').count(), 2);
   assert.equal(await page.locator('#point [data-case=weight_high] td').nth(1).textContent(), '10.52');
   await close();
   await dataset.selectOption('100000');
@@ -100,7 +104,8 @@ async function checkBenchmarks(page) {
   const scroll = page.locator('.scroll');
   const label = page.locator('#search [data-case=original] th');
   const left = (await label.boundingBox()).x;
-  assert.ok((await page.locator('#columns th').nth(4).boundingBox()).x < 315);
+  assert.ok(await scroll.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({width:320,height:820});
   await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   assert.equal((await label.boundingBox()).x, left);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

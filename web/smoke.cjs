@@ -35,6 +35,13 @@ async function main() {
     await page.locator('.patient').first().click();
     await expectText('#person[open]', 'Patient/001f311e');
     await page.keyboard.press('Escape');
+    await page.locator('label[for=plan-view]').click();
+    await expectText('#plan', 'All patient values');
+    const plan = JSON.parse(await page.locator('#plan pre').textContent());
+    assert.equal(plan.mode, 'values');
+    assert.equal(plan.patients, 1000);
+    assert.equal(plan.reads[0].code, '17861-6');
+    assert.ok(plan.reads[0].postings >= 129);
     await page.getByText('ELM', {exact: true}).click();
     await expectText('#elm', 'CQLbase');
     await page.locator('label[for=table-view]').click();
@@ -78,6 +85,9 @@ async function main() {
     await page.getByText('Missing calcium test', {exact:true}).click();
     await expectText('.badge', /^871$/);
     assert.equal(await page.locator('aside').isVisible(), false);
+    await page.locator('label[for=plan-view]').click();
+    await expectText('#plan', 'All patient values');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log('HTMX, CQL, ELM, filtering, CSV, individual values, clinical examples and mobile passed.');
 

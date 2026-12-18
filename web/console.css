@@ -98,11 +98,16 @@ kbd { font: 12px/16px Inter, sans-serif; color: white; opacity: .9; font-weight:
 #results, .result-body, #rows { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; }
 .results-head { height: 48px; gap: 24px; border-bottom: 1px solid var(--line); flex: none; }
 .results-head label { height: 100%; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+#plan-view:checked ~ .results-head label[for=plan-view],
 #table-view:checked ~ .results-head label[for=table-view], #elm-view:checked ~ .results-head label[for=elm-view] { color: var(--blue); border-color: var(--blue); }
 .badge { padding: 1px 7px; border-radius: 20px; font-size: 12px; line-height: 18px; background: var(--color-blue-200); color: var(--color-blue-600); font-weight: 550; }
 .duration { color: var(--muted); margin-left: auto; font-size: 12px; gap: 5px; }
 .duration svg { width: 14px; }
-#elm-view:checked ~ .result-body, #table-view:checked ~ #elm { display: none; }
+#table-view:not(:checked) ~ .result-body, #elm-view:not(:checked) ~ #elm, #plan-view:not(:checked) ~ #plan { display: none; }
+#plan { overflow: auto; padding: 16px var(--pad); }
+#plan h3 { margin: 0 0 6px; font-size: 14px; font-weight: 550; }
+#plan p { color: var(--muted); font-size: 13px; max-width: 72ch; margin: 0 0 16px; }
+#plan pre { font: 13px/21px var(--mono); }
 #elm { overflow: auto; padding: 16px var(--pad); font: 13px/21px var(--mono); }
 #filters { gap: 10px; height: 60px; flex: none; }
 .search { padding: 0 10px; width: min(270px, 37%); color: var(--muted); }
@@ -178,7 +183,8 @@ dd { text-align: right; }
   .code pre, #source { font-size: 12px; line-height: 21px; }
   .actions { gap: 0; }
   .primary { height: 32px; font-size: 13px; padding: 0 10px; margin-left: 4px; }
-  .results-head { height: 42px; }
+  .results-head { height: 42px; gap: 12px; font-size: 12px; }
+  .results-head .icon { display: none; }
   .search { flex: 1; width: auto; min-width: 0; }
   #filters { gap: 6px; }
   #filters .export { padding: 0 9px; }
@@ -210,5 +216,6 @@ dd { text-align: right; }
 }
 
 .tab-control { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+#plan-view:focus-visible ~ .results-head label[for=plan-view],
 #table-view:focus-visible ~ .results-head label[for=table-view],
 #elm-view:focus-visible ~ .results-head label[for=elm-view] { outline: 2px solid var(--blue); }

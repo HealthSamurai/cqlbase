@@ -11,6 +11,7 @@
 (load "tests/batch.lisp")
 (load "tests/scalars.lisp")
 (load "tests/views.lisp")
+(load "tests/store.lisp")
 (load "tests/planner.lisp")
 (in-package #:cqlbase)
 
@@ -22,6 +23,7 @@
   (assert (test-batch work))
   (assert (test-scalars work))
   (assert (test-views work))
+  (assert (test-store work))
   (assert (test-planner work))
   (assert (test-explain work))
   (assert (test-cql))

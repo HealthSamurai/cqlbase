@@ -83,6 +83,7 @@ async function main() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await control('Toggle sidebar').click();
     await page.getByText('Missing calcium test', {exact:true}).click();
+    await page.waitForURL(/example=missing/, {waitUntil:'load'});
     await expectText('.badge', /^871$/);
     assert.equal(await page.locator('aside').isVisible(), false);
     await page.locator('label[for=plan-view]').click();

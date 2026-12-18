@@ -9,7 +9,8 @@ import sys
 from verify_samples import verify_ids
 
 
-def invoke(args, engine, cap, code, library, output):
+def invoke(args, engine, cap, code, library, oracle):
+    output = args.out / f"{engine}-{code}-{cap}"
     database = args.benchmark / engine / "study.db"
     if engine == "fhir4ds":
         cmd = [sys.executable, "bench/fhir4ds/persistent.py", "query", database, library]
@@ -25,7 +26,11 @@ def invoke(args, engine, cap, code, library, output):
     row = json.loads((output / "samples.jsonl").read_text())
     if status.returncode and row["outcome"] not in {"oom", "timeout", "error"}:
         status.check_returncode()
-    return row
+    count = digest = None
+    if row["outcome"] == "ok":
+        count, digest = verify_ids(output / "run-1.out", oracle)
+    return dict(engine=engine, code=code, limit_mib=cap, **row,
+                patients=count, ids_sha256=digest)
 
 
 if __name__ == "__main__":
@@ -53,13 +58,7 @@ if __name__ == "__main__":
             library.write_text(original.replace("17861-6", code))
             for cap in ([128, 256, 512] if label == "original" else [512]):
                 for engine in ("fhir4ds", "cqlbase"):
-                    output = args.out / f"{engine}-{label}-{cap}"
-                    sample = invoke(args, engine, cap, code, library, output)
-                    count = digest = None
-                    if sample["outcome"] == "ok":
-                        count, digest = verify_ids(output / "run-1.out", oracle)
-                    record = dict(engine=engine, code=code, limit_mib=cap, **sample,
-                                  patients=count, ids_sha256=digest)
+                    record = invoke(args, engine, cap, code, library, oracle)
                     if writer is None:
                         writer = csv.DictWriter(f, fieldnames=record.keys(), lineterminator="\n")
                         writer.writeheader()

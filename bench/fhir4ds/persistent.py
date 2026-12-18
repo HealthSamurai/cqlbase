@@ -13,7 +13,10 @@ from run import check_runtime, translate
 
 def ingest(conn, directory):
     loader = fhir4ds.FHIRDataLoader(conn)
-    for kind in ("Patient", "Observation"):
+    kinds = ["Patient", "Observation"]
+    if (directory / "Condition.ndjson").is_file():
+        kinds.append("Condition")
+    for kind in kinds:
         with (directory / f"{kind}.ndjson").open() as source:
             while batch := list(islice(source, 10000)):
                 loader.load_resources([json.loads(line) for line in batch])

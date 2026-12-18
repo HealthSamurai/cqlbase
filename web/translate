@@ -1,0 +1,17 @@
+#!/bin/bash
+# Receive source on stdin. The request never controls filenames, flags or the classpath.
+set -euo pipefail
+umask 077
+dir=$(mktemp -d)
+trap 'rm -rf -- "$dir"' EXIT
+cat > "$dir/Playground.cql"
+ulimit -f 2048
+timeout -k 2 12 java -XX:ActiveProcessorCount=2 -Xmx224m -XX:MaxMetaspaceSize=128m \
+    -Djava.io.tmpdir="$dir" -cp "$(<build/classpath)" org.cqframework.cql.cql2elm.cli.Main \
+    --input "$dir/Playground.cql" --output "$dir/query.json" --format JSON >"$dir/compiler.log" 2>&1 || exit 1
+if [[ -s "$dir/query.json" ]]; then
+    cat "$dir/query.json"
+else
+    grep -iE '^(error|syntax error|\[error\])' "$dir/compiler.log" | head -c 350 >&2 || true
+    exit 1
+fi

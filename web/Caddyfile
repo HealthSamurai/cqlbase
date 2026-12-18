@@ -1,0 +1,48 @@
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 5s
+			read_body 10s
+			write 30s
+			idle 60s
+		}
+	}
+}
+
+{$CQLBASE_HOST:cqlbase.5-222-102-166.sslip.io} {
+	encode gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	request_body {
+		max_size 16384
+	}
+	@home {
+		method GET HEAD
+		path /
+	}
+	@oversize {
+		header Content-Length *
+		expression `{http.request.header.Content-Length} != "" && int({http.request.header.Content-Length}) > 16384`
+	}
+	@action {
+		method POST
+		path /query /rows /patient /export
+	}
+	route {
+		respond @oversize "Request too large" 413
+		handle_path /assets/* {
+			root * /opt/cqlbase-demo/web/public
+			file_server
+		}
+		reverse_proxy @home 127.0.0.1:8791
+		reverse_proxy @action 127.0.0.1:8791
+		respond "Not found" 404
+	}
+}

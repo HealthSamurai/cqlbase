@@ -1,0 +1,40 @@
+[Unit]
+Description=CQLbase read-only synthetic query console
+After=network.target
+
+[Service]
+User=cql-demo
+Group=cql-demo
+WorkingDirectory=/opt/cqlbase-demo
+StateDirectory=cql-demo
+Environment=HOME=/var/lib/cql-demo
+Environment=LANG=C.UTF-8
+Environment=CQLBASE_DATA=build/demo
+ExecStart=/usr/bin/sbcl --dynamic-space-size 640 --noinform --no-userinit --no-sysinit --script web/start.lisp
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectProc=invisible
+InaccessiblePaths=/srv /var/log -/etc/caddy -/var/lib/caddy
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+IPAddressDeny=any
+IPAddressAllow=localhost
+CPUQuota=150%
+AllowedCPUs=0,1
+MemoryMax=1280M
+MemorySwapMax=0
+TasksMax=96
+
+[Install]
+WantedBy=multi-user.target

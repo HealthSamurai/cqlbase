@@ -24,7 +24,13 @@ Return NIL when it is out of range."
        (loop for member in object
              when (equal (car member) name) return member)))
 
-(defun parse-json (text &optional span-key)
+(defun decimal-exact (digits exponent)
+  ;; Retained-resource comparisons use decimal arithmetic. Bound both the
+  ;; mantissa and scale before allocating a bignum for an untrusted exponent.
+  (when (and (<= (length digits) 1024) (<= -1024 exponent 308))
+    (* (parse-integer digits) (expt 10 exponent))))
+
+(defun parse-json (text &optional span-key (decimal-reader #'decimal-double))
   "Parse one JSON object or array that spans all of TEXT. Objects become alists
 in source order, arrays simple vectors, null :NULL, and true and false Yason's
 symbols. The second value is the (start . end) of SPAN-KEY's value in TEXT when
@@ -118,7 +124,7 @@ the outermost object has that key."
                    (when negative (setf value (- value)))
                    (unless (typep value '(signed-byte 64)) (fail "integer out of range"))
                    value)
-                 (let ((value (decimal-double
+                 (let ((value (funcall decimal-reader
                                (if fraction
                                    (concatenate 'string (subseq text start whole)
                                                 (subseq text (1+ whole) fraction))
@@ -194,7 +200,7 @@ digits, because 10.10 and 10.1 have different precision in FHIR."
                    ((and quoted (char= char #\\)) (setf escaped t))
                    ((char= char #\") (setf quoted (not quoted)))))))
 
-(defun parse-document (text)
+(defun parse-document (text &key exact-decimals)
   "Parse a complete tree with the same types as Yason, with objects as hash tables."
   (labels ((convert (value)
              (typecase value
@@ -204,4 +210,4 @@ digits, because 10.10 and 10.1 have different precision in FHIR."
                        table))
                (simple-vector (map-into value #'convert value))
                (t value))))
-    (convert (values (parse-json text)))))
+    (convert (values (parse-json text nil (if exact-decimals #'decimal-exact #'decimal-double))))))

@@ -9,5 +9,6 @@
            #:open-database #:close-database #:with-database
            #:compile-cql #:prepare-cql #:cql-error #:cql-error-message #:cql-error-line #:cql-error-column
            #:prepare-query #:prepare-query-json #:query-result-type #:execute-query #:explain-query
+           #:prepare-library #:prepare-definition #:execute-query-parallel #:memory-budget-exceeded
            #:unknown-patient #:database-closed
            #:elm-error #:elm-error-message))

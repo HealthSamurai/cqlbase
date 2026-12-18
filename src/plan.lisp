@@ -9,7 +9,7 @@
 
 (defun check-reads (counts expr)
   (case (expression-op expr)
-    (:literal nil)
+    ((:literal :resources) nil)
     (:read
      (let* ((plan (expression-data expr)) (group (read-source-plan plan)))
        (when (and (eq (expression-type expr) :integer) (= (totals-version counts) 1))
@@ -137,6 +137,13 @@
                            ((or all-values (not (eq :boolean (expression-type expr)))) "values")
                            (t "cohort"))))
           (check-reads (database-counts reader) expr)
+          (when (eq :resources (expression-op expr))
+            (require-originals reader)
+            (return-from explain-query
+              (cql-object "version" 1 "mode" mode "strategy" "resource-scan"
+                          "resultType" (string-downcase (query-result-type query))
+                          "patients" (totals-patients (database-counts reader))
+                          "expression" (describe-definition expr) "reads" #())))
           (let* ((reads (query-reads expr))
                  (scan (unless (or patient-p (equal mode "values")) (choose-scan reader expr)))
                  (driver (and scan (scan-plan-driver scan)))

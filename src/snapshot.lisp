@@ -89,21 +89,14 @@
 
 (defun locate-group (db offset plan &optional (version 2))
   (file-position db offset)
-  ;; Match both complete fields, including their delimiters. Imported tokens
-  ;; never contain tabs, so no key can match part of an adjacent field.
-  (let* ((kind (cond ((= version 1) "")
-                     ((eq (getf plan :operation) :exists-condition) "Y")
-                     (t "X")))
-         (system (getf plan :system))
-         (code (getf plan :code)))
-    (when (or (find #\Tab system) (find #\Tab code))
-      (return-from locate-group nil))
-    (let ((key (format nil "~A~A~C~A~C" kind system #\Tab code #\Tab)))
-      (loop for row = (read-line db nil) while row
-            when (uiop:string-prefix-p key row) do
-              (let ((split (position #\Tab row :start (length key))))
-                (return (values (parse-integer row :start (length key) :end split)
-                                (parse-integer row :start (1+ split)))))))))
+  (let ((key (group-key version plan)))
+    (when key
+      (let ((prefix (concatenate 'string key (string #\Tab))))
+        (loop for row = (read-line db nil) while row
+              when (uiop:string-prefix-p prefix row) do
+                (let ((split (position #\Tab row :start (length prefix))))
+                  (return (values (parse-integer row :start (length prefix) :end split)
+                                  (parse-integer row :start (1+ split))))))))))
 
 (defun patient-rows (db counts callback)
   (loop repeat (totals-patients counts)
@@ -194,27 +187,36 @@
               (funcall callback (ascii-field block pos tab)))))
         (setf pos (1+ newline))))))
 
-(defun map-postings (db plan callback &key per-event)
-  (multiple-value-bind (offset counts) (read-header db)
-    (when (and (eq (getf plan :operation) :exists-condition)
-               (zerop (totals-conditions counts)))
-      (error "No Condition coverage in this snapshot. Import Condition data first."))
-    (when (and (getf plan :where) (= 1 (totals-version counts)))
-      (error "Reimport for event filters. Version 1 lacks effective dates and quantities."))
-    (multiple-value-bind (start n) (locate-group db offset plan (totals-version counts))
+(defun posting-range (source plan)
+  ;; Legacy stream callers (including the one-shot CLI) have no open catalog.
+  (if (database-p source)
+      (let ((group (indexed-group source plan)))
+        (when group (values (posting-group-start group) (posting-group-rows group))))
+      (multiple-value-bind (offset counts) (read-header source)
+        (check-coverage counts plan)
+        (locate-group source offset plan (totals-version counts)))))
+
+(defun population-stream (source)
+  (if (database-p source) (database-stream source) source))
+
+(defun map-postings (source plan callback &key per-event)
+  (let ((db (population-stream source)))
+    (multiple-value-bind (start n) (posting-range source plan)
       (when start
         (if (or per-event (getf plan :where))
             (map-events db start n (getf plan :where) per-event callback)
             (map-posting-ids db start n callback))))))
 
 (defun observation-counts (db &optional patient plan)
-  (let ((counts (nth-value 1 (read-header db))) (values (make-hash-table :test 'equal))
-        (source (getf plan :source)))
+  (let* ((in (population-stream db))
+         (counts (nth-value 1 (read-header in)))
+         (values (make-hash-table :test 'equal))
+         (source (getf plan :source)))
     (when (= 1 (totals-version counts)) (error "Reimport for per-patient observation counts"))
     (when source
       (map-postings db source (lambda (id) (incf (gethash id values 0))) :per-event t)
-      (read-header db))
-    (patient-rows db counts
+      (read-header in))
+    (patient-rows in counts
                   (lambda (id n)
                     (let ((value (if source (gethash id values 0) n)))
                       (when (equal id patient) (return-from observation-counts value))
@@ -241,8 +243,8 @@
 (defun map-matches (db plan callback)
   (if (member (getf plan :operation) '(:exists-observation :exists-condition))
       (map-postings db plan callback)
-      (let ((predicate (membership db plan)))
-        (patient-rows db (nth-value 1 (read-header db))
+      (let ((predicate (membership db plan)) (in (population-stream db)))
+        (patient-rows in (nth-value 1 (read-header in))
                       (lambda (id n) (declare (ignore n))
                         (when (funcall predicate id) (funcall callback id)))))))
 

@@ -1,9 +1,5 @@
 (require :asdf)
 (asdf:load-system :yason)
-(defpackage #:cqlbase (:use #:cl))
-
-(load "src/import.lisp")
-(load "src/events.lisp")
-(load "src/elm.lisp")
-(load "src/snapshot.lisp")
-(load "src/cli.lisp")
+;; The standalone runtime ships the Lisp source tree without ASDF metadata.
+(dolist (file '("package" "import" "events" "elm" "catalog" "snapshot" "seek" "database" "cli"))
+  (load (make-pathname :name file :type "lisp" :defaults *load-truename*)))

@@ -19,7 +19,7 @@
 (defun check-recovered-store (root generation)
   (with-store (db root)
     (assert (= generation (database-generation db)))
-    (assert (not (probe-file (store-file root (1+ generation)))))
+    (assert (not (probe-file (store-file root (1+ (frame-slot (database-frame db)))))))
     (assert (not (probe-file (merge-pathnames "staging/" root))))
     (assert (not (probe-file (merge-pathnames "checkpoint.tmp" root))))
     (assert (not (nth-value 1 (read-store-log root))))
@@ -30,13 +30,15 @@
       (assert (equalp (if before #("A" "D") #("D"))
                       (execute-query db (prepare-query "examples/Cohort.cql" "InInitialPopulation")))))))
 
-(defun test-store-crashes (work)
+(defun test-store-crashes (work &key incremental)
   (let ((before '(:candidate-built :candidate-synced :candidate-renamed :candidate-published
                   :feed-synced :feed-renamed :feed-published :body-written :body-synced))
         (after '(:marker-written :commit-synced :checkpoint-synced :checkpoint-renamed
                  :checkpoint-published :previous-unlinked :reclaimed)))
+    (when incremental (setf after (butlast after 2))) ; ordinary layer commits leave the base pinned
     (loop for phase in (append before after) for i from 0
-          for root = (create-store (merge-pathnames (format nil "killed-~D/" i) work) '("tests/data"))
+          for root = (create-store (merge-pathnames (format nil "killed-~A-~D/" incremental i) work)
+                                   '("tests/data") :incremental incremental)
           for generation = (if (member phase before) 0 1) do
       (with-store (pinned root)
         (let ((cursor (with-live-database (live root :durable t)
@@ -70,7 +72,7 @@
     (write-sequence bytes out)))
 
 (defun test-store-corruption (work)
-  (let* ((root (create-store (merge-pathnames "corrupt-store/" work) '("tests/data")))
+  (let* ((root (create-store (merge-pathnames "corrupt-store/" work) '("tests/data") :incremental nil))
          (log (merge-pathnames "commits.wal" root))
          (slot (store-file root 0))
          (first (read-store-log root))
@@ -117,7 +119,7 @@
           (apply-batch other (list (delete-resource "Observation/a1")
                                    (delete-resource "Observation/a2"))))
         (assert (handler-case (progn (view-result live "calcium") nil) (stale-snapshot () t))))
-      ;; Both slots have now been reused or reclaimed. The old descriptor is stable.
+      ;; The original descriptor and indexes remain stable across both commits.
       (assert (= 10 (verify-database old)))
       (assert (= 2 (execute-query old query :count t)))
       (assert (handler-case (progn (apply-batch old (list change)) nil) (stale-snapshot () t)))
@@ -127,4 +129,5 @@
         (assert (= 7 (verify-database db))))))
   (test-store-corruption work)
   (test-store-crashes work)
+  (test-store-crashes work :incremental t)
   t)

@@ -8,7 +8,13 @@ import sys
 
 
 def verify_ids(path, oracle):
-    ids = [value.removeprefix("Patient/") for value in json.loads(path.read_text())]
+    return check_ids(json.loads(path.read_text()), oracle, path)
+
+
+def check_ids(values, oracle, path):
+    if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+        raise ValueError(f"{path}: expected an array of patient IDs")
+    ids = [value.removeprefix("Patient/") for value in values]
     if len(set(ids)) != len(ids):
         raise ValueError(f"{path}: duplicate patient")
     digest = hashlib.sha256("".join(key + "\n" for key in sorted(ids)).encode()).hexdigest()

@@ -26,7 +26,8 @@ function toast(text) {
   setTimeout(() => { $('toast').hidden = true; }, 2500);
 }
 for (const name of ['responseError', 'sendError', 'timeout'])
-  document.addEventListener('htmx:' + name, () => toast('Request failed. Please try again.'));
+  if (name !== 'responseError' || !document.body.classList.contains('live'))
+    document.addEventListener('htmx:' + name, () => toast('Request failed. Please try again.'));
 
 function startEditor() {
   source.addEventListener('scroll', sync);

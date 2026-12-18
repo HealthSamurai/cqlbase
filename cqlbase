@@ -19,18 +19,6 @@ scratch() {
     trap 'rm -rf -- "$work"' EXIT
 }
 
-translate() {
-    [[ $1 == *.cql && -f $1 ]] || usage
-    if [[ ! -s $build/classpath ]]; then
-        echo 'Run ./scripts/translate first to prepare CQFramework.' >&2
-        exit 1
-    fi
-    java -cp "$(<"$build/classpath")" org.cqframework.cql.cql2elm.cli.Main \
-         --input "$1" --output "$work/query.json" --format JSON >&2
-    jq -e '(.library.statements.def | length > 0) and
-           all(.library.annotation[]?; .errorSeverity != "error")' "$work/query.json" >/dev/null
-}
-
 case ${1:-} in
     import|import-fhir|import-parquet)
         (( $# >= 3 )) || usage
@@ -59,21 +47,11 @@ case ${1:-} in
         ;;
     translate)
         (( $# == 2 )) || usage
-        scratch "${TMPDIR:-/tmp}"
-        translate "$2"
-        cat "$work/query.json"
+        exec "$engine" translate "$2"
         ;;
     query)
         (( $# >= 4 )) || usage
-        case $3 in
-            *.json) exec "$engine" query "${@:2}" ;;
-            *.cql)
-                scratch "${TMPDIR:-/tmp}"
-                translate "$3"
-                "$engine" query "$2" "$work/query.json" "${@:4}"
-                ;;
-            *) usage ;;
-        esac
+        exec "$engine" query "${@:2}"
         ;;
     *) usage ;;
 esac

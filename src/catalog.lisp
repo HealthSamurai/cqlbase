@@ -76,9 +76,15 @@
               (error "Invalid snapshot directory at ~S" key))
             (finish offset)
             (incf total n)
-            (setf previous (make-posting-group :start offset :rows n)
-                  last-key key
-                  (gethash key (database-groups db)) previous))))
+            ;; Keep the three fields separate in memory. A prepared read can
+            ;; probe them without formatting the on-disk key each time.
+            (let* ((legacy (= (totals-version counts) 1))
+                   (kind (if (and (not legacy) (char= (char system 0) #\Y))
+                             :exists-condition :exists-observation))
+                   (fields (list kind (if legacy system (subseq system 1)) code)))
+              (setf previous (make-posting-group :start offset :rows n)
+                    last-key key
+                    (gethash fields (database-groups db)) previous)))))
       (finish limit))
     (unless (= total (totals-codings counts))
       (error "Directory totals disagree with the snapshot header"))))
@@ -91,6 +97,7 @@
     (error "Reimport for event filters. Version 1 lacks effective dates and quantities.")))
 
 (defun indexed-group (db plan)
-  (let ((counts (database-counts db)))
-    (check-coverage counts plan)
-    (gethash (group-key (totals-version counts) plan) (database-groups db))))
+  (check-coverage (database-counts db) plan)
+  (let ((key (list (getf plan :operation) (getf plan :system) (getf plan :code))))
+    (declare (dynamic-extent key))
+    (gethash key (database-groups db))))

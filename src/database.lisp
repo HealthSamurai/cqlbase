@@ -48,6 +48,7 @@
        (unwind-protect (let ((,name ,handle)) ,@body)
          (close-database ,handle)))))
 
+(declaim (inline call-with-reader))
 (defun call-with-reader (db function)
   (sb-thread:with-mutex ((database-lock db))
     (unless (database-stream db) (error 'database-closed))
@@ -103,13 +104,14 @@
         (unless (posting-group-splits group)
           (check-group in fd start end)
           (setf (posting-group-splits group) (make-splits start end)))
-        (let ((pos (find-patient-row fd start end patient block (posting-group-splits group))))
+        (multiple-value-bind (pos from size)
+            (find-patient-row fd start end patient block (posting-group-splits group))
           (when pos
             (unless (or filter count-p) (return-from patient-hits t))
-            (map-events in pos (posting-group-rows group) filter count-p
+            (map-events in from (posting-group-rows group) filter count-p
                         (lambda (id)
                           (declare (ignore id))
                           (unless count-p (return-from patient-hits t))
                           (incf matches))
-                        :patient patient :end-offset end :block block)))))
+                        :patient patient :end-offset end :block block :pos (- pos from) :end size)))))
     (if count-p matches nil)))

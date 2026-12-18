@@ -7,14 +7,17 @@
 ;; multibyte character, so row boundaries can be found without decoding.
 (defconstant +seek-block+ 8192)
 
-(defun seek-key (patient)
-  "The ID octets and the closing tab, or NIL if no imported row can hold this ID."
+(defun fill-seek-key (key patient)
+  "Write the ID and tab into KEY. Return their combined length, or NIL for an invalid ID."
+  (declare (type octets key) (optimize (speed 3)))
   (check-type patient string)
-  (when (and (<= 1 (length patient) 64)
-             (every (lambda (c) (char< #\Space c #\Rubout)) patient))
-    (let ((key (make-array (1+ (length patient)) :element-type '(unsigned-byte 8)
-                                                 :initial-element 9)))
-      (map-into key #'char-code patient))))
+  (when (<= 1 (length patient) 64)
+    (dotimes (i (length patient))
+      (let ((byte (char-code (char patient i))))
+        (unless (< 32 byte 127) (return-from fill-seek-key nil))
+        (setf (aref key i) byte)))
+    (setf (aref key (length patient)) 9)
+    (1+ (length patient))))
 
 (defun check-group (db fd start end)
   "Reject bounds that are outside the file or do not fall between rows."
@@ -33,8 +36,10 @@
 (defstruct split id row next)
 
 (defun make-splits (start end)
-  ;; At most eleven levels, only in groups accessed by a point query.
-  (make-array (min 2048 (ceiling (- end start) +seek-block+)) :initial-element nil))
+  ;; Complete the last level so the remaining range fits in one buffer
+  ;; whenever possible. Keep the existing eleven-level bound.
+  (let ((blocks (ceiling (- end start) +seek-block+)))
+    (make-array (min 2048 (ash 1 (integer-length (1- blocks)))) :initial-element nil)))
 
 (defun block-split (block from to row middle)
   "Keep a separator only when the probe already contains the complete row."
@@ -47,10 +52,13 @@
 
 (defun find-patient-row (fd start end patient block splits)
   "Byte offset of PATIENT's first row in the sorted group [START, END), or NIL.
+On a hit also return the block's file offset and valid byte count, zero if evicted.
 The stream keeps its position. Each step at least halves the remaining byte range and
 drops the probed row, so a long payload is scanned in at most one step."
-  (let ((key (seek-key patient)))
-    (unless (and key (< start end)) (return-from find-patient-row nil))
+  (let* ((key (make-array 65 :element-type '(unsigned-byte 8)))
+         (width (fill-seek-key key patient)))
+    (declare (dynamic-extent key))
+    (unless (and width (< start end)) (return-from find-patient-row nil))
     (let (;; LOW and HIGH are always row boundaries. Rows before LOW have smaller
           ;; keys. FOUND is the earliest matching row seen so far.
           (low start) (high end) (found nil) (slot 1)
@@ -89,10 +97,10 @@ drops the probed row, so a long payload is scanned in at most one step."
                  ;; Negative if the row sorts before the key, zero on a match.
                  ;; Stops at the first difference and never leaves the group.
                  (declare (type fixnum row))
-                 (let ((limit (min high (+ row (length key)))))
+                 (let ((limit (min high (+ row width))))
                    (unless (and (<= from row) (<= limit to))
                      (fill-block row (min high (+ row +seek-block+))))
-                   (loop for k of-type fixnum from 0 below (length key)
+                   (loop for k of-type fixnum from 0 below width
                          for at of-type fixnum from row
                          do (when (= at limit) (return -1))
                             (let ((order (- (aref block (- at from)) (aref key k))))
@@ -109,7 +117,9 @@ drops the probed row, so a long payload is scanned in at most one step."
                                  (split-next split))))))
                  (unless (and (<= from middle) (< middle to))
                    (let ((first (max low (- middle (floor +seek-block+ 2)))))
-                     (fill-block first (min high (+ first +seek-block+)))))
+                     ;; HIGH can split a patient's run. A filter may need the
+                     ;; subsequent events, so read ahead up to the group end.
+                     (fill-block first (min end (+ first +seek-block+)))))
                  (let* ((row (row-start middle)) (order (compare-row row)))
                    (when (< slot (length splits))
                      (setf (svref splits slot) (block-split block from to row middle)))
@@ -121,7 +131,11 @@ drops the probed row, so a long payload is scanned in at most one step."
             (cond ((minusp order) (setf low next))
                   (t (when (zerop order) (setf found row))
                      (setf high row)))))
-        found))))
+        ;; A positive result often has its first events in the last probe.
+        ;; Return the buffer window so the caller can continue in place.
+        (if (and found (<= from found) (< found to))
+            (values found from (- to from))
+            (values found found 0))))))
 
 (defun seek-patient (db start end patient)
   (let ((fd (sb-sys:fd-stream-fd db)))

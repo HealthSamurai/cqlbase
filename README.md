@@ -207,7 +207,7 @@ For a mixed point-read check on a synthetic version 2 or 3 snapshot, run `sbcl -
 
 The reports below describe earlier engine revisions. The native JSON and posting readers have since changed. Re-measure on the target build before using these figures for planning.
 
-The [RocksDB experiment](bench/rocks/README.md#shared-byte-evaluator) measured the space used by compressed and uncompressed patient groups, point reads and small synchronous writes. The regular CLI still uses a single snapshot file.
+The [mixed patient benchmark](bench/resident/mixed.md) visits all 5,000 patients with a prepared query on one open database. Reusing the search buffer and remembering common binary search steps cut the calcium lookup from 31.31 to 4.16 µs per patient. Peak worker RSS fell from 128.46 to 74.21 MiB. The [RocksDB experiment](bench/rocks/README.md#shared-byte-evaluator) also measures disk compression and small synchronous writes. The regular CLI still uses a single snapshot file.
 
 In the [clinical benchmark on 5,000 patients](bench/resident/filters.md#reading-only-the-requested-event-fields), evaluating only the requested fields cut prepared date and quantity query times by 17–21× compared with the earlier reader. Direct typed DuckDB SQL remained faster on these filters.
 

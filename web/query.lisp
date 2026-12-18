@@ -12,7 +12,7 @@
     ("gap" "Diabetes care gap" "clipboard-list" "CareGap" :clinical)))
 (defstruct dataset id title database people counts ids)
 (defstruct program source plan elm)
-(defstruct answer dataset source rows show-all-p millis elm)
+(defstruct answer dataset source rows show-all-p millis elm plan)
 (defvar *datasets*)
 (defvar *templates*)
 (defvar *recent* nil)
@@ -122,7 +122,8 @@
               (rows (loop for id in (dataset-ids ds) collect (cons id (gethash id values)))))
          (make-answer :dataset ds :source source :rows rows :show-all-p show-all
                       :millis (* 1000.0 (/ elapsed internal-time-units-per-second))
-                      :elm (program-elm program)))
+                      :elm (program-elm program)
+                      :plan (engine:explain-query (dataset-database ds) plan :values t)))
     (sb-thread:signal-semaphore *query-slots*)))
 
 (defun display-value (value)

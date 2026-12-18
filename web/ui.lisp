@@ -110,7 +110,7 @@
      (:h3 "Choose a dataset")
      (:p "Synthea contains 1,000 synthetic patients. Five patients covers repeated and missing observations. Clinical cases includes diagnoses and 2026 measurements for 12 patients. A dash means the field is unavailable.")
      (:h3 "Read the results")
-     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. CSV includes every filtered row. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
+     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. CSV includes every filtered row. Plan shows the access paths and remaining filters for the table. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
 
 (defun result-value (value)
   (markup
@@ -187,21 +187,34 @@
                                :hx-target "#rows" :hx-swap "outerHTML" :name "page" :value at
                                (str (icon pic)))))))))))
 
+(defun render-plan (result)
+  (let ((plan (answer-plan result)))
+    (markup
+     (:section :id "plan"
+      (:h3 "All patient values")
+      (:p "The table evaluates all " (esc (total (gethash "patients" plan)))
+          " patients before applying display filters. Each read number refers to an entry in the reads array, starting at zero.")
+      (:pre (esc (with-output-to-string (out)
+                   (yason:encode plan (yason:make-json-output-stream out :indent 2)))))))))
+
 (defun render-results (result)
   (let* ((show-all (answer-show-all-p result))
          (rows (visible-rows result nil "")))
     (markup
      (:section :id "results"
       (:input :class "tab-control" :aria-label "Results" :type "radio" :name "view" :id "table-view" :checked t)
+      (:input :class "tab-control" :aria-label "Plan" :type "radio" :name "view" :id "plan-view")
       (:input :class "tab-control" :aria-label "ELM" :type "radio" :name "view" :id "elm-view")
       (:div :class "results-head"
        (:label :for "table-view" (str (icon "table-2")) "Results"
          (:span :class "badge" (esc (total (length rows)))))
+       (:label :for "plan-view" (str (icon "layers-3")) "Plan")
        (:label :for "elm-view" (str (icon "braces")) "ELM")
        (:span :class "duration" :title "SBCL query time, excluding CQL translation and HTML rendering"
          (str (icon "timer"))
          (esc (if (< (answer-millis result) 0.1) "< 0.1 ms"
                   (format nil "~,1F ms" (answer-millis result))))))
+      (str (render-plan result))
       (:pre :id "elm" (esc (answer-elm result)))
       (:div :class "result-body"
         (:form :id "filters" :method "post" :action "/export"

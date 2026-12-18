@@ -35,4 +35,26 @@
     (assert (eq :null (check "{\"code\":null,\"value\":1}")))
     (assert (handler-case (progn (check "{\"code\":\"µg\",\"code\":\"mg\"}") nil)
               (error (condition) (search "Invalid quantity JSON" (princ-to-string condition))))))
+  ;; Reuse the same input buffer as a posting scan. These equal-length JSON
+  ;; objects collide in the cache, but fall on different sides of the cutoff.
+  (let ((cache (make-array +quantity-cache-size+ :initial-element nil))
+        (block (make-array 1024 :element-type '(unsigned-byte 8))))
+    (flet ((check (json &optional (filter '(:at-least 1100)))
+             (let ((row (sb-ext:string-to-octets
+                         (format nil "P~Ce~C~C~A" #\Tab #\Tab #\Tab json)
+                         :external-format :utf-8)))
+               (replace block row)
+               (event-test-at filter block 1 (length row) cache))))
+      (assert (null (check "{\"value\":1000}")))
+      (assert (eq t (check "{\"value\":1121}")))
+      (assert (eq t (check "{\"value\":1121}")))
+      (assert (null (check "{\"value\":1121}" '(:at-least 1200))))
+      (assert (null (check "{\"value\":1000}")))
+      (assert (eq :null (check "{\"value\":null}")))
+      (assert (eq t (check (format nil "{\"unit\":\"~A\",\"value\":1121}"
+                                   (make-string 300 :initial-element #\x)))))
+      (assert (handler-case (progn (check "{\"value\":1121,\"value\":1000}") nil)
+                (error (c) (search "Invalid quantity JSON" (princ-to-string c)))))
+      (assert (handler-case (progn (check "{\"comparator\":\"<\",\"value\":1121}") nil)
+                (error (c) (search "unqualified numeric" (princ-to-string c)))))))
   t)

@@ -2,6 +2,11 @@
 
 (deftype octets () '(simple-array (unsigned-byte 8) (*)))
 
+(declaim (inline octets-at-p))
+(defun octets-at-p (key block start width)
+  (declare (type octets key block) (type fixnum start width))
+  (loop for i below width always (= (aref key i) (aref block (+ start i)))))
+
 ;; Indexed reads must stay on the file descriptor pinned by open-database.
 (sb-alien:define-alien-routine ("pread" read-block-at) sb-alien:long
   (fd sb-alien:int) (buffer sb-sys:system-area-pointer)

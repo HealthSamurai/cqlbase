@@ -19,4 +19,5 @@
                (:file "evaluate")
                (:file "publication")
                (:file "resources")
-               (:file "batch")))
+               (:file "batch")
+               (:file "views")))

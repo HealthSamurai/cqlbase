@@ -2,9 +2,11 @@
 (load "tests/elm.lisp")
 (load "tests/database.lisp")
 (load "tests/seek.lisp")
+(load "tests/cql.lisp")
 (in-package #:cqlbase)
 
 (let ((work (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*))))
+  (assert (test-cql))
   (assert (test-seek work))
   (test-database work)
   (assert (test-elm (read-elm "build/Cohort.json")

@@ -7,6 +7,7 @@
                (:file "import")
                (:file "events")
                (:file "elm")
+               (:file "cql")
                (:file "catalog")
                (:file "snapshot")
                (:file "seek")

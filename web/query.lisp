@@ -10,14 +10,13 @@
     ("diagnosis" "Diabetes diagnosis" "stethoscope" "DiabetesDiagnosis" :clinical)
     ("high" "High calcium" "chart-no-axes-column-increasing" "HighCalcium" :clinical)
     ("gap" "Diabetes care gap" "clipboard-list" "CareGap" :clinical)))
-(defstruct dataset id title file people counts ids)
+(defstruct dataset id title database people counts ids)
 (defstruct program source plan elm)
 (defstruct answer dataset source rows integer-p millis elm)
 (defvar *datasets*)
 (defvar *templates*)
 (defvar *recent* nil)
 (defvar *cache-lock* (sb-thread:make-mutex))
-(defvar *compiler-lock* (sb-thread:make-mutex))
 (defvar *query-slots* (sb-thread:make-semaphore :count 4))
 
 (define-condition query-error (simple-error) ())
@@ -35,10 +34,13 @@
   (or (find id *datasets* :key #'dataset-id :test #'equal)
       (fail "Choose a dataset from the list.")))
 
-(defun make-query (source text)
-  (let* ((tree (engine::parse-document text))
-         (plan (engine::resolve-plan tree "Result")))
-    (make-program :source source :elm text :plan plan)))
+(defun make-query (source)
+  (handler-case
+      (multiple-value-bind (plan elm) (engine:prepare-cql source "Result")
+        (make-program :source source :plan plan
+                      :elm (with-output-to-string (out)
+                             (yason:encode elm (yason:make-json-output-stream out :indent 2)))))
+    (engine:cql-error (e) (fail "Could not translate this CQL. ~A" e))))
 
 (defun normalize-source (source)
   (string-trim '(#\Space #\Tab #\Newline #\Return) (remove #\Return source)))
@@ -50,26 +52,24 @@
               for file = (data-file key "db")
               when (probe-file file)
                 collect
-                (with-open-file (db file :external-format :utf-8)
-                  (let* ((counts (nth-value 1 (engine::read-header db)))
+                (let ((db (engine:open-database file)))
+                  (let* ((counts (engine::database-counts db))
                          (people (engine::read-elm (data-file key "json")))
                          (ids (loop for id being the hash-keys of people collect id)))
                     (assert (= (length ids) (engine::totals-patients counts)))
-                    (make-dataset :id key :title name :file file :counts counts
+                    (make-dataset :id key :title name :database db :counts counts
                                   :people people :ids (sort ids #'string<))))))
   (find-dataset "fixture")
   (find-dataset "clinical")
   (setf *templates*
         (loop for (key) in *examples*
               for file = (format nil "web/examples/~A.cql" key)
-              collect (cons key (make-query (normalize-source (uiop:read-file-string file))
-                                            (uiop:read-file-string (data-file key "json")))))))
+              collect (cons key (make-query (normalize-source (uiop:read-file-string file)))))))
 
 (defun check-source (source)
   (unless (<= 1 (length source) 4096)
     (fail "Enter a CQL library of up to 4,096 characters."))
-  ;; A fixed header prevents arbitrary model and library resolution. No server
-  ;; paths or extra includes are accepted, including those hidden in comments.
+  ;; Keep the example header stable. The compiler never loads arbitrary includes.
   (let ((rest source))
     (dolist (line '("library Playground version '1.0.0'" "using FHIR version '4.0.1'"
                     "include FHIRHelpers version '4.0.1' called FHIRHelpers"))
@@ -98,32 +98,26 @@
   (or (cached source)
       (progn
         (check-source source)
-        (or (sb-thread:with-mutex (*compiler-lock* :wait-p nil)
-              (multiple-value-bind (json diagnostics status)
-                  (uiop:run-program '("./web/translate") :input (make-string-input-stream source)
-                                    :output :string :error-output :string :ignore-error-status t)
-                (unless (zerop status)
-                  (fail "Could not translate this CQL. ~A"
-                        (if (and (plusp (length diagnostics)) (not (search "/tmp/" diagnostics)))
-                            diagnostics "Check the syntax or reset the example.")))
-                (let ((entry (make-query source json)))
-                  (sb-thread:with-mutex (*cache-lock*)
-                    (push entry *recent*)
-                    (when (> (length *recent*) 24) (setf *recent* (butlast *recent*))))
-                  entry)))
-            (fail "The translator is busy. Run the query again in a few seconds.")))))
+        (let ((entry (make-query source)))
+          (sb-thread:with-mutex (*cache-lock*)
+            (push entry *recent*)
+            (when (> (length *recent*) 24) (setf *recent* (butlast *recent*))))
+          entry))))
 
-(defun execute-query (ds source)
+(declaim (ftype function person-view))
+
+(defun execute-query (ds source &optional patient)
   (unless (sb-thread:try-semaphore *query-slots*)
     (fail "The console is busy. Try again in a few seconds."))
   (unwind-protect
        (let* ((source (normalize-source source))
               (program (compile-source source))
               (plan (program-plan program))
-              (numbers (eq (getf plan :operation) :observation-count))
+              (numbers (eq (engine:query-result-type plan) :integer))
               (start (get-internal-real-time))
-              (values (with-open-file (db (dataset-file ds) :external-format :utf-8)
-                        (if numbers (engine::observation-counts db nil plan) (engine::cohort db plan))))
+              (values (if patient
+                          (return-from execute-query (person-view ds plan patient))
+                          (engine:execute-query (dataset-database ds) plan)))
               (elapsed (- (get-internal-real-time) start))
               (rows (if numbers
                         (loop for id in (dataset-ids ds) collect (cons id (gethash id values)))

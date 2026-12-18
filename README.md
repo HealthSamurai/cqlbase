@@ -14,6 +14,12 @@ The [5,000-patient run](bench/results/scale.md) also checks an integer result fo
 
 Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. It runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
 
+## Native CQL in Common Lisp
+
+Run `./scripts/build` and use the [CLI](#run-cqlbase) or [ASDF system](#embed-in-sbcl). The CLI, embedded engine and web console compile supported CQL entirely in SBCL. Java, Maven and Node are only needed for independent checks and research tools. The [kernel roadmap](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/58) tracks remaining work.
+
+The lexer and parser read a library, check aliases, definition types and references, then emit ELM in memory. The same resolver handles imported ELM JSON. The native compiler validates **all** definitions. A single unsupported expression rejects the library with a line and column. The supported grammar is intentionally narrow. Use the [clinical](tests/clinical/Clinical.cql) and [count](tests/clinical/Counts.cql) libraries as examples. Unsupported forms include `or`, general lists, functions, ValueSets and arbitrary includes. The maximum source length is 65,536 characters, with at most 4,096 tokens, 128 definitions, 64 levels of nesting and 1,024 expanded nodes per expression.
+
 ## Run the reference test
 
 Run these commands from the repository root. The first run downloads dependencies from Maven Central and npm.
@@ -26,7 +32,7 @@ npm test
 
 We tested this setup on Ubuntu 24.04 x86-64 with JDK 21, Maven 3.8.7, Node.js 24, npm, jq, unzip, and Bash.
 
-The translation script uses CQFramework 3.29.0 and extracts FHIRHelpers 4.0.1 from the matching `quick` package. It writes the Expression Logical Model (ELM) JSON files and the local Java classpath to `build/`.
+This independent translation script uses CQFramework 3.29.0 and extracts FHIRHelpers 4.0.1 from the matching `quick` package. It writes the Expression Logical Model (ELM) JSON files and the local Java classpath to `build/`.
 
 The test builds one FHIR Bundle per patient, runs the query with `cql-execution` and `cql-exec-fhir`, and compares each result with [the expected answers](tests/expected.json). Once the ELM files are ready, you can rerun `npm test` without starting Java.
 
@@ -46,13 +52,14 @@ For a second check, replace `17861-6` with `718-7` in a copy of the CQL library.
 
 ## Run CQLbase
 
-The engine runs on Linux x86-64. In addition to the reference tools above, install SBCL, Yason, Jansson, gzip and GNU coreutils. On Ubuntu 24.04, run `sudo apt-get install sbcl cl-yason libjansson4 gzip coreutils`. From a clean checkout, one command prepares the reference, builds the executable and runs the integration tests.
+The engine runs on Linux x86-64. For the CLI, install SBCL, Yason, Jansson, gzip and GNU coreutils. On Ubuntu 24.04, run `sudo apt-get install sbcl cl-yason libjansson4 gzip coreutils`. If the reference tools are available, run the integration and compiler comparison tests from the repository root.
 
 ```sh
 ./scripts/test-engine
+sbcl --script tests/compare-cql.lisp
 ```
 
-For development after the reference setup, rebuild with `./scripts/build`. The executable and translator dependencies live under `build/`. Run from the repository root.
+For a standalone build, run `./scripts/build`. This writes `build/engine`. Run these commands from the repository root.
 
 ```sh
 ./cqlbase import study.db tests/data
@@ -64,7 +71,7 @@ For development after the reference setup, rebuild with `./scripts/build`. The e
 
 The first two commands each print `{"patients":5,"observations":5,"codings":7,"skippedOtherTypes":0,"conditions":0}`. Each query starts a new process. Results on stdout are `["A","D"]`, `2` and `false`. Diagnostics go to stderr. Unknown patients, missing definitions and unsupported expressions fail with a nonzero exit.
 
-To separate translation from execution, save the ELM. Only translation requires Java. For example, change both the code and the definition without rebuilding or importing again.
+To separate translation from execution, save the ELM. For example, change both the code and the definition without rebuilding or importing again.
 
 ```sh
 sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cql >build/Other.cql
@@ -75,13 +82,13 @@ sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cq
 
 ### Embed in SBCL
 
-The ASDF system exposes prepared queries and read-only database handles. From a checkout after importing `study.db` and preparing the reference ELM, run these forms in SBCL.
+The ASDF system exposes prepared queries and read-only database handles. From a checkout after importing `study.db`, run these forms in SBCL.
 
 ```lisp
 (require :asdf)
 (asdf:load-asd (truename "cqlbase.asd"))
 (asdf:load-system "cqlbase")
-(let ((q (cqlbase:prepare-query "build/Cohort.json" "InInitialPopulation")))
+(let ((q (cqlbase:prepare-query "examples/Cohort.cql" "InInitialPopulation")))
   (cqlbase:with-database (db "study.db")
     (list (cqlbase:query-result-type q)
           (cqlbase:execute-query db q)
@@ -90,7 +97,7 @@ The ASDF system exposes prepared queries and read-only database handles. From a 
 ;; (:BOOLEAN #("A" "D") 2 NIL)
 ```
 
-`prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
+`prepare-query` accepts either a `.cql` or `.json` file. `prepare-cql` accepts CQL text and returns a prepared query plus the ELM document as a second value. `compile-cql` returns just the ELM document. `prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
 
 Opening a database indexes the patient IDs, Observation totals and coding group offsets. A point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The one-shot CLI streams population queries without building the extra indexes.
 

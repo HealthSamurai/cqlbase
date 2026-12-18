@@ -125,14 +125,10 @@
   (if (> (length id) 18)
       (format nil "~A…~A" (subseq id 0 8) (subseq id (- (length id) 4))) id))
 
-(defun person-view (answer id)
-  (let* ((ds (answer-dataset answer))
-         (person (gethash id (dataset-people ds))))
+(defun person-view (ds plan id)
+  (let ((person (gethash id (dataset-people ds))))
     (unless person (fail "Unknown patient."))
-    (let* ((plan (program-plan (compile-source (answer-source answer))))
-           (value (with-open-file (db (dataset-file ds) :external-format :utf-8)
-                    (if (answer-integer-p answer) (engine::observation-counts db id plan)
-                        (engine::evaluate-patient db plan id)))))
+    (let ((value (engine:execute-query (dataset-database ds) plan :patient id)))
       (markup
         (:form :method "dialog" (:h2 (esc (gethash "name" person)))
                (:button :aria-label "Close" (str (icon "x"))))

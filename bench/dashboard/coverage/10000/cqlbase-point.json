@@ -1,0 +1,130 @@
+{
+  "queries": {
+    "original": {
+      "samples_ns": [
+        1307679,
+        3215,
+        2564,
+        2574,
+        2604,
+        2584,
+        2564,
+        2615,
+        2594
+      ],
+      "answer": false
+    },
+    "rare": {
+      "samples_ns": [
+        477950,
+        4506,
+        2363,
+        2264,
+        2233,
+        2273,
+        2243,
+        2243,
+        2264
+      ],
+      "answer": false
+    },
+    "frequent": {
+      "samples_ns": [
+        1376143,
+        3346,
+        2864,
+        2865,
+        2854,
+        2844,
+        2845,
+        2875,
+        2845
+      ],
+      "answer": true
+    },
+    "absent": {
+      "samples_ns": [
+        2844,
+        490,
+        472,
+        511,
+        481,
+        460,
+        441,
+        440,
+        461
+      ],
+      "answer": false
+    },
+    "calcium_date": {
+      "samples_ns": [
+        6400,
+        2554,
+        2564,
+        2574,
+        2564,
+        2555,
+        2575,
+        2574,
+        2564
+      ],
+      "answer": false
+    },
+    "calcium_high": {
+      "samples_ns": [
+        3946,
+        2654,
+        2584,
+        2564,
+        2564,
+        2544,
+        2543,
+        2553,
+        2554
+      ],
+      "answer": false
+    },
+    "weight_date": {
+      "samples_ns": [
+        16685,
+        8403,
+        7611,
+        7653,
+        7631,
+        7761,
+        7652,
+        7671,
+        7632
+      ],
+      "answer": true
+    },
+    "weight_high": {
+      "samples_ns": [
+        26339,
+        11667,
+        10786,
+        10746,
+        10876,
+        10997,
+        10906,
+        10816,
+        10737
+      ],
+      "answer": false
+    }
+  },
+  "files": {
+    "Patient.ndjson": {
+      "rows": 10000,
+      "bytes": 33468260,
+      "sha256": "386b029afda52b6c9a87f52dde2765419e17478097db4a6ad12256496c2a6821"
+    },
+    "Observation.ndjson": {
+      "rows": 3899891,
+      "bytes": 4046327912,
+      "sha256": "b414ff9e6af2dc37bfbc0e8ec379b6c086ff94e19fc89dd43ad5ca490648004d"
+    }
+  },
+  "peak_bytes": 111230976,
+  "version": "e95e609"
+}

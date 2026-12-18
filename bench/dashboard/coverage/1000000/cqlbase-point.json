@@ -1,0 +1,130 @@
+{
+  "queries": {
+    "original": {
+      "samples_ns": [
+        1202951,
+        5538,
+        5008,
+        4988,
+        4987,
+        4978,
+        4978,
+        18288,
+        4958
+      ],
+      "answer": true
+    },
+    "rare": {
+      "samples_ns": [
+        757029,
+        3164,
+        2395,
+        2293,
+        2163,
+        2133,
+        2174,
+        2243,
+        2163
+      ],
+      "answer": false
+    },
+    "frequent": {
+      "samples_ns": [
+        1471826,
+        7942,
+        7752,
+        7831,
+        7792,
+        7691,
+        7781,
+        7892,
+        16836
+      ],
+      "answer": true
+    },
+    "absent": {
+      "samples_ns": [
+        3104,
+        351,
+        341,
+        351,
+        351,
+        351,
+        341,
+        330,
+        331
+      ],
+      "answer": false
+    },
+    "calcium_date": {
+      "samples_ns": [
+        16655,
+        5468,
+        5348,
+        5317,
+        5368,
+        5308,
+        5298,
+        5339,
+        5298
+      ],
+      "answer": false
+    },
+    "calcium_high": {
+      "samples_ns": [
+        7441,
+        5368,
+        5368,
+        5339,
+        5319,
+        5378,
+        7562,
+        5338,
+        5368
+      ],
+      "answer": false
+    },
+    "weight_date": {
+      "samples_ns": [
+        13410,
+        8713,
+        8613,
+        8573,
+        8532,
+        8563,
+        8663,
+        8563,
+        8623
+      ],
+      "answer": true
+    },
+    "weight_high": {
+      "samples_ns": [
+        30025,
+        11607,
+        11418,
+        11338,
+        11488,
+        11377,
+        11307,
+        11317,
+        11398
+      ],
+      "answer": true
+    }
+  },
+  "files": {
+    "Patient.ndjson": {
+      "rows": 1000000,
+      "bytes": 45000000,
+      "sha256": "a0457a14a5362ea3dcb408df45fd148866692abf07662f55e1ef105afa68d0df"
+    },
+    "Observation.ndjson": {
+      "rows": 8910746,
+      "bytes": 2650045419,
+      "sha256": "8cc8bf3ce6e875ecddb214e38acca969d4012f0a4baa0bd95bda177fe13fe750"
+    }
+  },
+  "peak_bytes": 209244160,
+  "version": "e95e609"
+}

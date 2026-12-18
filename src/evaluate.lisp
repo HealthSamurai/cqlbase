@@ -18,9 +18,6 @@
            (:less (< a b)) (:less-equal (<= a b))
            (:greater (> a b)) (:greater-equal (>= a b)))))))
 
-(defun read-source-plan (plan)
-  (if (eq (getf plan :operation) :observation-count) (getf plan :source) plan))
-
 (defun point-read (db plan patient total)
   (let ((count-p (eq (getf plan :operation) :observation-count))
         (group (read-source-plan plan)))
@@ -54,7 +51,7 @@
       (declare (ignore total))
       (gethash id table (if count-p 0 nil)))))
 
-(defun population-function (source expr)
+(defun population-function (source expr scan)
   "Scan each distinct coding descriptor once and reuse it across references."
   (let ((columns (make-hash-table :test 'equal)))
     (labels ((prepare (node)
@@ -62,10 +59,13 @@
                  (case op
                    (:literal (lambda (id total) (declare (ignore id total)) data))
                    (:read
-                    (if (read-source-plan data)
-                        (or (gethash data columns)
-                            (setf (gethash data columns) (group-column source data)))
-                        (lambda (id total) (declare (ignore id)) total)))
+                    (ecase (plan-access scan data)
+                      (:driver (lambda (id total) (declare (ignore id total)) t))
+                      (:patient-table (lambda (id total) (declare (ignore id)) total))
+                      (:patient-seek (lambda (id total) (point-read source data id total)))
+                      (:code-group-scan
+                       (or (gethash data columns)
+                           (setf (gethash data columns) (group-column source data))))))
                    (otherwise
                     (let ((left (prepare (expression-left node)))
                           (right (when (expression-right node) (prepare (expression-right node)))))
@@ -73,30 +73,6 @@
                         (scalar-result op (funcall left id total)
                                        (and right (funcall right id total))))))))))
       (prepare expr))))
-
-(defun check-reads (counts expr)
-  (case (expression-op expr)
-    (:literal nil)
-    (:read
-     (let* ((plan (expression-data expr)) (group (read-source-plan plan)))
-       (when (and (eq (expression-type expr) :integer) (= (totals-version counts) 1))
-         (error "Reimport for per-patient observation counts"))
-       (when group (check-coverage counts group))))
-    (otherwise
-     (check-reads counts (expression-left expr))
-     (when (expression-right expr) (check-reads counts (expression-right expr))))))
-
-(defun selection-plan (expr)
-  "An indexed Boolean selection may omit patients without matching events."
-  (case (expression-op expr)
-    (:read (expression-data expr))
-    (:greater-equal
-     (let ((left (expression-left expr)) (right (expression-right expr)))
-       (when (and (eq :read (expression-op left))
-                  (getf (expression-data left) :source)
-                  (eq :literal (expression-op right))
-                  (typep (expression-data right) '(integer 1 *)))
-         (expression-plan expr))))))
 
 (defun population-value (source query count &optional all-values)
   (let* ((expr (prepared-query-expression query))
@@ -109,15 +85,19 @@
       (when plan
         (return-from population-value
           (if count (cohort-count source plan) (cohort source plan)))))
-    (let ((fn (population-function source expr))
-          (table (when (or all-values (not boolean)) (make-hash-table :test 'equal)))
-          (ids nil) (n 0))
-      (read-header in)
-      (patient-rows in counts
-                    (lambda (id total)
-                      (let ((value (funcall fn id total)))
-                        (cond (table (setf (gethash id table) value))
-                              ((eq value t) (if count (incf n) (push id ids)))))))
+    (let* ((scan (and boolean (not all-values) (database-p source) (choose-scan source expr)))
+           (driver (and scan (scan-plan-driver scan)))
+           (fn (population-function source expr scan))
+           (table (when (or all-values (not boolean)) (make-hash-table :test 'equal)))
+           (ids nil) (n 0))
+      (flet ((emit (id total)
+               (let ((value (funcall fn id total)))
+                 (cond (table (setf (gethash id table) value))
+                       ((eq value t) (if count (incf n) (push id ids)))))))
+        (if driver
+            (map-postings source driver
+                          (lambda (id) (emit id (gethash id (database-patients source)))))
+            (progn (read-header in) (patient-rows in counts #'emit))))
       (cond (table table) (count n) (t (coerce (nreverse ids) 'vector))))))
 
 (defun execute-query (db query &key (patient nil patient-p) count ((:values all-values) nil))

@@ -16,28 +16,37 @@
       (yason:encode (json-scalar result)))
   (terpri))
 
-(defun query (path library definition &rest options)
+(defun query (command path library definition &rest options)
   (let* ((query (prepare-query library definition))
          (point (and (= 2 (length options)) (equal "--patient" (first options))))
          (all-values (equal options '("--values")))
          (count (equal options '("--count"))))
     (unless (or point count all-values (null options))
       (error "Expected --values, --count or --patient Patient/id"))
-    (let ((result
-            (if point
-                (with-database (db path)
-                  (execute-query db query :patient (patient-id (second options))))
-                ;; Stream a one-shot cohort without indexing every patient first.
-                (with-open-file (db (native-path path) :external-format :utf-8)
-                  (population-value db query count all-values)))))
-      (write-result result))))
+    (cond
+      ((equal command "explain")
+       (with-database (db path)
+         (yason:encode (if point
+                           (explain-query db query :patient (patient-id (second options)))
+                           (explain-query db query :count count :values all-values)))
+         (terpri)))
+      (point
+       (with-database (db path)
+         (write-result (execute-query db query :patient (patient-id (second options))))))
+      ((and (not all-values) (eq :and (expression-op (prepared-query-expression query))))
+       ;; A conjunction can use a sparse driver and indexed probes.
+       (with-database (db path)
+         (write-result (execute-query db query :count count))))
+      (t
+       (with-open-file (db (native-path path) :external-format :utf-8)
+         (write-result (population-value db query count all-values)))))))
 
 (defun usage ()
   (error "Usage: cqlbase import|import-full DB FILE_OR_DIR...
        cqlbase inspect|verify|export DB
        cqlbase get DB TYPE/ID
        cqlbase translate LIBRARY.cql
-       cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --values | --patient Patient/id]"))
+       cqlbase query|explain DB LIBRARY.cql|ELM.json DEFINITION [--count | --values | --patient Patient/id]"))
 
 (defun run-command (command args)
   (cond
@@ -46,7 +55,8 @@
     ((and (equal command "translate") (= 1 (length args)))
      (write-line (with-output-to-string (out)
                    (yason:encode (compile-cql (read-source (first args))) out))))
-    ((and (equal command "query") (>= (length args) 3)) (apply #'query args))
+    ((and (member command '("query" "explain") :test #'equal) (>= (length args) 3))
+     (apply #'query command args))
     ((and (equal command "inspect") (= 1 (length args)))
      (with-open-file (db (native-path (first args)) :external-format :utf-8)
        (report-counts (nth-value 1 (read-header db)))))

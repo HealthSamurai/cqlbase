@@ -11,6 +11,7 @@
                (sb-posix:kill (sb-posix:getpid) sb-posix:sigkill)))))
     (cond
       (compact (compact-store path))
+      ((search "SEGMENTS-" boundary) (compact-segments path))
       ((search "VIEWS-" boundary)
        (with-live-database (live path :durable t)
          (materialize-cql live "new" (read-source "tests/clinical/Counts.cql") "CalciumCount")))

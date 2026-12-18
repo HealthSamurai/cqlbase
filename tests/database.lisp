@@ -74,4 +74,10 @@
       (with-database (db copy)
         (assert (execute-query db plan :patient "A"))
         (assert (not (execute-query db plan :patient "B")))
+        (assert (handler-case
+                    (progn (map-count-matches db '(:operation :exists-observation
+                                                   :system "http://loinc.org" :code "17861-6")
+                                               1 nil)
+                           nil)
+                  (error (condition) (search "Reimport" (princ-to-string condition)))))
         (assert (equalp #("A") (execute-query db plan)))))))

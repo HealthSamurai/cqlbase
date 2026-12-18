@@ -255,7 +255,30 @@ Registration saves the CQL, definition, dependency versions, store identity, com
 
 Each successful batch updates in-memory views. Checkpoint explicitly to reduce restart work. Opening a durable live handle recompiles the saved CQL, then uses its stored rows only when the generation, snapshot checksum and dependency versions agree. If data has advanced, including through an independent writer, the engine recomputes all values once against the newest snapshot and saves a fresh checkpoint. It counts true values from those rows. Corrupt catalogs, a different store identity, an earlier source generation or expressions that can no longer run cause an error. Plain `open-store` still reads the underlying data independently.
 
-The entire catalog must fit in 64 MiB of UTF-8 JSON. Only patient-local scalar CQL is supported. Time-dependent functions and mutable terminology are unsupported. The [dependency identifier](src/view-store.lisp) must change with the accepted semantics, FHIR model or terminology implementation. [Resumable subscriptions](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/91) are tracked separately.
+The entire catalog must fit in 64 MiB of UTF-8 JSON. Only patient-local scalar CQL is supported. Time-dependent functions and mutable terminology are unsupported. The [dependency identifier](src/view-store.lisp) must change with the accepted semantics, FHIR model or terminology implementation. The change feed below uses the same identity.
+
+### Subscribe to CQL changes
+
+The embedded API supports pull-based subscriptions to persistent views. Open **Change feed** in the [playground](https://cqlbase.5-222-102-166.sslip.io/) for a read-only replay of a small example. For a live subscription, continue the `views.store` example after removing D’s test.
+
+```lisp
+(cqlbase:with-live-database (live "views.store" :durable t)
+  (multiple-value-bind (rows token count) (cqlbase:subscribe-view live "calcium")
+    (assert (and (= count 1) (gethash "A" rows)))
+    (cqlbase:apply-batch live (list (cqlbase:delete-resource "Observation/a1")
+                                    (cqlbase:delete-resource "Observation/a2")))
+    (multiple-value-bind (page next)
+        (cqlbase:view-changes "views.store" "calcium" token :limit 1)
+      (assert (null (cqlbase:view-changes "views.store" "calcium" next)))
+      (first page))))
+;; (:GENERATION 2 :BEFORE-COUNT 1 :AFTER-COUNT 0
+;;  :CHANGES ((:PATIENT "A" :OPERATION :UPDATE :BEFORE T :AFTER NIL)))
+```
+
+- `subscribe-view` captures the patient map, cursor and Boolean count under one lock. For other types the count is NIL. Save the cursor together with the corresponding consumer state.
+- `view-changes` reads up to 8 committed batches by default. Choose a limit from 1 to 32. Each entry contains an ordered list of changed patients, including inserts and removals. A change to an existing patient's result is an update. A batch that leaves all results unchanged still advances the generation. Store the returned cursor after processing the entire page. Repeating a cursor replays the same retained changes.
+- A live writer stages and syncs each change record before publishing the corresponding data commit. A failed candidate cannot become visible through the cursor. The feed retains 32 generations using 33 slots including the pending write. Each record must fit in 64 MiB. Polling reads whole records under the store lock. Use a smaller page for large batches.
+- Use a durable live handle that has loaded the registered views for every write. Ordinary store writers leave a gap. On `cqlbase:cursor-gap` reopen the live handle and subscribe again. This also applies to an expired cursor or a different store, view or dependency version. A damaged record raises a checksum error. Cursors identify positions and provide no authentication.
 
 ### Supported subset
 

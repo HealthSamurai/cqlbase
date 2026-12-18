@@ -24,7 +24,7 @@ with (public / "licenses.txt").open("w") as out:
         out.write(lib + "\n" + (modules / lib / "LICENSE").read_text() + "\n")
 
 icons = """database book-open panel-left square-terminal users file-code-2 search download
-copy rotate-ccw play chevron-up chevron-down chevron-right chevron-left chevrons-left
+copy rotate-ccw play pause chevron-up chevron-down chevron-right chevron-left chevrons-left
 chevrons-right timer clock-3 circle-help circle-check circle-minus code-xml hash
 stethoscope droplet chart-no-axes-column-increasing clipboard-list test-tube-diagonal
 flask-conical table-2 braces x circle-alert filter arrow-up-right check info menu

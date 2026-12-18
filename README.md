@@ -73,6 +73,29 @@ sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cq
 # ["E"]
 ```
 
+### Embed in SBCL
+
+The ASDF system exposes prepared queries and read-only database handles. From a checkout after importing `study.db` and preparing the reference ELM, run these forms in SBCL.
+
+```lisp
+(require :asdf)
+(asdf:load-asd (truename "cqlbase.asd"))
+(asdf:load-system "cqlbase")
+(let ((q (cqlbase:prepare-query "build/Cohort.json" "InInitialPopulation")))
+  (cqlbase:with-database (db "study.db")
+    (list (cqlbase:query-result-type q)
+          (cqlbase:execute-query db q)
+          (cqlbase:execute-query db q :count t)
+          (cqlbase:execute-query db q :patient "B"))))
+;; (:BOOLEAN #("A" "D") 2 NIL)
+```
+
+`prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
+
+Opening a database indexes the patient IDs, Observation totals and coding group offsets. A point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The one-shot CLI streams population queries without building the extra indexes.
+
+Each handle keeps its file open across atomic replacements. Calls on one handle serialize access to the stream. Use independent handles for concurrent work. Outside `with-database`, pair `open-database` with `close-database`. Closing twice is safe. Subsequent execution signals `cqlbase:database-closed`.
+
 ### Supported subset
 
 - Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped. This is a projection for code queries, without full FHIR validation or resource round trips.

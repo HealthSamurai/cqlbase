@@ -61,14 +61,18 @@
       (let ((position (file-position db)))
         (loop for (start . end) in bounds
               for oracle = (linear-offsets path start end)
-              do (flet ((check (id)
+              do (let ((splits (make-splits start end))
+                       (buffer (make-array +seek-block+ :element-type '(unsigned-byte 8))))
+                   (flet ((check (id)
                           (let ((actual (traced-seek db start end id))
-                                (expected (gethash id oracle)))
-                            (assert (eql expected actual) ()
-                                    "~S in [~D, ~D): expected ~S, got ~S"
-                                    id start end expected actual))))
-                   (mapc #'check probes)
-                   (loop for id being the hash-keys of oracle do (check id))))
+                                (expected (gethash id oracle))
+                                (warm (find-patient-row (sb-sys:fd-stream-fd db)
+                                                        start end id buffer splits)))
+                            (assert (and (eql expected actual) (eql expected warm)) ()
+                                    "~S in [~D, ~D): expected ~S, got ~S cold and ~S warm"
+                                    id start end expected actual warm))))
+                     (mapc #'check probes)
+                     (loop for id being the hash-keys of oracle do (check id)))))
         (assert (= position (file-position db)))))
     bounds))
 

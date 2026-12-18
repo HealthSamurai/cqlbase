@@ -1,4 +1,4 @@
-;; Benchmark adapter for a single Patient search shape on the 1k fixture.
+;; Benchmark adapter for a single Patient search shape on two synthetic fixtures.
 (load "src/load.lisp")
 (asdf:load-system :hunchentoot)
 (asdf:load-system :cl-ppcre)
@@ -22,7 +22,7 @@
   (let ((token (hunchentoot:get-parameter "_has:Observation:subject:code")))
     (unless (and (eq (hunchentoot:request-method*) :get)
                  (equal (hunchentoot:get-parameter "_elements") "id")
-                 (equal (hunchentoot:get-parameter "_count") "1000")
+                 (member (hunchentoot:get-parameter "_count") '("1000" "100000") :test #'equal)
                  (= (length (hunchentoot:get-parameters*)) 3)
                  token (cl-ppcre:scan "\\Ahttp://loinc[.]org\\|[a-z0-9-]{1,32}\\z" token))
       (setf (hunchentoot:return-code*) 400)
@@ -31,7 +31,8 @@
            (source (cl-ppcre:regex-replace "17861-6" *cohort* code))
            (query (cqlbase:prepare-cql source "InInitialPopulation"))
            (ids (cqlbase:execute-query *snapshot* query)))
-      (when (> (length ids) 1000) (error "Only single-page results are supported"))
+      (when (> (length ids) (parse-integer (hunchentoot:get-parameter "_count")))
+        (error "Only single-page results are supported"))
       (setf (hunchentoot:content-type*) "application/fhir+json")
       (response-body ids))))
 

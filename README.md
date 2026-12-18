@@ -12,7 +12,7 @@ The [5,000-patient run](bench/results/scale.md) also checks an integer result fo
 
 ## Interactive console
 
-The [interactive benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) compare CQLbase, its RocksDB adapter, typed DuckDB SQL and FHIR4DS across eight verified scenarios. Select a query, switch populations, inspect peak memory and download samples. The [benchmark guide](bench/dashboard/README.md) explains how to reproduce the runs and why the Blaze HTTP timings are separate.
+The [interactive benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) compare CQLbase, its RocksDB adapter, typed DuckDB SQL and FHIR4DS across eight scenarios on up to one million synthetic patients. Switch datasets, inspect peak memory or download samples. [Aidbox & Blaze](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?mode=search&size=1000&case=original&metric=time) compares complete FHIR searches against a CQLbase benchmark adapter. The [benchmark guide](bench/dashboard/README.md) explains how to reproduce each workload and interpret incomplete runs.
 
 Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. It runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the query plan and ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
 

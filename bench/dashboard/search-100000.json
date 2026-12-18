@@ -1,0 +1,209 @@
+{
+  "files": {
+    "Patient.ndjson": {
+      "rows": 100000,
+      "bytes": 4500000,
+      "sha256": "91e7dd8f4069c359fcc5eda4f6b813a095d2fb42d6eaee4620be682aef0a82fb"
+    },
+    "Observation.ndjson": {
+      "rows": 891768,
+      "bytes": 265211903,
+      "sha256": "a49096a539a02666e95c3762e56f680f52fe443611b15e0cab0b8b6877b2f08a"
+    }
+  },
+  "versions": {
+    "cqlbase": "c1e8a5f",
+    "aidbox": "edge:b77e14a1f0",
+    "blaze": "1.14.0"
+  },
+  "queries": {
+    "original": {
+      "system": "http://loinc.org",
+      "code": "17861-6",
+      "patients": 20000,
+      "ids_sha256": "2119ace9115f5a4735fa4e813cf1eba6bd73fa458c4630fbe29fe53b92577313",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7C17861-6&_elements=id&_count=100000",
+      "pages": {
+        "aidbox": 1,
+        "blaze": 2,
+        "cqlbase": 1
+      },
+      "samples_ns": {
+        "aidbox": [
+          3590663583,
+          3400893083,
+          3131172042,
+          3165246875,
+          3408957792,
+          3262981667,
+          2973041792,
+          3043787583,
+          2970437666
+        ],
+        "blaze": [
+          1773707375,
+          148123792,
+          160951000,
+          148011333,
+          113475125,
+          161011917,
+          126601917,
+          114574291,
+          165168166
+        ],
+        "cqlbase": [
+          51047291,
+          36994291,
+          48821000,
+          36461708,
+          32884000,
+          42074333,
+          38918542,
+          33207000,
+          44901875
+        ]
+      }
+    },
+    "rare": {
+      "system": "http://loinc.org",
+      "code": "2857-1",
+      "patients": 1000,
+      "ids_sha256": "fa6b675865f2f690505821ab323ac0352d81f364498bd5c3964ad0a403314664",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7C2857-1&_elements=id&_count=100000",
+      "pages": {
+        "aidbox": 1,
+        "blaze": 1,
+        "cqlbase": 1
+      },
+      "samples_ns": {
+        "aidbox": [
+          1232188334,
+          1144875917,
+          1114144875,
+          1162034042,
+          1285792583,
+          1124616625,
+          1141839458,
+          1104451333,
+          1155606041
+        ],
+        "blaze": [
+          39703500,
+          5126791,
+          5997667,
+          5257000,
+          4703417,
+          5567625,
+          4273250,
+          4112916,
+          6902583
+        ],
+        "cqlbase": [
+          2995583,
+          2421792,
+          2055334,
+          2366916,
+          2449500,
+          2272708,
+          2235667,
+          2042709,
+          2902750
+        ]
+      }
+    },
+    "frequent": {
+      "system": "http://loinc.org",
+      "code": "29463-7",
+      "patients": 100000,
+      "ids_sha256": "a7f5b892aef0ac0e370a2b3c333d249694067aa6482ed0923362cf814a9f6790",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7C29463-7&_elements=id&_count=100000",
+      "pages": {
+        "aidbox": 1,
+        "blaze": 10,
+        "cqlbase": 1
+      },
+      "samples_ns": {
+        "aidbox": [
+          14502716417,
+          15030577917,
+          14257734709,
+          15256796875,
+          14343845083,
+          14142770667,
+          13513353000,
+          13571206375,
+          13867524500
+        ],
+        "blaze": [
+          4293724334,
+          882101542,
+          826952500,
+          809640167,
+          818439917,
+          796032208,
+          751502708,
+          708833416,
+          863527209
+        ],
+        "cqlbase": [
+          285679292,
+          210066417,
+          219253208,
+          248420209,
+          217242666,
+          221982333,
+          210462000,
+          204238541,
+          210710083
+        ]
+      }
+    },
+    "absent": {
+      "system": "http://loinc.org",
+      "code": "absent-synthetic-control",
+      "patients": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "path": "/Patient?_has%3AObservation%3Asubject%3Acode=http%3A%2F%2Floinc.org%7Cabsent-synthetic-control&_elements=id&_count=100000",
+      "pages": {
+        "aidbox": 1,
+        "blaze": 1,
+        "cqlbase": 1
+      },
+      "samples_ns": {
+        "aidbox": [
+          435739958,
+          428923125,
+          426536125,
+          437677625,
+          452550916,
+          433549417,
+          447585125,
+          433684375,
+          453920292
+        ],
+        "blaze": [
+          3435542,
+          6493000,
+          5342833,
+          2459792,
+          3139959,
+          1926208,
+          2345042,
+          2302458,
+          3506083
+        ],
+        "cqlbase": [
+          4072375,
+          2769917,
+          2927875,
+          3275958,
+          3083167,
+          2419125,
+          2599792,
+          2555708,
+          2486042
+        ]
+      }
+    }
+  }
+}

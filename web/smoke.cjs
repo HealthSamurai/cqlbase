@@ -51,22 +51,30 @@ async function checkBenchmarks(page) {
   assert.equal(await dataset.inputValue(), '1000');
   assert.equal(await page.locator('#cases tr').count(), 4);
   assert.equal(await metric.isVisible(), false);
-  for (const [name, query] of Object.entries(data.search.queries)) {
-    await scenario.selectOption(name);
-    const request = (await page.locator('#cql').textContent()).replace(/\n +/g, '');
-    assert.equal(request, 'GET /fhir' + decodeURIComponent(query.path));
-    for (const [key, runs] of Object.entries(query.samples_ns)) {
-      const expected = runs.slice(2).sort((a,b) => a-b)[3] / 1e6;
-      const shown = parseFloat(await chart.locator('svg.' + key + ' + strong').textContent());
-      assert.ok(Math.abs(shown - expected) < Math.max(0.000051, expected * 0.005), key + ' HTTP ' + name);
+  for (const [size, study] of Object.entries(data.searches)) {
+    await dataset.selectOption(size);
+    for (const [name, query] of Object.entries(study.queries)) {
+      await scenario.selectOption(name);
+      const request = (await page.locator('#cql').textContent()).replace(/\n +/g, '');
+      assert.equal(request, 'GET /fhir' + decodeURIComponent(query.path));
+      assert.equal(await page.locator('#result b').textContent(), query.patients.toLocaleString('en-US'));
+      for (const [key, runs] of Object.entries(query.samples_ns)) {
+        const expected = runs.slice(2).sort((a,b) => a-b)[3] / 1e6;
+        const value = await chart.locator('svg.' + key + ' + strong').textContent();
+        const shown = parseFloat(value.replaceAll(',', ''));
+        assert.ok(Math.abs(shown - expected) < Math.max(0.000051, expected * 0.005), key + ' HTTP ' + name);
+      }
     }
   }
-  await scenario.selectOption('original');
+  await scenario.selectOption('frequent');
   await page.reload();
   await page.locator('#report').waitFor();
+  assert.equal(await dataset.inputValue(), '100000');
+  assert.match(await page.locator('#caption').textContent(), /10 pages/);
   assert.match(await chart.textContent(), /Blaze.+Aidbox/);
   await page.setViewportSize({width:375,height:820});
   assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await scenario.selectOption('original');
   await page.getByRole('button', {name:'Blaze CQL'}).click();
   assert.equal(await dataset.inputValue(), '1000');
   assert.equal(await page.locator('#cases tr').count(), 4);

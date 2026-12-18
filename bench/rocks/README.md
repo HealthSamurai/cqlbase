@@ -1,6 +1,6 @@
 # RocksDB as a storage experiment
 
-**Keep the single file for bulk cohort reads.** Test a direct patient lookup in that file before attributing the point-read gain to RocksDB. Synchronous incremental writes are the strongest reason here to consider a mutable store.
+**Keep the single file for bulk cohort reads.** Test a direct patient lookup in that file before attributing the point-read gain to RocksDB. Synchronous incremental writes are the strongest reason here to consider a mutable store. The [latest comparison](#shared-byte-evaluator) uses the same event evaluator on both paths. The original measurements below show how the adapter affected the results.
 
 This probe uses [revision 388f635](https://github.com/HealthSamurai/hackathon2026-cqlbase/commit/388f635) with the engine from `6722d5c`. It changes no CLI commands or production dependencies. Both readers start with the same v2 snapshot from the [5,000-patient Synthea export](../results/scale.md) and CQFramework ELM. The experiment retains the existing sorted code index, patient counts and event rows. The [adapter](store.lisp) copies each run of rows for one patient into a single value. Its key is the directory prefix (resource type, system, code), a tab and the patient ID. A separate P key holds each patient’s Observation count. The adapter uses the existing ELM resolver and same-event predicate evaluator. Only the eight measured Observation predicates are supported.
 
@@ -70,3 +70,35 @@ scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
 Both ID arrays matched exactly. Each inserted row matched its expected bytes after UTF-8 decoding. These trials cover a process crash after a successful sync write, plus an unwritten control. They do not simulate power loss, a torn write, failure during a batch, concurrent commits, or recovery of the regular CQLbase file.
 
 The [rerun at aa703ea](recheck/samples.csv) checked the original 433 observations again with the [new event evaluator](../resident/filters.md#reading-only-the-requested-event-fields). All result digests and point answers agreed. Its [worker totals](recheck/workers.csv) include a peak RSS of 84.13 MiB for the file and 125.49 MiB for Snappy. The median for all 31 sync writes was 0.314 ms. The file now reads bytes directly. This initial RocksDB adapter still decodes each run as text and converts each filtered row back to bytes, so this rerun also measures a conversion cost outside the storage engine.
+
+## Shared byte evaluator
+
+The [third run](bytes/samples.csv) at `3ad7d87` uses the same `event-test-at` for both stores. The adapter copies each borrowed value once into a Lisp byte vector. A point query without predicates only checks key presence, so it skips the extra UTF-8 conversion of the posting. RocksDB still returns the value. The original data, typed ELM plans, snapshot layout, query order and timing protocol are unchanged.
+
+| Query | File ms | RocksDB Snappy ms | RocksDB uncompressed ms |
+| --- | ---: | ---: | ---: |
+| 17861-6 | 0.781 | 0.690 | 0.782 |
+| Rare 2857-1 | 0.072 | 0.055 | 0.066 |
+| Frequent 29463-7 | 2.227 | 3.881 | 4.160 |
+| Absent code | 0.091 | 0.067 | 0.062 |
+| Calcium in 2025 | 6.379 | 5.326 | 5.084 |
+| Calcium in 2025 ≥ 10 mg/dL | 10.585 | 9.790 | 9.871 |
+| Weight in 2025 | 22.188 | 22.457 | 21.908 |
+| Weight in 2025 ≥ 90 kg | 42.574 | 43.158 | 44.721 |
+| Repeated point hit | 0.5302 | 0.0039 | 0.0040 |
+| Repeated point miss | 0.0507 | 0.0040 | 0.0040 |
+
+After removing the adapter conversion, the weight threshold probe with Snappy fell from 139.64 to 43.16 ms, close to the file. The file still wins the most frequent code scan. The large difference for a single repeated patient still includes the cost of constructing a population in the file evaluator. An indexed file reader and a randomized mix of patients would give a better test of the underlying storage costs.
+
+The [complete worker](bytes/workers.csv) used 84.13 MiB peak RSS with the file, 115.97 MiB with Snappy and 116.50 MiB without compression. Database sizes were 338.98, 97.59 and 353.09 MB. Median time across all 31 sync batches was 0.389 ms. All four process recovery trials passed again.
+
+Repeat the same runner and recovery commands from this checkout. Outside the timers, the [point check](points.lisp) compares every patient on each of the eight plans with file cohorts verified against source data. Both mappings passed all 40,000 answers each, including patients who did not qualify.
+
+```bash
+for backend in rocks raw; do
+  scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
+    sbcl --script bench/rocks/points.lisp "$out/clinical.db" "$out/rocks/$backend.db" \
+    "$out/paired"/{original,rare,frequent,absent}.json \
+    "$out/filtered"/{calcium_date,calcium_high,weight_date,weight_high}.json
+done
+```

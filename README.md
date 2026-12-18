@@ -118,7 +118,7 @@ See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment
 
 ## Research results
 
-The [RocksDB experiment](bench/rocks/README.md) measured the space used by compressed and uncompressed patient groups, point reads and small synchronous writes. The regular CLI still uses a single snapshot file.
+The [RocksDB experiment](bench/rocks/README.md#shared-byte-evaluator) measured the space used by compressed and uncompressed patient groups, point reads and small synchronous writes. The regular CLI still uses a single snapshot file.
 
 In the [clinical benchmark on 5,000 patients](bench/resident/filters.md#reading-only-the-requested-event-fields), evaluating only the requested fields cut prepared date and quantity query times by 17–21× compared with the earlier reader. Direct typed DuckDB SQL remained faster on these filters.
 

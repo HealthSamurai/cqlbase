@@ -73,10 +73,16 @@ def bundle():
         size = path.stem
         if report["files"]["Patient.ndjson"]["rows"] != int(size):
             raise ValueError(f"Wrong population for {size}")
-        if size in ("1000", "5000"):
+        if size in ("1000", "5000", "10000"):
             manifest = json.loads((BENCH / f"synthea/{size}.json").read_text())
             if report["files"] != manifest["files"]:
                 raise ValueError(f"Unexpected Synthea files for {size}")
+            for name in CASES[:4]:
+                for key, expected in manifest["queries"][name].items():
+                    if report["queries"][name][key] != expected:
+                        raise ValueError(f"Different {name} cohort for {size}")
         cohorts[size] = report
+    if len({r["cpu"] for r in cohorts.values()}) != 1:
+        raise ValueError("Population runs used different CPUs")
     return dict(cohorts=cohorts, point_ns=point_samples(cohorts["5000"]),
                 blaze=service_samples(cohorts["1000"]))

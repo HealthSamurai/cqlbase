@@ -1,0 +1,27 @@
+;; Count pread requests separately from timing. Use the same patients as mixed.lisp.
+(load "src/load.lisp")
+(in-package #:cqlbase)
+
+(destructuring-bind (path cases) (cdr sb-ext:*posix-argv*)
+  (let* ((dir (uiop:ensure-directory-pathname cases))
+         (ids (with-open-file (in (merge-pathnames "answers.tsv" dir))
+                (coerce (loop for line = (read-line in nil) while line
+                              collect (subseq line 0 (position #\Tab line))) 'vector))))
+    (assert (= 5000 (length ids)))
+    (format t "query,patients,reads,requested_bytes~%")
+    (with-database (db path)
+      (dolist (name '("original" "frequent" "weight_date" "weight_high"))
+        (let ((q (prepare-query (merge-pathnames (concatenate 'string name ".cql") dir)
+                                "InInitialPopulation"))
+              (reads 0) (bytes 0))
+          (flet ((scan ()
+                   (dotimes (j (length ids))
+                     (execute-query db q :patient (aref ids (mod (* 397 j) (length ids)))))))
+            (scan)
+            (sb-int:encapsulate 'read-block-at 'io-sample
+              (lambda (fn fd buf size offset)
+                (incf reads)
+                (incf bytes size)
+                (funcall fn fd buf size offset)))
+            (unwind-protect (scan) (sb-int:unencapsulate 'read-block-at 'io-sample))
+            (format t "~A,~D,~D,~D~%" name (length ids) reads bytes)))))))

@@ -124,8 +124,31 @@ async function main() {
     succeed(["import", temp(name), ...inputs]);
     return temp(name);
   });
+  // No shell, Java, gzip or sort can resolve through PATH in the native process.
+  const native = (...args) => {
+    const result = spawnSync(repo("build/engine"), args, {
+      cwd: root, env: {...withoutJava, PATH: temp("empty")}, encoding: "utf8", timeout: 120_000
+    });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const full = temp("full.db");
+  const imported = native("import-full", full, temp("mixed"));
+  assert.equal(native("inspect", full), imported);
+  native("import-full", temp("plain.db"), temp("plain"));
+  assert.deepEqual(fs.readFileSync(full), fs.readFileSync(temp("plain.db")));
+  assert.deepEqual(JSON.parse(native("translate", cohort)).library.identifier.id, "Cohort");
   for (const name of ["plain", "mixed"]) fs.rmSync(temp(name), {recursive: true});
 
+  assert.deepEqual(JSON.parse(native("query", full, cohort, original.definition)), ["A", "D"]);
+  assert.deepEqual(JSON.parse(native("verify", full)), {verifiedResources: 10});
+  assert.equal(native("get", full, "Observation/a1"), observationData.toString().split("\n")[0] + "\n");
+  assert.equal(native("export", full), Buffer.concat([observationData, patientData]).toString());
+  fail(["get", full, "Observation/absent"], /Unknown resource/);
+  for (const cmd of [["get", "Patient/A"], ["export"], ["verify"]])
+    fail([cmd[0], databases[0], ...cmd.slice(1)], /import-full/);
+  checkAnswers(full, original);
   for (const db of databases)
     for (const library of [original, variant]) checkAnswers(db, library);
   assert.ok(!fs.existsSync(javaCalls), "Saved ELM must run without Java");

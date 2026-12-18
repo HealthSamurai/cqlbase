@@ -123,6 +123,10 @@
           (when new (project new 1)))))
     (merge-group-edits overlay edits pending)
     (update-patients base candidate patients references)
+    ;; Reuse the list across retained-resource reads on this candidate.
+    (setf (overlay-deleted-patients overlay)
+          (loop for id being the hash-keys of (overlay-patients overlay) using (hash-value total)
+                unless total collect id))
     (let ((data (sb-ext:string-to-octets (get-output-stream-string out) :external-format :utf-8)))
       (incf (overlay-bytes overlay) (+ +frame-size+ (length data)))
       (values candidate data))))

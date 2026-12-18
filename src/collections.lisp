@@ -29,21 +29,93 @@
   (when (eq :resources (expression-op expr))
     (bound-definition-types (expression-data expr))))
 
+(defun resource-owner (item types)
+  "The patient ID of a decoded resource, or :GLOBAL for shared Medication data."
+  (if (equal "Medication" (j item "resourceType")) :global (resource-patient item types)))
+
+(defun add-patient-link (db links key json)
+  "Append the next row of one type. Defer errors that an edit may still correct."
+  (let* ((type (subseq key 0 (position #\/ key)))
+         (owner (handler-case (resource-owner (parse-document json :exact-decimals t) (list type))
+                  ;; These report the state of the process, not of the record.
+                  ((and error (not sb-ext:timeout) (not storage-condition)) () :unclassified)))
+         (id (if (stringp owner) (coerce owner 'simple-base-string) owner))
+         (heads (type-links-heads links)) (last (gethash id heads 0)))
+    (when (and (zerop last) (not (keywordp id)) (not (nth-value 1 (gethash id (database-patients db)))))
+      (push id (type-links-orphans links)))
+    (vector-push-extend last (type-links-previous links))
+    (setf (gethash id heads) (length (type-links-previous links)))))
+
+(defun patient-links (db types)
+  "Links for TYPES, from one verified base scan for all that are missing."
+  (let* ((index (database-patient-index db)) (table (patient-index-types index)))
+    (sb-thread:with-mutex ((patient-index-lock index))
+      (let ((missing (remove-if (lambda (type) (gethash type table)) types))
+            (built nil) (ordinal 0))
+        (when missing
+          (map-base-originals db
+            (lambda (key json)
+              (let ((type (find (subseq key 0 (position #\/ key)) missing :test #'equal)))
+                (when type
+                  (unless (equal type (car (first built)))
+                    (push (cons type (make-type-links :first ordinal)) built))
+                  (add-patient-link db (cdr (first built)) key json)))
+              (incf ordinal)))
+          ;; An error or timeout above leaves no partial entry behind.
+          (dolist (type missing)
+            (setf (gethash type table)
+                  (or (cdr (assoc type built :test #'equal)) (make-type-links))))))
+      (mapcar (lambda (type) (gethash type table)) types))))
+
+(defun patient-ordinals (db types patient)
+  "Base rows that can affect PATIENT's result or fail the query, in key order."
+  (let ((ordinals nil)
+        (deleted (when (database-overlay db) (overlay-deleted-patients (database-overlay db)))))
+    (dolist (links (patient-links db types))
+      (flet ((collect (id)
+               (loop for row = (gethash id (type-links-heads links) 0)
+                       then (aref (type-links-previous links) (1- row))
+                     until (zerop row)
+                     do (push (+ (type-links-first links) row -1) ordinals))))
+        (mapc #'collect (list patient :global :unclassified))
+        (mapc #'collect deleted)
+        (dolist (id (type-links-orphans links))
+          (unless (nth-value 1 (patient-total db id)) (collect id)))))
+    ;; A deleted patient can also be an orphan. Deduplicate after sorting
+    ;; so a patient with thousands of events does not require a quadratic pass.
+    (loop for (row next) on (sort ordinals #'<) unless (eql row next) collect row)))
+
+(defun map-patient-originals (db types patient function)
+  "Like MAP-ORIGINALS, but omit valid base rows of TYPES that belong to other patients."
+  (destructuring-bind (index count start end) (require-originals db)
+    (flet ((scan (emit)
+             (dolist (ordinal (patient-ordinals db types patient))
+               ;; Building the index checked the key against this JSON. Both
+               ;; checksums are checked again here.
+               (multiple-value-bind (key json)
+                   (resource-at (database-stream db) index count start end ordinal)
+                 (funcall emit key json)))))
+      (if (database-overlay db)
+          (merge-edits (overlay-records (database-overlay db)) #'scan function)
+          (scan function)))))
+
 (defun group-resources (db expr &optional patient charge)
   ;; Preserve key order on overlays as well as immutable files. A point
   ;; evaluation retains only one person's data even for a large base.
   (let ((groups (make-hash-table :test 'equal))
         (types (expression-resource-types expr)))
-    (map-originals db
-      (lambda (key json)
-        (when (member (subseq key 0 (position #\/ key)) types :test #'equal)
-          (let* ((item (parse-document json :exact-decimals t))
-                 (id (if (equal "Medication" (j item "resourceType")) :global (resource-patient item types))))
-            (unless (or (eq id :global) (nth-value 1 (patient-total db id)))
-              (error "Unresolved patient ~S for ~A" id key))
-            (when (or (eq id :global) (not patient) (equal id patient))
-              (when charge (funcall charge item))
-              (push item (gethash id groups)))))))
+    (flet ((add (key json)
+             (when (member (subseq key 0 (position #\/ key)) types :test #'equal)
+               (let* ((item (parse-document json :exact-decimals t))
+                      (id (resource-owner item types)))
+                 (unless (or (eq id :global) (nth-value 1 (patient-total db id)))
+                   (error "Unresolved patient ~S for ~A" id key))
+                 (when (or (eq id :global) (not patient) (equal id patient))
+                   (when charge (funcall charge item))
+                   (push item (gethash id groups)))))))
+      (if patient
+          (map-patient-originals db types patient #'add)
+          (map-originals db #'add)))
     (maphash (lambda (key rows) (setf (gethash key groups) (coerce (nreverse rows) 'vector))) groups)
     groups))
 

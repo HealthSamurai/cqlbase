@@ -39,7 +39,8 @@
       (close (database-stream db))
       (setf (database-stream db) nil (database-seek-buffer db) nil)
       ;; A live successor can share the immutable base catalog.
-      (setf (database-patients db) nil (database-groups db) nil (database-overlay db) nil)))
+      (setf (database-patients db) nil (database-groups db) nil (database-overlay db) nil
+            (database-patient-index db) nil)))
   t)
 
 (defmacro with-database ((name path) &body body)

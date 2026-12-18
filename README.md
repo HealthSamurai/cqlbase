@@ -10,6 +10,10 @@ The [first paired benchmark](bench/results/README.md) compares CQLbase and FHIR4
 
 The [5,000-patient run](bench/results/scale.md) also checks an integer result for every patient on a newer engine build. Separate runs cover [memory limits](bench/results/limits.md) and [clinical filters](bench/results/clinical.md). Each report identifies the exact engine revision tested.
 
+## Interactive console
+
+Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. It runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
+
 ## Run the reference test
 
 Run these commands from the repository root. The first run downloads dependencies from Maven Central and npm.

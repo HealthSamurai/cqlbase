@@ -1,0 +1,75 @@
+(in-package #:playground)
+
+(defclass console (ht:acceptor) ())
+
+(defun param (name &optional (default ""))
+  (or (ht:post-parameter name) default))
+
+(defun console-request (path)
+  (let* ((ds (find-dataset (param "dataset")))
+         (result (execute-query ds (param "source"))))
+    (cond
+      ((equal path "/query") (render-results result))
+      ((equal path "/patient") (person-view result (param "patient")))
+      (t
+       (let* ((filter (param "search"))
+              (rows (visible-rows result (equal "all" (param "scope"))
+                                  (subseq filter 0 (min 100 (length filter))))))
+         (if (equal path "/export")
+             (progn
+               (setf (ht:content-type*) "text/csv; charset=utf-8"
+                     (ht:header-out "Content-Disposition") "attachment; filename=cqlbase.csv")
+               (export-csv rows))
+             (render-rows result rows
+                          (if (cl-ppcre:scan "^[0-9]{1,4}$" (param "page"))
+                              (parse-integer (param "page")) 1))))))))
+
+(defun bad-query (message)
+  (when (ht:header-in* "HX-Request")
+    (setf (ht:header-out "HX-Retarget") "#results"
+          (ht:header-out "HX-Reswap") "outerHTML"))
+  (render-error message))
+
+(defmethod ht:acceptor-dispatch-request ((server console) request)
+  (declare (ignore request))
+  (setf (ht:content-type*) "text/html; charset=utf-8"
+        (ht:header-out "Cache-Control") "no-store")
+  (handler-case
+      (let ((path (ht:script-name*)) (method (ht:request-method*)))
+        (cond
+          ((and (member method '(:get :head)) (equal path "/"))
+           (let* ((example (find-example (ht:get-parameter "example")))
+                  (dataset (find-dataset (or (ht:get-parameter "dataset")
+                                             (if (fifth example) "clinical"
+                                                 (dataset-id (first *datasets*)))))))
+             (render-page dataset example)))
+          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export") :test #'equal))
+           (cond
+             ((not (equal (first (uiop:split-string (or (ht:header-in* "Content-Type") "")
+                                                     :separator ";"))
+                          "application/x-www-form-urlencoded"))
+              (setf (ht:return-code*) 415) "Expected a form")
+             ((or (not (ht:header-in* "Content-Length"))
+                  (> (parse-integer (ht:header-in* "Content-Length")) 16384))
+              (setf (ht:return-code*) 413) "Request too large")
+             ((and (ht:header-in* "Sec-Fetch-Site")
+                   (not (member (ht:header-in* "Sec-Fetch-Site") '("same-origin" "none") :test #'equal)))
+              (setf (ht:return-code*) 403) "Expected a same-origin request")
+             (t (console-request path))))
+          (t (setf (ht:return-code*) 404) "Not found")))
+    (query-error (e) (bad-query (princ-to-string e)))
+    (engine::elm-error (e) (bad-query (engine::elm-error-message e)))
+    (error (e)
+      (bad-query (if (search "No Condition coverage" (princ-to-string e))
+                     "This snapshot has no Condition coverage. Select Clinical cases to query diagnoses."
+                     "The engine could not evaluate this query. Check the supported expressions in the guide.")))))
+
+(defun start ()
+  (setf ht:*show-lisp-errors-p* nil ht:*show-lisp-backtraces-p* nil)
+  (ht:start (make-instance 'console :address "127.0.0.1" :port 8791
+                           :document-root nil :access-log-destination nil :message-log-destination nil
+                           :read-timeout 10 :write-timeout 10
+                           :taskmaster (make-instance 'ht:one-thread-per-connection-taskmaster
+                                                       :max-thread-count 16 :max-accept-count 24)))
+  (format t "CQL console ready on loopback.~%")
+  (loop (sleep 3600)))

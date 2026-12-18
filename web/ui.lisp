@@ -29,9 +29,9 @@
                       :aria-current (when (equal key selection) "page")
                       :title (when clinical "Use the 12-patient clinical dataset")
                     (str (icon pic)) (esc title)))))
-       (:button :type "button" :class "open-feed" :hx-get "/?replay=0" :hx-target "#replay-content"
-        (str (icon "activity")) "Change feed" (:span "Demo"))
-       (:a :class "bench-link" :href "/assets/benchmarks.html"
+       (:a :class "page-link" :href "/?replay=3" :target "_blank" :rel "noopener" :title "Open in a new tab"
+        (str (icon "activity")) "Change feed" (str (icon "arrow-up-right")))
+       (:a :class "page-link" :href "/assets/benchmarks.html"
         (str (icon "chart-no-axes-column-increasing")) "Benchmarks" (str (icon "chevron-right")))
        (:div :class "dataset"
          (:div :class "section-title" "Dataset")
@@ -243,22 +243,26 @@
            (:div :class "error" (str (icon "circle-alert"))
              (:div (:h3 "Query failed") (:p (esc reason)))))))
 
+(defun page-head (title)
+  (markup
+    (:head
+     (:meta :charset "utf-8")
+     (:meta :name "viewport" :content "width=device-width, initial-scale=1")
+     (:meta :name "htmx-config" :content "{\"allowEval\":false,\"allowScriptTags\":false,\"includeIndicatorStyles\":false,\"historyCacheSize\":0}")
+     (:title (esc title) " · CQLbase")
+     (:link :rel "icon" :href "/assets/mark.svg")
+     (:link :rel "stylesheet" :href "/assets/tokens.css")
+     (:link :rel "stylesheet" :href "/assets/console.css")
+     (:script :src "/assets/htmx.min.js" :defer t "")
+     (:script :src "/assets/console.js" :defer t ""))))
+
 (defun render-page (ds example)
   (let* ((key (first example))
          (source (program-source (cdr (assoc key *templates* :test #'equal)))))
     (markup
      "<!DOCTYPE html>"
      (:html :lang "en"
-      (:head
-        (:meta :charset "utf-8")
-        (:meta :name "viewport" :content "width=device-width, initial-scale=1")
-        (:meta :name "htmx-config" :content "{\"allowEval\":false,\"allowScriptTags\":false,\"includeIndicatorStyles\":false,\"historyCacheSize\":0}")
-        (:title "CQL Console · CQLbase")
-        (:link :rel "icon" :href "/assets/mark.svg")
-        (:link :rel "stylesheet" :href "/assets/tokens.css")
-        (:link :rel "stylesheet" :href "/assets/console.css")
-        (:script :src "/assets/htmx.min.js" :defer t "")
-        (:script :src "/assets/console.js" :defer t ""))
+      (str (page-head "CQL Console"))
       (:body
        (str (topbar ds key))
        (:div :class "workspace"
@@ -268,9 +272,5 @@
                        (query-error (e) (render-error (princ-to-string e)))
                        (error () (render-error "This example requires the Clinical cases dataset."))))))
        (str (guide))
-       (:dialog :id "replay" :aria-labelledby "feed-title"
-        (:form :method "dialog" (:h2 :id "feed-title" "CQL change feed")
-         (:button :aria-label "Close replay" (str (icon "x"))))
-        (:div :id "replay-content" :aria-live "polite" ""))
        (:dialog :id "person" (:div :id "person-content" ""))
        (:div :role "status" :id "toast" :hidden t ""))))))

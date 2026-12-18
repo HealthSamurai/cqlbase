@@ -70,7 +70,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--input", type=Path, required=True, help="Patient, Observation and optional Condition NDJSON")
     parser.add_argument("--build", required=True)
-    parser.add_argument("--stage", choices=["import", "translate", "first", "changed", "repeat", "total"], required=True)
+    parser.add_argument("--stage", choices=["import", "translate", "first", "changed", "repeat", "total", "resident"], required=True)
     parser.add_argument("--mode", choices=["load", "sql", "elm", "ids", "count", "patient"], required=True)
     parser.add_argument("--query", required=True, help="query parameters or 'none' for imports")
     parser.add_argument("--threads", type=int, required=True)

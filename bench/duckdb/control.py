@@ -31,13 +31,16 @@ def project(conn, directory):
     return dict(patients=patients, observations=observations, codings=codings)
 
 
+MATCH_SQL = """
+    SELECT DISTINCT p.id FROM patients p
+    JOIN codes c ON c.patient_ref = 'Patient/' || p.id
+    WHERE c.system_uri = ? AND c.code = ?
+    ORDER BY p.id
+"""
+
+
 def matches(conn, code):
-    rows = conn.execute("""
-        SELECT DISTINCT p.id FROM patients p
-        JOIN codes c ON c.patient_ref = 'Patient/' || p.id
-        WHERE c.system_uri = ? AND c.code = ?
-        ORDER BY p.id
-    """, ["http://loinc.org", code]).fetchall()
+    rows = conn.execute(MATCH_SQL, ["http://loinc.org", code]).fetchall()
     return [key for key, in rows]
 
 

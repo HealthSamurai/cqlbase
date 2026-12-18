@@ -1,114 +1,245 @@
-#!/usr/bin/env python3
-"""Build the playground snapshots, patient metadata and translated examples."""
-import argparse
-import hashlib
-import json
-import os
-import subprocess
-import sys
-import tempfile
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+#!/usr/bin/env -S sbcl --script
+;;; Build the playground snapshots, patient metadata and translated examples.
 
-ROOT = Path(__file__).resolve().parent.parent
-CQLBASE = str(ROOT / "cqlbase")
-CHECKSUMS = ROOT / "bench/synthea/1000.json"
+(require :asdf)
+(require :sb-posix)
+(asdf:load-system :yason)
+;; Only the JSON and NDJSON readers are needed. Snapshots and ELM come from the built CLI.
+(dolist (name '("package" "octets" "json" "import"))
+  (load (merge-pathnames (format nil "../src/~A.lisp" name) *load-truename*)))
 
+(defpackage #:prepare
+  (:use #:cl)
+  (:local-nicknames (#:engine #:cqlbase)))
+(in-package #:prepare)
 
-def run(*command, **options):
-    return subprocess.run([str(part) for part in command], cwd=ROOT, check=True, **options)
+(defun file (path) (sb-ext:parse-native-namestring path))
+(defun join (&rest parts) (apply #'concatenate 'string parts))
 
+;; File names stay native strings, so characters such as * and [ have no special meaning.
+(defparameter *root*
+  (sb-ext:native-namestring (truename (merge-pathnames "../" (uiop:pathname-directory-pathname *load-truename*)))))
+(defparameter *checksums* "bench/synthea/1000.json")
+(defparameter *usage* "usage: prepare [-h] OUTPUT_DIR [SYNTHEA_INPUT_DIR]")
 
-def verify(source):
-    """Compare every input file with the recorded size and SHA-256."""
-    paths = []
-    for name, wanted in json.loads(CHECKSUMS.read_text())["files"].items():
-        path = source / name
-        with path.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if path.stat().st_size != wanted["bytes"] or digest != wanted["sha256"]:
-            raise ValueError(f"{path} does not match {CHECKSUMS.relative_to(ROOT)}")
-        paths.append(path)
-    return paths
+(defun run (command &key input (output t))
+  "Run COMMAND from the repository root. Stop it if this process is interrupted."
+  (let ((process (sb-ext:run-program (first command) (rest command) :search t :wait nil
+                                     :directory (file *root*) :input input :output output :error t)))
+    (unwind-protect (sb-ext:process-wait process)
+      (when (sb-ext:process-alive-p process) (sb-ext:process-kill process sb-posix:sigterm)))
+    (unless (and (eq :exited (sb-ext:process-status process))
+                 (zerop (sb-ext:process-exit-code process)))
+      (error "~{~A~^ ~} failed with status ~D" command (sb-ext:process-exit-code process)))))
 
+(defun cqlbase (&rest arguments) (cons (join *root* "cqlbase") arguments))
 
-def display_name(patient):
-    name = patient["name"][0]
-    return " ".join([*name.get("given", []), name["family"]])
+(defun run-to-file (path command)
+  (with-open-file (output (file path) :direction :output :if-exists :error)
+    (run command :output output)))
 
+(defun files (directory type)
+  "Sorted paths of the visible files with the extension TYPE."
+  (sort (loop for path in (directory (merge-pathnames (make-pathname :name :wild :type type)
+                                                      (file (join *root* directory "/")))
+                                     :resolve-symlinks nil)
+              unless (uiop:string-prefix-p "." (file-namestring path))
+                collect (sb-ext:native-namestring path))
+        #'string<))
 
-def metadata(paths, name_of):
-    """Return only the fields shown in the playground, keyed by patient ID."""
-    patients, counts = {}, {"Observation": {}, "Condition": {}}
-    for path in paths:
-        with path.open(encoding="utf-8") as lines:
-            for line in lines:
-                resource = json.loads(line)
-                kind = resource["resourceType"]
-                if kind == "Patient":
-                    patients[resource["id"]] = resource
-                elif kind in counts:
-                    key = resource["subject"]["reference"].removeprefix("Patient/")
-                    counts[kind][key] = counts[kind].get(key, 0) + 1
-    return {key: {"name": name_of(patient),
-                  "birthDate": patient.get("birthDate", ""),
-                  "gender": patient.get("gender", ""),
-                  "observations": counts["Observation"].get(key, 0),
-                  "conditions": counts["Condition"].get(key, 0)}
-            for key, patient in sorted(patients.items())}
+;;; JSON output in the layout of the published label files
 
+(defun write-text (text out)
+  (write-char #\" out)
+  (loop for char across text
+        for short = (position char '(#\" #\\ #\Newline #\Return #\Tab #\Backspace #\Page))
+        do (cond (short (write-char #\\ out) (write-char (char "\"\\nrtbf" short) out))
+                 ((< (char-code char) 32) (format out "\\u~(~4,'0X~)" (char-code char)))
+                 (t (write-char char out))))
+  (write-char #\" out))
 
-def dataset(work, name, paths, name_of):
-    """Import one snapshot and check the metadata totals against it."""
-    database = work / f"{name}.db"
-    totals = json.loads(run(CQLBASE, "import", database, *paths, stdout=subprocess.PIPE).stdout)
-    people = metadata(paths, name_of)
-    summed = {"patients": len(people),
-              "observations": sum(row["observations"] for row in people.values()),
-              "conditions": sum(row["conditions"] for row in people.values())}
-    if any(totals[key] != value for key, value in summed.items()):
-        raise ValueError(f"{name}: metadata {summed} does not match snapshot {totals}")
-    (work / f"{name}.json").write_text(json.dumps(people, ensure_ascii=False, indent=1) + "\n",
-                                       encoding="utf-8")
-    print(f"{name}: {json.dumps(totals)}", file=sys.stderr)
+(defun write-json (value out &optional indent)
+  "Write an integer, a string or a nonempty alist. INDENT is the depth of the closing brace."
+  (flet ((new-line (depth) (terpri out) (loop repeat depth do (write-char #\Space out))))
+    (etypecase value
+      (integer (format out "~D" value))
+      (string (write-text value out))
+      (cons (write-char #\{ out)
+            (loop for ((name . member) . more) on value
+                  do (when indent (new-line (1+ indent)))
+                     (write-text name out)
+                     (write-string ": " out)
+                     (write-json member out (and indent (1+ indent)))
+                     (when more (write-string (if indent "," ", ") out)))
+            (when indent (new-line indent))
+            (write-char #\} out)))))
 
+;;; Datasets
 
-def translate(work, source):
-    with (work / f"{source.stem}.json").open("wb") as output:
-        run(CQLBASE, "translate", source, stdout=output)
+(defun verify (source)
+  "Compare every input file with the recorded size and SHA-256. Return the paths."
+  (loop for (name . wanted) in (engine::field (engine::parse-json
+                                               (uiop:read-file-string (file (join *root* *checksums*))))
+                                              "files")
+        for path = (join source "/" name)
+        do (with-open-file (stream (file path) :element-type '(unsigned-byte 8))
+             (let ((digest (with-output-to-string (out)
+                             (run '("sha256sum") :input stream :output out))))
+               (unless (and (= (file-length stream) (engine::field wanted "bytes"))
+                            (uiop:string-prefix-p (join (engine::field wanted "sha256") " ") digest))
+                 (error "~A does not match ~A" path *checksums*))))
+        collect path))
 
+(defun label (patient) (join "Patient " (engine::string-field patient "id")))
 
-def build(output, synthea):
-    paths = verify(synthea) if synthea else None
-    output.mkdir(parents=True, exist_ok=True)
-    # Nothing is published until every step has succeeded.
-    with tempfile.TemporaryDirectory(prefix=".prepare.", dir=output) as scratch:
-        inputs, work = Path(scratch, "input"), Path(scratch, "output")
-        inputs.mkdir()
-        work.mkdir()
-        label = lambda patient: f"Patient {patient['id']}"
-        dataset(work, "fixture", sorted((ROOT / "tests/data").glob("[!.]*.ndjson")), label)
-        clinical = inputs / "clinical.ndjson"
-        with clinical.open("wb") as stream:
-            run("node", "tests/clinical/fixture.cjs", stdout=stream)
-        dataset(work, "clinical", [clinical], label)
-        if paths:
-            dataset(work, "synthea", paths, display_name)
-        with ThreadPoolExecutor(2) as pool:
-            list(pool.map(lambda source: translate(work, source),
-                          sorted((ROOT / "web/examples").glob("[!.]*.cql"))))
-        for path in sorted(work.iterdir()):
-            path.chmod(0o444)
-            os.replace(path, output / path.name)
+(defun display-name (patient)
+  (let* ((name (aref (engine::field patient "name") 0))
+         (given (coerce (or (cdr (engine::json-member name "given")) #()) 'list)))
+    (unless (every #'stringp given) (error "name.given must contain strings"))
+    (format nil "~{~A ~}~A" given (engine::string-field name "family"))))
 
+(defun optional-text (resource name)
+  (if (engine::json-member resource name) (engine::string-field resource name) ""))
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", metavar="OUTPUT_DIR", type=lambda text: Path(text).resolve())
-    parser.add_argument("synthea", metavar="SYNTHEA_INPUT_DIR", nargs="?",
-                        type=lambda text: Path(text).resolve())
-    arguments = parser.parse_args()
-    try:
-        build(arguments.output, arguments.synthea)
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
-        sys.exit(f"prepare: {error}")
+(defun metadata (paths name-of)
+  "Return only the fields shown in the playground, as an alist sorted by patient ID."
+  (let ((patients nil) (counts (make-hash-table :test 'equal)))
+    (flet ((add (octets start end)
+             (let* ((resource (engine::parse-json
+                               (sb-ext:octets-to-string octets :external-format :utf-8
+                                                               :start start :end end)))
+                    (kind (engine::string-field resource "resourceType")))
+               (cond ((equal kind "Patient")
+                      (push (list (engine::string-field resource "id") (funcall name-of resource)
+                                  (optional-text resource "birthDate")
+                                  (optional-text resource "gender"))
+                            patients))
+                     ((member kind '("Observation" "Condition") :test #'equal)
+                      (let* ((subject (engine::field resource "subject"))
+                             (id (engine::patient-id (engine::field subject "reference")))
+                             (count (or (gethash id counts)
+                                        (setf (gethash id counts) (cons 0 0)))))
+                        (if (equal kind "Observation") (incf (car count)) (incf (cdr count)))))))))
+      (dolist (path paths) (engine::map-lines path #'add)))
+    (loop for (id name birth-date gender) in (sort patients #'string< :key #'first)
+          for (observations . conditions) = (gethash id counts '(0 . 0))
+          collect `(,id ("name" . ,name) ("birthDate" . ,birth-date) ("gender" . ,gender)
+                        ("observations" . ,observations) ("conditions" . ,conditions)))))
+
+(defun dataset (work name paths name-of)
+  "Import one snapshot and check the metadata totals against it."
+  (let* ((totals (engine::parse-json
+                  (with-output-to-string (out)
+                    (run (apply #'cqlbase "import" (join work name ".db") paths) :output out))))
+         (people (metadata paths name-of)))
+    (flet ((sum (field) (loop for (nil . row) in people sum (engine::field row field))))
+      (let ((summed `(("patients" . ,(length people)) ("observations" . ,(sum "observations"))
+                      ("conditions" . ,(sum "conditions")))))
+        (loop for (key . value) in summed
+              unless (eql value (engine::field totals key))
+                do (error "~A: metadata ~A does not match snapshot ~A" name
+                          (with-output-to-string (out) (write-json summed out))
+                          (with-output-to-string (out) (write-json totals out))))))
+    (with-open-file (out (file (join work name ".json")) :direction :output :if-exists :error
+                                                        :external-format :utf-8)
+      (write-json people out 0)
+      (terpri out))
+    (format *error-output* "~A: ~A~%" name (with-output-to-string (out) (write-json totals out)))
+    (finish-output *error-output*)))
+
+(defun build (output synthea)
+  (let ((paths (and synthea (verify synthea))) (output (join output "/")))
+    (ensure-directories-exist (file output))
+    ;; Nothing is published until every step has succeeded.
+    (let ((scratch (join (sb-posix:mkdtemp (join output ".prepare.XXXXXX")) "/")))
+      (unwind-protect
+           (let ((clinical (join scratch "input/clinical.ndjson")) (work (join scratch "output/")))
+             (ensure-directories-exist (file clinical))
+             (ensure-directories-exist (file work))
+             (dataset work "fixture" (files "tests/data" "ndjson") #'label)
+             (run-to-file clinical '("node" "tests/clinical/fixture.cjs"))
+             (dataset work "clinical" (list clinical) #'label)
+             (when paths (dataset work "synthea" paths #'display-name))
+             (dolist (source (files "web/examples" "cql"))
+               (run-to-file (join work (pathname-name (file source)) ".json")
+                            (cqlbase "translate" source)))
+             (let ((names (sort (mapcar (lambda (path) (file-namestring (sb-ext:native-namestring path)))
+                                        (directory (merge-pathnames "*.*" (file work))))
+                                #'string<)))
+               (dolist (name names)
+                 (sb-posix:chmod (join work name) #o444)
+                 (sb-posix:rename (join work name) (join output name)))))
+        (sb-ext:delete-directory (file scratch) :recursive t)))))
+
+;;; Command line
+
+(defun reject (control &rest arguments)
+  (format *error-output* "~A~%prepare: error: ~?~%" *usage* control arguments)
+  (sb-ext:exit :code 2))
+
+(defun help ()
+  (format t "~A
+
+Build the playground snapshots, patient metadata and translated examples.
+
+positional arguments:
+  OUTPUT_DIR
+  SYNTHEA_INPUT_DIR
+
+options:
+  -h, --help         show this help message and exit
+" *usage*)
+  (sb-ext:exit :code 0))
+
+(defun help-option-p (text)
+  "Accept -h and --help, including abbreviations such as --he."
+  (or (uiop:string-prefix-p "-h" text)
+      (and (uiop:string-prefix-p "--" text)
+           (uiop:string-prefix-p (subseq text 0 (position #\= text)) "--help"))))
+
+(defun option-p (text)
+  "A lone hyphen, a negative number and text with a space are positional."
+  (and (> (length text) 1) (char= #\- (char text 0)) (not (find #\Space text))
+       (let ((dot (position #\. text)))
+         (not (and (every #'digit-char-p (remove #\. (subseq text 1) :count 1))
+                   (digit-char-p (char text (1- (length text))))
+                   (or (null dot) (plusp dot)))))))
+
+(defun parse-arguments (arguments)
+  "Return the positional arguments, or print help or a usage error and exit."
+  (let ((paths nil) (unknown nil))
+    (loop while arguments
+          for text = (pop arguments)
+          do (cond ((equal text "--") (setf paths (revappend arguments paths) arguments nil))
+                   ((help-option-p text)
+                    (let ((value (position #\= text)))
+                      (when value
+                        (reject "argument -h/--help: ignored explicit argument '~A'"
+                                (subseq text (1+ value)))))
+                    (help))
+                   ((option-p text) (push text unknown))
+                   (t (push text paths))))
+    (setf paths (nreverse paths))
+    (unless paths (reject "the following arguments are required: OUTPUT_DIR"))
+    (when (or unknown (cddr paths))
+      (reject "unrecognized arguments: ~{~A~^ ~}" (append (nreverse unknown) (cddr paths))))
+    paths))
+
+(defun absolute (path)
+  (if (uiop:string-prefix-p "/" path) path (join (sb-posix:getcwd) "/" path)))
+
+(defun main (arguments)
+  ;; Stop the child and remove the scratch files. SBCL itself would report success.
+  (sb-sys:enable-interrupt sb-posix:sigterm
+                           (lambda (&rest ignored)
+                             (declare (ignore ignored))
+                             (sb-ext:exit :code 143)))
+  (destructuring-bind (output &optional synthea) (mapcar #'absolute (parse-arguments arguments))
+    (handler-case (build output synthea)
+      (sb-sys:interactive-interrupt () (sb-ext:exit :code 130))
+      (serious-condition (cause)
+        (format *error-output* "prepare: ~A~%" cause)
+        (sb-ext:exit :code 1)))))
+
+;; SBCL removes --script and the path of this file.
+(main (rest sb-ext:*posix-argv*))

@@ -86,7 +86,9 @@ The comparison imports the same five patients and five Observations from each so
 | gzip NDJSON | 0.055 | 34.2 | 0.057 | 33.9 |
 | FHIR search (local) | 0.150 | 30.1 | 0.028 | 33.9 |
 | Parquet | 0.301 | 74.1 | 0.025 | 33.9 |
-| Live Aidbox | not measured, see [#25](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/25) | | | |
+| [Live Aidbox](../../bench/aidbox/README.md) | 1.23 (one import) | 30.1 | 0.015 | 33.3 |
+
+The live check used a separate host over an SSH tunnel, page size two, and one timed import. The ten queries used saved ELM after disconnecting. GNU time rounded individual samples to hundredths of a second. The server and tunnel are outside the process memory measurements.
 
 Peak memory is the resident size of the largest single process, not the sum of concurrent processes. It excludes the test HTTP server. With ten resources, the times mostly reflect process startup and say nothing about throughput.
 

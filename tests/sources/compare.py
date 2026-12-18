@@ -94,7 +94,7 @@ def main():
               "| Query, peak MiB |\n| --- | ---: | ---: | ---: | ---: |")
         for row in rows:
             print("|", " | ".join(row), "|")
-        print("| Live Aidbox | unavailable here, see issue #25 | | | |")
+        print("| Live Aidbox | separate run in bench/aidbox/README.md | | | |")
         if problems:
             sys.exit("\n".join(problems))
         print("\nAll snapshots are identical. Queries ran with the inputs deleted "

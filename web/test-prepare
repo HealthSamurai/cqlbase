@@ -57,7 +57,7 @@ JSON
 cmp "$work/expected" "$output/synthea.json"
 jq -e 'length == 12 and ([.[].observations] | add) == 14 and ([.[].conditions] | add) == 8
        and .A.name == "Patient A"' "$output/clinical.json" >/dev/null
-[[ $(ls -A "$output" | wc -l) == 13 ]] || fail "unexpected files in the output"
+[[ $(ls -A "$output" | wc -l) -eq $((6 + $(find "$root/web/examples/" -name '*.cql' | wc -l))) ]] || fail "unexpected files in the output"
 [[ -z $(find "$output" -type f ! -perm 444) ]] || fail "unexpected file mode"
 [[ $(./cqlbase query "$output/clinical.db" "$output/gap.json" Result) == '["B","C","G","H"]' ]]
 

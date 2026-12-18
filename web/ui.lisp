@@ -22,13 +22,16 @@
      (:aside :id "sidebar"
        (:div :class "section-title" "Query examples")
        (:nav :aria-label "Query examples"
-        (loop for (key title pic file clinical) in *examples*
+        (loop for (key title pic file clinical) in (if (population-p ds) *population-examples* *examples*)
               for target = (if clinical (find-dataset "clinical") ds)
               do (htm
                   (:a :href (query-link target key)
                       :aria-current (when (equal key selection) "page")
                       :title (when clinical "Use the 12-patient clinical dataset")
                     (str (icon pic)) (esc title)))))
+       (when (and (not (population-p ds)) (find-if #'population-p *datasets*))
+         (htm (:a :class "page-link" :href "/?dataset=million"
+                (str (icon "layers-3")) "1M patient queries" (str (icon "chevron-right")))))
        (:a :class "page-link" :href "/live" :target "_blank" :rel "noopener" :title "Open in a new tab"
         (str (icon "database")) "Live Playground" (str (icon "arrow-up-right")))
        (when *measure*
@@ -69,7 +72,7 @@
             (dolist (item *datasets*)
               (htm (:option :value (dataset-id item) :selected (eq item ds)
                     (esc (dataset-title item)) " · "
-                    (esc (total (length (dataset-ids item))))))))
+                    (esc (total (engine::totals-patients (dataset-counts item))))))))
           (str (icon "chevron-down"))))
       (:button :id "guide-button" :title "Query guide" :aria-label "Query guide"
                (str (icon "book-open")) (:span "Guide"))))))
@@ -107,6 +110,9 @@
            (:button :aria-label "Close" (str (icon "x"))))
     (:section
      (:p "This is a read-only sandbox. Use synthetic data only. The console keeps a small in-memory translation cache shared by visitors.")
+     (when (find-if #'population-p *datasets*)
+       (htm (:h3 "Population · 1,000,000")
+            (:p "Select Weight distribution to group patients by event count. Edit 90.0 to 91.0, or append >= 2 to count patients with repeated matches. Population queries use one Observation code. The other datasets support individual rows and CSV export.")))
      (:h3 "Try a query")
      (:p "Change the code in Calcium test from " (:code "17861-6") " to "
          (:code "14804-9") " and run it on Synthea. The number of matches changes from 129 to 11.")
@@ -200,11 +206,53 @@
   (let ((plan (answer-plan result)))
     (markup
      (:section :id "plan"
-      (:h3 "All patient values")
-      (:p "The table evaluates all " (esc (total (gethash "patients" plan)))
-          " patients before applying display filters. Each read number refers to an entry in the reads array, starting at zero.")
+      (cond
+        ((answer-bins result)
+         (htm (:h3 "Population distribution")
+              (:p "Count observations per patient, then group patients by that count. Zero is included.")))
+        ((answer-matches result)
+         (htm (:h3 "Population count")
+              (:p "Count each matching patient once, regardless of the number of qualifying events.")))
+        (t (htm (:h3 "All patient values")
+                (:p "The table evaluates all " (esc (total (gethash "patients" plan)))
+                    " patients before applying display filters. Each read number refers to an entry in the reads array, starting at zero."))))
       (:pre (esc (with-output-to-string (out)
                    (yason:encode plan (yason:make-json-output-stream out :indent 2)))))))))
+
+(defun render-population (result)
+  (let* ((plan (answer-plan result))
+         (n (gethash "patients" plan))
+         (matches (answer-matches result))
+         (bins (answer-bins result))
+         (read (aref (gethash "reads" plan) 0)))
+    (markup
+     (:div :class "result-body population"
+       (:form :id "filters" :hidden t (str (hidden-inputs result)))
+       (:div :class "summary"
+         (:h3 (esc (if bins "Patients with at least one match" "Matching patients")))
+         (:div :class "figure" (:strong (esc (total matches))) " of " (esc (total n))
+           (:b (fmt "~,2F%" (/ (* 100.0d0 matches) n))))
+         (:progress :max n :value matches :aria-label "Share of matching patients" "")
+         (when bins
+           (htm (:p (:strong (esc (total (answer-events result)))) " matching observations")))
+         (:p (when (gethash "code" read)
+               (htm (esc (if (equal "http://loinc.org" (gethash "system" read))
+                             "LOINC" (gethash "system" read)))
+                    " " (esc (gethash "code" read)) " · "
+                    (esc (total (gethash "postings" read))) " index entries before filtering"))
+             (when (gethash "minimumEvents" plan)
+               (htm " · ≥ " (esc (total (gethash "minimumEvents" plan))) " qualifying events per patient")))
+         (unless bins (htm (:p "Live count on a synthetic snapshot. Each matching patient counts once."))))
+       (when bins
+         (htm (:section :class "bins"
+                (:h3 "Matching observations per patient")
+                (loop with high = (reduce #'max bins)
+                      for count across bins for i from 0
+                      for label = (if (= i 5) "5+" (princ-to-string i))
+                      do (htm (:div (:span (esc label))
+                               (:progress :value count :max high
+                                          :aria-label (format nil "~A observations" label) "")
+                               (:span (esc (total count)))))))))))))
 
 (defun render-results (result)
   (let* ((show-all (answer-show-all-p result))
@@ -216,7 +264,7 @@
       (:input :class "tab-control" :aria-label "ELM" :type "radio" :name "view" :id "elm-view")
       (:div :class "results-head"
        (:label :for "table-view" (str (icon "table-2")) "Results"
-         (:span :class "badge" (esc (total (length rows)))))
+         (:span :class "badge" (esc (total (or (answer-matches result) (length rows))))))
        (:label :for "plan-view" (str (icon "layers-3")) "Plan")
        (:label :for "elm-view" (str (icon "braces")) "ELM")
        (:span :class "duration" :title "SBCL query time, excluding CQL translation and HTML rendering"
@@ -225,7 +273,9 @@
                   (format nil "~,1F ms" (answer-millis result))))))
       (str (render-plan result))
       (:pre :id "elm" (esc (answer-elm result)))
-      (:div :class "result-body"
+      (if (answer-matches result)
+          (str (render-population result))
+          (htm (:div :class "result-body"
         (:form :id "filters" :method "post" :action "/export"
           (str (hidden-inputs result))
           (:label :class "search" (str (icon "search"))
@@ -241,7 +291,7 @@
               (str (icon "chevron-down")))))
           (:button :class "export" :type "submit" :aria-label "Export CSV" :title "Export filtered rows as CSV"
              (str (icon "download")) (:span "Export CSV")))
-        (str (render-rows result rows 1)))))))
+        (str (render-rows result rows 1)))))))))
 
 (defun render-error (reason)
   (markup (:section :id "results" :role "alert"
@@ -278,7 +328,8 @@
          (:main (str (editor ds example source))
                 (str (handler-case (render-results (execute-query ds source))
                        (query-error (e) (render-error (princ-to-string e)))
-                       (error () (render-error "This example requires the Clinical cases dataset."))))))
+                       (error () (render-error (if (population-p ds) "Could not run the population query."
+                                                   "This example requires the Clinical cases dataset.")))))))
        (str (guide))
        (:dialog :id "person" (:div :id "person-content" ""))
        (:div :role "status" :id "toast" :hidden t ""))))))

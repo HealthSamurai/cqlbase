@@ -148,6 +148,47 @@ async function checkBenchmarks(page) {
   console.log('Benchmark samples, mobile, shared scenario links and sandbox cohort digest passed.');
 }
 
+async function checkPopulation(page) {
+  await page.setViewportSize({width:1360,height:900});
+  await page.goto('/');
+  if (!await page.locator('#dataset-picker option[value="million"]').count()) return;
+  await page.getByRole('link', {name:'1M patient queries'}).click();
+  await page.locator('.figure strong').filter({hasText:/^620,260$/}).waitFor();
+  assert.match(await page.locator('.dataset').innerText(), /8,910,746/);
+  await page.getByRole('link', {name:'Weight distribution'}).click();
+  await page.locator('.bins').waitFor();
+  const buckets = page.locator('.bins div span:last-child');
+  // Group the independently checked 2025 FHIR observations by patient, including zeros.
+  assert.deepEqual(await buckets.allTextContents(), ['379,740','344,900','179,433','69,992','20,307','5,628']);
+  assert.match(await page.locator('.summary').textContent(), /1,024,273 matching observations/);
+  const source = page.locator('#source');
+  const original = await source.inputValue();
+  const run = async (cql, count) => {
+    await source.fill(cql);
+    await page.locator('#run').click();
+    await page.locator('.figure strong').filter({hasText:new RegExp('^' + count + '$')}).waitFor();
+  };
+  await run(original.replace('90.0', '91.0'), '406,626');
+  assert.deepEqual(await buckets.allTextContents(), ['593,374','300,013','86,057','17,559','2,649','348']);
+  await run(original + ' >= 2', '275,360');
+  assert.equal(await page.locator('.bins').count(), 0);
+  await page.locator('label[for=plan-view]').click();
+  const plan = JSON.parse(await page.locator('#plan pre').textContent());
+  assert.equal(plan.mode, 'count');
+  assert.equal(plan.minimumEvents, 2);
+  assert.equal(plan.reads[0].postings, 8000399);
+  await run(original.replace('90.0', '100.0'), '0');
+  assert.equal(await buckets.first().textContent(), '1,000,000');
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({width:1360,height:900});
+  const form = {dataset:'million',source:original};
+  for (const path of ['/rows','/patient','/export']) {
+    assert.match(await (await page.request.post(path, {form})).text(), /Only population counts/);
+  }
+  console.log('Million-patient counts, histogram, changed threshold, plan, empty cohort and mobile passed.');
+}
+
 async function checkFeed(page, errors) {
   page.on('pageerror', err => errors.push(err.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -331,6 +372,7 @@ async function main() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.setViewportSize({width:1360,height:900});
     await checkBenchmarks(page);
+    await checkPopulation(page);
     assert.deepEqual(errors, []);
     console.log('HTMX, CQL, ELM, filtering, CSV, individual values, clinical examples and mobile passed.');
 

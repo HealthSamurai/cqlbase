@@ -4,7 +4,9 @@
 
 (defun console-request (path)
   (let* ((ds (find-dataset (param "dataset")))
-         (result (execute-query ds (param "source") (when (equal path "/patient") (param "patient")))))
+         (result (if (and (population-p ds) (not (equal path "/query")))
+                     (fail "Only population counts are available for this dataset.")
+                     (execute-query ds (param "source") (when (equal path "/patient") (param "patient"))))))
     (cond
       ((equal path "/query") (render-results result))
       ((equal path "/patient") result)
@@ -49,7 +51,9 @@
                   (dataset (find-dataset (or (ht:get-parameter "dataset")
                                              (if (fifth example) "clinical"
                                                  (dataset-id (first *datasets*)))))))
-             (render-page dataset example)))
+             (render-page dataset (if (population-p dataset)
+                                      (find-example (ht:get-parameter "example") *population-examples*)
+                                      example))))
           ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export" "/live" "/cms130") :test #'equal))
            (cond
              ((not (equal (first (uiop:split-string (or (ht:header-in* "Content-Type") "")

@@ -13,6 +13,16 @@ The [temporary public console](https://cqlbase.5-222-102-166.sslip.io/) runs on 
 
 The editor expects the supplied three-line header, Patient context and a final definition named `Result`. It supports the [engine subset](../README.md#supported-subset). Use the examples as starting points. Try `define Result: null or Count([Observation]) > 1` on Five patients. Only A matches. Select All patients to see the other four nulls. The table, patient detail and CSV distinguish null, false and zero. The clock measures the engine read and evaluation, excluding translation, networking, label lookup and HTML rendering. It is an interactive indicator, not a benchmark.
 
+## Live population queries
+
+Open [Weight distribution](https://cqlbase.5-222-102-166.sslip.io/?dataset=million&example=distribution). The optional **Population** snapshot is the same synthetic stress dataset used in the one-million-patient benchmark. It contains 8,910,746 Observations and no Conditions. The separate **Clinical cases** dataset has 12 patients and includes diagnoses.
+
+The CQL counts qualifying measurements per patient. The console groups those counts into 0, 1, 2, 3, 4 and 5 or more. At 90 kg in 2025, 1,024,273 observations qualify across 620,260 patients. Edit `90.0` to `91.0` and run again to see 537,172 observations across 406,626 patients. The displayed time includes creating the per-patient counts and summarizing them. It excludes compilation, transfer and rendering.
+
+[Repeated high weight](https://cqlbase.5-222-102-166.sslip.io/?dataset=million&example=repeat-weight) ends in `>= 2` and counts 275,360 patients. Edit it to `>= 3` for 95,927. This Boolean query uses the engine's count mode, which can count a patient once when a scan reaches the threshold. Compare the **Plan** tab with [Rare code](https://cqlbase.5-222-102-166.sslip.io/?dataset=million&example=rare-code). The indexed groups contain 8,000,399 and 10,000 rows respectively.
+
+Population mode accepts one Observation read using `exists`, `Count` or `Count(…) >= N` with a positive integer threshold. It returns aggregates only. Choose a smaller dataset for individual results and CSV. The live console uses a separate CPU allocation from the recorded benchmark and returns a different result shape. Use [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?size=1000000) to compare complete lists of patient IDs across products.
+
 ## Live Playground
 
 Open [Live Playground](https://cqlbase.5-222-102-166.sslip.io/live) from the sidebar or the replay page. Use only synthetic JSON. Each browser session starts with three patients, A, B and C. A and C have a calcium test. The saved CQL predicate is [the calcium example](examples/calcium.cql). The editor changes the data underlying that predicate.
@@ -70,6 +80,8 @@ bench/cms130/check-embedded
 ./web/test-measure
 ./web/stage build/release
 ```
+
+To enable **Population**, create the [one-million-patient input](../bench/dashboard/README.md#reproduce-a-population-run) and import the same two verified NDJSON files with `./cqlbase import build/demo/million.db /path/to/wide-1000000/input` before running `./web/stage`. The console opens this optional compact snapshot read-only, checks its patient count, and needs no names file. Without it, the population link and its browser checks are omitted.
 
 The optional measure preparation uses `jq` and `sha256sum`. Skip the four measure commands to build a console without CMS130. If the bundle is absent, the console omits the link and the route returns 404.
 

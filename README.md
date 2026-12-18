@@ -14,6 +14,8 @@ The [5,000-patient run](bench/results/scale.md) also checks an integer result fo
 
 The [interactive benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) compare CQLbase, Blaze, Aidbox and FHIR4DS on one Linux VM. Each dataset has eight population tests and eight individual tests. Choose a size from 1,000 to one million synthetic patients. Switch between warm time, first execution and peak memory without changing the rows. The [benchmark guide](bench/dashboard/README.md) explains the different interfaces and how to reproduce the runs.
 
+Run [live population aggregates](https://cqlbase.5-222-102-166.sslip.io/?dataset=million&example=distribution) on a million synthetic patients. Change the threshold in CQL to recalculate the patient distribution across 8,910,746 observations. [How to run the demo](web/README.md#live-population-queries).
+
 Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/) while the research VM is active. The CQL console runs the Common Lisp engine on read-only synthetic snapshots. Edit the calcium example, run it, inspect the query plan and ELM or download filtered results. Use synthetic inputs only. See [the HTMX console guide](web/README.md) for deployment, limits and tests.
 
 The [Live Playground](https://cqlbase.5-222-102-166.sslip.io/live) gives your browser a temporary database. Change `Observation/test` from `Patient/C` to `Patient/B` and choose **Save changes**. The CQL cohort stays at two while B enters and C leaves. Expand the commit to inspect the JSON before and after the write. Use **New resource**, **Delete** and **Reset** to explore other changes. The [live guide](web/README.md#live-playground) covers supported resources, session expiry and limits.

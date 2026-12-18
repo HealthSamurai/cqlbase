@@ -345,3 +345,22 @@ nav + .page-link { margin-top: 12px; }
   .feed header .slash { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .feed * { transition: none !important; } }
+
+.population { padding: 22px var(--pad); overflow: auto; gap: 12px; color: var(--muted); }
+.population h3 { font-size: 15px; color: var(--ink); }
+.population .figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 18px; line-height: 1.2; }
+.population .figure strong { color: var(--ink); font-size: clamp(32px, 4vw, 48px); letter-spacing: -.04em; }
+.population b { color: var(--blue); margin-left: auto; }
+.population progress { accent-color: var(--blue); width: 100%; height: 15px; flex: none; }
+.population p { font-size: 13px; }
+@media (min-width: 761px) {
+  main:has(#editor input[value="million"]) { grid-template-rows: clamp(318px, 56%, 420px) minmax(0, 1fr); }
+  main:has(#editor input[value="million"]) .code :is(pre, textarea) { line-height: 20px; }
+}
+
+.population.result-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(365px,100%),1fr)); align-content: start; gap: 20px 36px; }
+.population .summary, .population .bins { display: grid; gap: 10px; align-content: start; }
+.population .bins > div { display: grid; grid-template-columns: 2em 1fr 6em; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.population .bins span:last-child { color: var(--ink); text-align: right; }
+.population .bins > div:first-of-type progress { accent-color: var(--color-neutral-400); }
+.population .summary p strong { color: var(--ink); }

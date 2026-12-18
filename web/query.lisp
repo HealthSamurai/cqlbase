@@ -13,9 +13,16 @@
     ("diagnosis" "Diabetes diagnosis" "stethoscope" "DiabetesDiagnosis" :clinical)
     ("high" "High calcium" "chart-no-axes-column-increasing" "HighCalcium" :clinical)
     ("gap" "Diabetes care gap" "clipboard-list" "CareGap" :clinical)))
+(defparameter *population-examples*
+  '(("weight" "Weight ≥ 90 kg" "user-round" "Weight")
+    ("distribution" "Weight distribution" "chart-no-axes-column-increasing" "Distribution")
+    ("repeat-weight" "Repeated high weight" "layers-3" "RepeatedWeight")
+    ("repeat-calcium" "Repeated high calcium" "test-tube-diagonal" "RepeatedCalcium")
+    ("rare-code" "Rare code" "search" "RareCode")))
 (defstruct dataset id title database people counts ids)
+(defun population-p (ds) (equal (dataset-id ds) "million"))
 (defstruct program source plan elm)
-(defstruct answer dataset source rows show-all-p millis elm plan)
+(defstruct answer dataset source rows show-all-p millis elm plan matches bins events)
 (defvar *datasets*)
 (defvar *measure* nil)
 (defvar *templates*)
@@ -31,8 +38,8 @@
   ;; Called only with names from the two fixed lists below.
   (merge-pathnames (make-pathname :name key :type suffix) *data-dir*))
 
-(defun find-example (id)
-  (or (assoc id *examples* :test #'equal) (first *examples*)))
+(defun find-example (id &optional (examples *examples*))
+  (or (assoc id examples :test #'equal) (first examples)))
 
 (defun find-dataset (id)
   (or (find id *datasets* :key #'dataset-id :test #'equal)
@@ -65,8 +72,16 @@
                                   :people people :ids (sort ids #'string<))))))
   (find-dataset "fixture")
   (find-dataset "clinical")
+  (let ((file (data-file "million" "db")))
+    (when (probe-file file)
+      (let ((db (engine:open-database file)))
+        (assert (= 1000000 (engine::totals-patients (engine::database-counts db))))
+        (setf *datasets*
+              (append *datasets*
+                      (list (make-dataset :id "million" :title "Population" :database db
+                                          :counts (engine::database-counts db))))))))
   (setf *templates*
-        (loop for (key) in *examples*
+        (loop for (key) in (append *examples* *population-examples*)
               for file = (format nil "web/examples/~A.cql" key)
               collect (cons key (make-query (normalize-source (uiop:read-file-string file)))))))
 
@@ -110,24 +125,52 @@
 
 (declaim (ftype function person-view))
 
+(defun population-answer (ds program)
+  ;; Restrict a public request to one indexed read. The engine executes the
+  ;; original CQL. Only integer results need a per-patient distribution.
+  (let* ((db (dataset-database ds))
+         (plan (program-plan program))
+         (expr (engine::prepared-query-expression plan))
+         (read (engine::selection-plan expr))
+         (histogram (eq (engine:query-result-type plan) :integer)))
+    (unless (and read (member (getf read :operation)
+                              '(:exists-observation :observation-count :count-at-least)))
+      (fail "Use exists, Count or Count(…) >= 2 with one Observation code on this dataset."))
+    (let* ((info (engine:explain-query db plan :count (not histogram)))
+           (start (get-internal-real-time))
+           (values (engine:execute-query db plan :count (not histogram)))
+           (bins (when histogram (make-array 6 :initial-element 0)))
+           (events 0))
+      (when histogram
+        (loop for n being the hash-values of values do
+          (incf (aref bins (min n 5)))
+          (incf events n)))
+      (make-answer :dataset ds :source (program-source program) :plan info
+                   :matches (if histogram (- (hash-table-count values) (aref bins 0)) values)
+                   :bins bins :events events :elm (program-elm program)
+                   :millis (* 1000.0 (/ (- (get-internal-real-time) start)
+                                       internal-time-units-per-second))))))
+
 (defun execute-query (ds source &optional patient)
   (unless (sb-thread:try-semaphore *query-slots*)
     (fail "The console is busy. Try again in a few seconds."))
   (unwind-protect
        (let* ((source (normalize-source source))
               (program (compile-source source))
-              (plan (program-plan program))
-              (show-all (not (eq (engine:query-result-type plan) :boolean)))
-              (start (get-internal-real-time))
-              (values (if patient
-                          (return-from execute-query (person-view ds plan patient))
-                          (engine:execute-query (dataset-database ds) plan :values t)))
-              (elapsed (- (get-internal-real-time) start))
-              (rows (loop for id in (dataset-ids ds) collect (cons id (gethash id values)))))
-         (make-answer :dataset ds :source source :rows rows :show-all-p show-all
-                      :millis (* 1000.0 (/ elapsed internal-time-units-per-second))
-                      :elm (program-elm program)
-                      :plan (engine:explain-query (dataset-database ds) plan :values t)))
+              (plan (program-plan program)))
+         (when (population-p ds)
+           (return-from execute-query (population-answer ds program)))
+         (when patient
+           (return-from execute-query (person-view ds plan patient)))
+         (let* ((start (get-internal-real-time))
+                (values (engine:execute-query (dataset-database ds) plan :values t))
+                (elapsed (- (get-internal-real-time) start))
+                (rows (loop for id in (dataset-ids ds) collect (cons id (gethash id values)))))
+           (make-answer :dataset ds :source source :rows rows
+                        :show-all-p (not (eq (engine:query-result-type plan) :boolean))
+                        :millis (* 1000.0 (/ elapsed internal-time-units-per-second))
+                        :elm (program-elm program)
+                        :plan (engine:explain-query (dataset-database ds) plan :values t))))
     (sb-thread:signal-semaphore *query-slots*)))
 
 (defun display-value (value)

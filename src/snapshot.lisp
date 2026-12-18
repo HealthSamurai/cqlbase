@@ -144,6 +144,11 @@
         do (funcall callback (subseq row 0 tab)
                     (when tab (parse-integer row :start (1+ tab))))))
 
+(declaim (inline posting-key-equal-p))
+(defun posting-key-equal-p (key block start width)
+  (declare (type octets key block) (type fixnum start width))
+  (loop for i below width always (= (aref key i) (aref block (+ start i)))))
+
 ;; Use the already open file descriptor. Reopening the pathname could switch
 ;; snapshots during an atomic import, and the UTF-8 stream decodes whole events.
 (defun map-posting-ids (db offset n callback)
@@ -153,8 +158,9 @@
         (block (make-array 65536 :element-type '(unsigned-byte 8)))
         ;; check-id accepts up to 64 ASCII characters. Keep the tab too.
         (previous (make-array 65 :element-type '(unsigned-byte 8)))
-        (width 0) (pos 0) (end 0))
-    (declare (type fixnum pos end width) (type octets block previous))
+        (width 0) (pos 0) (end 0) (matches 0))
+    (declare (type fixnum pos end width matches) (type octets block previous)
+             (dynamic-extent previous))
     (flet ((refill ()
              (incf offset pos)
              (setf pos 0 end (sb-sys:with-pinned-objects (block)
@@ -164,29 +170,35 @@
         ;; Include the tab so that A and AA compare differently.
         (when (< (- end pos) (length previous)) (refill))
         (unless (and (plusp width) (<= width (- end pos))
-                     (not (mismatch previous block :end1 width :start2 pos :end2 (+ pos width))))
+                     (posting-key-equal-p previous block pos width))
           (let ((tab (position 9 block :start pos :end (min end (+ pos (length previous))))))
             (unless (and tab (> tab pos)) (error "Invalid patient ID in posting"))
             (setf width (- (1+ tab) pos))
             (replace previous block :start2 pos :end2 (1+ tab))
-            (funcall callback (ascii-field block pos tab))))
+            (incf matches)
+            (when callback (funcall callback (ascii-field block pos tab)))))
         ;; An event payload may span any number of blocks.
-        (loop for newline = (position 10 block :start pos :end end)
+        (loop for newline = (sort-newline block pos end)
               when newline do (setf pos (1+ newline)) (return)
-              do (setf pos end) (refill))))))
+              do (setf pos end) (refill))))
+    matches))
 
 (defun map-events (db offset n filter per-event callback
-                   &key patient end-offset (block (make-array 65536 :element-type '(unsigned-byte 8))))
+                   &key minimum patient end-offset (block (make-array 65536 :element-type '(unsigned-byte 8))))
   "Scan complete event rows in a byte buffer. Decode only fields used by the query."
   (declare (optimize (speed 3)))
   (let ((fd (sb-sys:fd-stream-fd db))
-        (pos 0) (end 0) (previous nil))
-    (declare (type (simple-array (unsigned-byte 8) (*)) block)
-             (type fixnum pos end)
-             (type (or null (simple-array (unsigned-byte 8) (*))) previous))
+        ;; The longest key is two 64-byte FHIR IDs separated by a tab.
+        (previous (make-array 129 :element-type '(unsigned-byte 8)))
+        (pos 0) (end 0) (width 0) (id-width 0) (hits 0) (matches 0))
+    (declare (type octets block previous)
+             (dynamic-extent previous)
+             (type fixnum pos end width id-width hits matches))
     (loop repeat n do
       (when (and end-offset (>= (+ offset pos) end-offset)) (return))
-      (let ((newline (position 10 block :start pos :end end)))
+      (let ((newline (if (typep end '(unsigned-byte 31))
+                         (sort-newline block pos end)
+                         (position 10 block :start pos :end end))))
         ;; Reread a split row from its start. Grow only for a single oversized event.
         (loop
           ;; Stop on the next ID before growing the buffer for its payload.
@@ -194,7 +206,7 @@
                      (or (/= 9 (aref block (+ pos (length patient))))
                          (loop for i below (length patient)
                                thereis (/= (char-code (char patient i)) (aref block (+ pos i))))))
-            (return-from map-events))
+            (return-from map-events matches))
           (when newline (return))
           (when (and (zerop pos) (= end (length block)))
             (setf block (make-array (* 2 end) :element-type '(unsigned-byte 8))))
@@ -211,13 +223,23 @@
         (let* ((tab (or (position 9 block :start pos :end newline) (error "Missing event ID")))
                (key-end (if per-event (or (position 9 block :start (1+ tab) :end newline) newline) tab)))
           (when (and patient (/= (length patient) (- tab pos))) (return))
-          (unless (and previous (= (length previous) (- key-end pos))
-                       (loop for i below (length previous)
-                             always (= (aref previous i) (aref block (+ pos i)))))
+          (unless (and (plusp width) (= width (- key-end pos))
+                       (posting-key-equal-p previous block pos width))
             (when (or (null filter) (eq t (event-test-at filter block tab newline)))
-              (setf previous (subseq block pos key-end))
-              (funcall callback (or patient (ascii-field block pos tab))))))
-        (setf pos (1+ newline))))))
+              ;; Sorted rows keep one patient's distinct events together. Emit
+              ;; exactly once, on the event that reaches a positive threshold.
+              (when (and minimum
+                         (or (/= id-width (- tab pos))
+                             (not (posting-key-equal-p previous block pos id-width))))
+                (setf hits 0))
+              (setf id-width (- tab pos) width (- key-end pos))
+              (unless (<= 1 width (length previous)) (error "Invalid event key"))
+              (replace previous block :start2 pos :end2 key-end)
+              (when (or (null minimum) (= minimum (incf hits)))
+                (incf matches)
+                (when callback (funcall callback (or patient (ascii-field block pos tab))))))))
+        (setf pos (1+ newline))))
+    matches))
 
 (defun posting-range (source plan)
   ;; Legacy stream callers (including the one-shot CLI) have no open catalog.
@@ -231,13 +253,20 @@
 (defun population-stream (source)
   (if (database-p source) (database-stream source) source))
 
-(defun map-postings (source plan callback &key per-event)
+(defun map-postings (source plan callback &key per-event minimum)
   (let ((db (population-stream source)))
     (multiple-value-bind (start n) (posting-range source plan)
-      (when start
-        (if (or per-event (getf plan :where))
-            (map-events db start n (getf plan :where) per-event callback)
-            (map-posting-ids db start n callback))))))
+      (cond ((null start) 0)
+            ((or per-event (getf plan :where))
+             (map-events db start n (getf plan :where) per-event callback :minimum minimum))
+            (t (map-posting-ids db start n callback))))))
+
+(defun map-count-matches (db source minimum callback)
+  "Count patients with at least MINIMUM matching Observations, optionally emitting their IDs."
+  (check-type minimum (integer 1 *))
+  (let ((counts (if (database-p db) (database-counts db) (nth-value 1 (read-header db)))))
+    (when (= 1 (totals-version counts)) (error "Reimport for per-patient observation counts")))
+  (map-postings db source callback :per-event t :minimum minimum))
 
 (defun observation-counts (db &optional patient plan)
   (let* ((in (population-stream db))
@@ -273,12 +302,20 @@
     (otherwise (error "Expected a Boolean expression"))))
 
 (defun map-matches (db plan callback)
-  (if (member (getf plan :operation) '(:exists-observation :exists-condition))
-      (map-postings db plan callback)
-      (let ((predicate (membership db plan)) (in (population-stream db)))
-        (patient-rows in (nth-value 1 (read-header in))
-                      (lambda (id n) (declare (ignore n))
-                        (when (funcall predicate id) (funcall callback id)))))))
+  (case (getf plan :operation)
+    ((:exists-observation :exists-condition)
+     (return-from map-matches (map-postings db plan callback)))
+    (:count-at-least
+     (let ((source (getf (getf plan :count) :source)) (minimum (getf plan :minimum)))
+       (when (and source (plusp minimum))
+         (return-from map-matches (map-count-matches db source minimum callback))))))
+  (let ((predicate (membership db plan)) (in (population-stream db)) (matches 0))
+    (patient-rows in (nth-value 1 (read-header in))
+                  (lambda (id n) (declare (ignore n))
+                    (when (funcall predicate id)
+                      (incf matches)
+                      (when callback (funcall callback id)))))
+    matches))
 
 (defun evaluate-patient (db plan patient)
   (let ((predicate (membership db plan)))
@@ -294,6 +331,4 @@
     (coerce (nreverse ids) 'vector)))
 
 (defun cohort-count (db plan)
-  (let ((count 0))
-    (map-matches db plan (lambda (id) (declare (ignore id)) (incf count)))
-    count))
+  (map-matches db plan nil))

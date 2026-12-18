@@ -43,7 +43,25 @@
     (let ((absent '(:operation :exists-observation :system "urn:missing" :code "X")))
       (assert (zerop (length (cohort db absent))))
       (assert (zerop (cohort-count db absent)))
+      (assert (zerop (map-count-matches db absent 1 nil)))
       (assert (not (evaluate-patient db absent "A"))))))
+
+;; The positive threshold can stream by patient. A threshold of zero still
+;; includes patients with no such Observation. Check both reader types.
+(let* ((work (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*)))
+       (path (merge-pathnames "study.db" work))
+       (source '(:operation :exists-observation :system "http://loinc.org" :code "17861-6")))
+  (flet ((check (db)
+           (loop for minimum from 0
+                 for expected in '(#("A" "B" "C" "D" "E") #("A" "D") #("A") #())
+                 for plan = (list :operation :count-at-least :minimum minimum
+                                  :count (list :operation :observation-count :source source))
+                 do (assert (equalp expected (cohort db plan)))
+                    (assert (= (length expected) (cohort-count db plan)))
+                    (when (plusp minimum)
+                      (assert (= (length expected) (map-count-matches db source minimum nil)))))))
+    (with-open-file (db path :external-format :utf-8) (check db))
+    (with-database (db path) (check db))))
 ;; A posting begins just before the block boundary, another ends exactly on it.
 ;; Repeated IDs, a longer ID with the same prefix and oversized UTF-8 payloads
 ;; must behave exactly like the ordinary per-event reader.
@@ -94,6 +112,11 @@
                (nreverse ids))))
       (assert (equal (read-ids 4 nil) '("A" "AA")))
       (assert (equal (read-ids 4 t) '("A" "A" "AA")))
+      (let ((ids nil))
+        (assert (= 1 (map-events db 0 4 '(:equal "code" "µg") t
+                                 (lambda (id) (push id ids)) :minimum 2)))
+        (assert (equal ids '("A")))
+        (assert (zerop (map-events db 0 4 nil t nil :minimum 3))))
       ;; Reuse one buffer across a split UTF-8 event, a duplicate coding and a prefix pair.
       (let ((buffer (make-array +seek-block+ :element-type '(unsigned-byte 8)))
             (end (file-length db)))

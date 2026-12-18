@@ -2,9 +2,6 @@
 
 (defclass console (ht:acceptor) ())
 
-(defun param (name &optional (default ""))
-  (or (ht:post-parameter name) default))
-
 (defun console-request (path)
   (let* ((ds (find-dataset (param "dataset")))
          (result (execute-query ds (param "source") (when (equal path "/patient") (param "patient")))))
@@ -37,6 +34,8 @@
   (handler-case
       (let ((path (ht:script-name*)) (method (ht:request-method*)))
         (cond
+          ((and (member method '(:get :head)) (equal path "/live"))
+           (live-request method))
           ((and (member method '(:get :head)) (equal path "/") (ht:get-parameter "replay"))
            (let ((step (ht:get-parameter "replay")))
              (if (cl-ppcre:scan "\\A[0-4]\\z" step)
@@ -49,7 +48,7 @@
                                              (if (fifth example) "clinical"
                                                  (dataset-id (first *datasets*)))))))
              (render-page dataset example)))
-          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export") :test #'equal))
+          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export" "/live") :test #'equal))
            (cond
              ((not (equal (first (uiop:split-string (or (ht:header-in* "Content-Type") "")
                                                      :separator ";"))
@@ -61,6 +60,7 @@
              ((and (ht:header-in* "Sec-Fetch-Site")
                    (not (member (ht:header-in* "Sec-Fetch-Site") '("same-origin" "none") :test #'equal)))
               (setf (ht:return-code*) 403) "Expected a same-origin request")
+             ((equal path "/live") (live-request method))
              (t (console-request path))))
           (t (setf (ht:return-code*) 404) "Not found")))
     (query-error (e) (bad-query (princ-to-string e)))
@@ -78,4 +78,4 @@
                            :taskmaster (make-instance 'ht:one-thread-per-connection-taskmaster
                                                        :max-thread-count 16 :max-accept-count 24)))
   (format t "CQL console ready on loopback.~%")
-  (loop (sleep 3600)))
+  (loop (sleep 60) (sweep-live-sessions)))

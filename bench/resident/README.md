@@ -1,6 +1,6 @@
 # Repeated cohort lookups with open databases
 
-The [coded threshold benchmark](thresholds.md) measures positive repeat-test cohorts and count-only execution. The [patient benchmark](mixed.md) separately covers direct lookups on one open handle.
+The [coded threshold benchmark](thresholds.md) measures positive repeat-test cohorts and count-only execution. The [patient benchmark](mixed.md) covers direct lookups on one open handle. The [CLI comparison](fresh.md) includes process startup and JSON output.
 
 The [clinical comparison](filters.md) measures four queries on the same input with date and quantity filters. It checks that both predicates hold on a single Observation.
 

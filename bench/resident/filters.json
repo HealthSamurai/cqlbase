@@ -1,0 +1,28 @@
+{
+  "calcium_date": {
+    "code": "17861-6",
+    "patients": 250,
+    "ids_sha256": "81ade39895f84c199a3fb9fdd45bd9443747fd1d20f6a5b0cea4edff257a6d05",
+    "observations": 1639
+  },
+  "calcium_high": {
+    "code": "17861-6",
+    "patients": 100,
+    "ids_sha256": "a2de571953c462dbdc81acec0555b2af343d4112ba30c3c68d17391cd8f3c257",
+    "observations": 192,
+    "split_only": 94
+  },
+  "weight_date": {
+    "code": "29463-7",
+    "patients": 3771,
+    "ids_sha256": "bc771c50895df2ecf0b1a3f4c5eed8979ede13ce6a18144c66c5f944223386fc",
+    "observations": 5581
+  },
+  "weight_high": {
+    "code": "29463-7",
+    "patients": 669,
+    "ids_sha256": "c13b0030773ca1f3fde719edcc36f67487632caf6836860a74ee4f7bb194665f",
+    "observations": 927,
+    "split_only": 119
+  }
+}

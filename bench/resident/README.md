@@ -1,5 +1,7 @@
 # Repeated cohort lookups with open databases
 
+The [clinical comparison](filters.md) measures four queries on the same input with date and quantity filters. It checks that both predicates hold on a single Observation.
+
 The [new posting reader](scan.md) addresses the two dense lookups identified below. The [directory comparison](scan.md#directory-lookup-follow-up) includes the latest measured results for all four queries. The original measurements remain here as the baseline.
 
 On 5,000 patients, the original code lookup took **14.13 ms** with the clinical CQLbase build, **1,037.75 ms** with FHIR4DS and **2.96 ms** with handwritten SQL against typed DuckDB columns. The indexed engine beat FHIR4DS on each tested code. **Typed SQL was faster than CQLbase on both dense lookups.** Returning 677 matches involved reading 17,502 postings. Returning 5,000 involved 59,904. This prompted the [posting reader follow-up](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/51).

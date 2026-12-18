@@ -85,6 +85,26 @@
   (handler-case (progn (seek-patient db start end "A") nil)
     (error () t)))
 
+(defun test-seek-window (path)
+  ;; A duplicate Coding and a record spanning several blocks share a patient.
+  ;; The same ID also occurs at the start of the next coding group.
+  (let* ((huge (format nil "z~C~A" #\Tab (make-string 20000 :initial-element #\λ)))
+         (rows (list (cons "A" "a") (cons "A" "a") (cons "A" huge)
+                     (cons "AA" "b") (cons "B" "c") (cons "B" "d")))
+         (bounds (write-seek-groups path (list rows '(("B" . "next")))))
+         (start (caar bounds)) (end (cdar bounds))
+         (splits (make-splits start end))
+         (buffer (make-array +seek-block+ :element-type '(unsigned-byte 8))))
+    (with-open-file (db path :external-format :utf-8)
+      (dolist (id '("B" "A" "AA" "A" "B"))
+        (multiple-value-bind (row from size)
+            (find-patient-row (sb-sys:fd-stream-fd db) start end id buffer splits)
+          (assert (<= start from row end))
+          (assert (<= (+ from size) end))
+          (let ((n (map-events db from (length rows) nil t nil :patient id :end-offset end
+                               :block buffer :pos (- row from) :end size)))
+            (assert (= n (if (equal id "AA") 1 2)))))))))
+
 (defun test-seek (work)
   "Check seek-patient under the directory WORK. Return T, or signal an error."
   (let* ((path (merge-pathnames "seek" (uiop:ensure-directory-pathname work)))
@@ -98,6 +118,7 @@
          (invalid (list "" "Å" "λ" (format nil "A~Ce" #\Tab) (format nil "A~%") " "
                         (concatenate 'string z64 "Z")))
          (lambdas (make-string 50000 :initial-element #\λ)))
+    (test-seek-window path)
     ;; Adjacent groups share IDs. Only the requested group may answer.
     (check-seek-groups path
                        (list (mapcar (lambda (id) (cons id "e")) special)

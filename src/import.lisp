@@ -18,9 +18,11 @@
   text)
 
 (defun check-id (id)
+  (declare (optimize (speed 3)))
   (unless (and (stringp id) (<= 1 (length id) 64)
-               (every (lambda (c) (or (char<= #\a c #\z) (char<= #\A c #\Z)
-                                      (char<= #\0 c #\9) (find c ".-"))) id))
+               (loop for c across id
+                     always (or (char<= #\a c #\z) (char<= #\A c #\Z)
+                                (char<= #\0 c #\9) (char= c #\.) (char= c #\-))))
     (error "Invalid FHIR id ~S" id))
   id)
 

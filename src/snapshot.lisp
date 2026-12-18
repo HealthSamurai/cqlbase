@@ -184,16 +184,17 @@
     matches))
 
 (defun map-events (db offset n filter per-event callback
-                   &key minimum patient end-offset (block (make-array 65536 :element-type '(unsigned-byte 8))))
-  "Scan complete event rows in a byte buffer. Decode only fields used by the query."
-  (declare (optimize (speed 3)))
+                   &key minimum patient end-offset (block (make-array 65536 :element-type '(unsigned-byte 8)))
+                        (pos 0) (end 0))
+  "Scan complete events. BLOCK may already hold END bytes from OFFSET, starting at POS."
+  (declare (optimize (speed 3)) (type fixnum pos end) (type (or null string) patient))
   (let ((fd (sb-sys:fd-stream-fd db))
         ;; The longest key is two 64-byte FHIR IDs separated by a tab.
         (previous (make-array 129 :element-type '(unsigned-byte 8)))
-        (pos 0) (end 0) (width 0) (id-width 0) (hits 0) (matches 0))
+        (width 0) (id-width 0) (hits 0) (matches 0))
     (declare (type octets block previous)
              (dynamic-extent previous)
-             (type fixnum pos end width id-width hits matches))
+             (type fixnum width id-width hits matches))
     (loop repeat n do
       (when (and end-offset (>= (+ offset pos) end-offset)) (return))
       (let ((newline (if (typep end '(unsigned-byte 31))

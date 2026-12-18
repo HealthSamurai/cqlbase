@@ -46,7 +46,6 @@ p, .filter, .try, #summary { color: var(--muted); font-size: 13px; }
 #sizes button + button { border-left: 1px solid var(--line); }
 #sizes button:hover:enabled { color: var(--blue); }
 #sizes button[aria-pressed=true] { border-radius: 6px; background: #eaf3ff; box-shadow: 0 0 0 1px #85afe9; color: #155ebd; font-weight: 650; z-index: 1; }
-#sizes button:disabled { cursor: default; color: #8d99a9; background: #f6f8fb; }
 #sizes button:first-child { border-radius: 6px 0 0 6px; }
 #sizes button:last-child { border-radius: 0 6px 6px 0; }
 .picker { position: relative; padding: 0; color: var(--ink); min-width: 0; }
@@ -105,9 +104,7 @@ pre span { color: #236449; }
 .try svg { width: 13px; fill: currentColor; }
 .matrix { overflow: hidden; }
 .matrix-head { padding: 13px 20px; }
-#summary, #availability { font-size: 12px; }
-#availability { margin: 14px 0 0; }
-#availability a { color: var(--blue); }
+#summary { color: var(--muted); font-size: 12px; }
 .scroll { overflow: auto; max-height: 74vh; }
 table { width: 100%; border-spacing: 0; white-space: nowrap; font-size: 13px; text-align: right; }
 th, td { padding: 8px 16px; height: 38px; border-top: 1px solid #e9edf3; }
@@ -121,13 +118,16 @@ thead th:nth-child(2), tbody td:nth-child(2) { color: var(--muted); font: 12px I
 tbody th { background: white; font-weight: 500; }
 tbody button { text-align: left; min-height: 21px; }
 tbody td { font: 12px var(--mono); }
+td[rowspan] { background: #f7faff; vertical-align: middle; font-weight: 600; }
+td small { display: block; color: var(--muted); margin-top: 4px; font: 11px Inter, sans-serif; }
 .band th { background: #f3f6fa; font-size: 12px; height: 34px; }
 .band b { font-weight: 620; }
 .band span { margin-left: 18px; color: var(--muted); font-weight: 410; }
 tr[data-case] { cursor: pointer; }
 tr[data-case]:is(:hover, :focus-within) > * { background: #f1f7ff; }
 tr[data-case]:is(:hover, :focus-within) button { color: var(--blue); }
-.missing, .dash { color: #a4afbf; }
+.missing, .dash { color: #728198; font: 11px Inter, sans-serif; }
+.dash { font-weight: 600; }
 .failed { color: #90451e; font: 12px Inter, sans-serif; }
 .best span, .key { background: #e2f5eb; color: #12663b; border-radius: 4px; padding: 3px 6px; font-weight: 600; }
 .best span { margin: 0 -6px; }
@@ -167,9 +167,9 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   .actions > * { font-size: 12px; height: 32px; }
   .filter { margin: 14px 0; font-size: 12px; }
   .choice { flex: 1; align-items: start; flex-direction: column; font-size: 12px; gap: 4px; }
-  .choice:first-child { flex-basis: 100%; }
+  .choice:first-child { flex: 2; }
   .choice .picker, #sizes { width: 100%; font-size: 12px; }
-  #sizes button { flex: 1; min-width: 0; padding: 0 5px; height: 31px; }
+  #sizes button { flex: 1; min-width: 0; padding: 0 4px; height: 31px; }
   .choice .picker { height: 33px; }
   .sample { flex-wrap: wrap; font-size: 11px; gap: 6px; }
   .sample .verify { margin-left: 0; }
@@ -203,6 +203,10 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   .band th { padding: 0; }
   .band b { position: sticky; left: 10px; }
   .band span { display: none; }
+  td small { font-size: 9px; }
+  .memory .band th { white-space: normal; padding: 8px 10px; }
+  .memory .band span { display: block; margin: 3px 0 0; font-size: 11px; }
+  .memory .band b { position: static; }
   th, td { padding: 9px 5px; font-size: 11px; }
   th:last-child, td:last-child { padding-right: 8px; }
   tbody td, .failed { font-size: 10px; }

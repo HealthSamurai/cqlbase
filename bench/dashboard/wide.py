@@ -1,4 +1,5 @@
 """Generate a broad, short-history stress case. These values have no clinical meaning."""
+import argparse
 import json
 from pathlib import Path
 import random
@@ -34,8 +35,14 @@ def generate(folder, size):
 
 
 if __name__ == "__main__":
-    dest = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--patients", type=int, default=100_000)
+    args = parser.parse_args()
+    if args.patients < 2:
+        parser.error("Use at least two patients to include the rare code")
+    dest = args.destination
     dest.mkdir()
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
-        generate(Path(tmp), 100_000)
-        snapshot.build(Path(tmp), 100_000, dest)
+        generate(Path(tmp), args.patients)
+        snapshot.build(Path(tmp), args.patients, dest)

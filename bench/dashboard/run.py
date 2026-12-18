@@ -36,7 +36,7 @@ def main(args):
 
     versions = {"cqlbase": args.build, "duckdb": version("duckdb"),
                 "fhir4ds": version("fhir4ds-v2"), "rocks": args.rocks_version}
-    workers = {}
+    workers, incomplete = {}, {}
     hashes = {name: info["sha256"] for name, info in manifest["files"].items()}
     databases = {"cqlbase": args.stores / "study.db", "rocks": args.stores / "kv",
                  "duckdb": args.stores / "typed.db", "fhir4ds": args.fhir4ds}
@@ -51,10 +51,22 @@ def main(args):
         else:
             command = [sys.executable, "bench/resident/sql.py", engine]
             sources = ["--single-thread", *(sql if engine == "duckdb" else files)]
-        folder = compare.measure(args, engine, db, command, sources, threads=1, timeout=900)
+        try:
+            folder = compare.measure(args, engine, db, command, sources, threads=1, timeout=900)
+        except subprocess.CalledProcessError:
+            folder = args.out / engine
+            sample = json.loads((folder / "samples.jsonl").read_text())
+            if sample["outcome"] not in ("timeout", "oom"):
+                raise
+            incomplete[engine] = dict(version=versions[engine], outcome=sample["outcome"],
+                                      wall_ns=sample["wall_ns"], cgroup_peak_bytes=sample["cgroup_peak_bytes"])
         meta = json.loads((folder / "run.json").read_text())
-        if meta["input_sha256"] != hashes or meta["cpu_ids"] != list(os.sched_getaffinity(0)):
+        if (meta["input_sha256"] != hashes or meta["cpu_ids"] != list(os.sched_getaffinity(0))
+                or meta["memory_mib"] != 3584 or meta["timeout"] != 900):
             raise ValueError("Input or CPU changed during comparison")
+        if engine in incomplete:
+            print(f"{engine} hit a resource limit, excluding the entire run", flush=True)
+            continue
         sample = json.loads((folder / "samples.jsonl").read_text())
         if sample["outcome"] != "ok":
             raise ValueError(f"{engine} failed")
@@ -66,6 +78,8 @@ def main(args):
 
     result = dict(files=manifest["files"], cpu=meta["cpu_ids"][0], memory_mib=meta["memory_mib"],
                   rounds=compare.ROUNDS, workers=workers, queries=queries)
+    if incomplete:
+        result["incomplete"] = incomplete
     (args.out / "report.json").write_text(json.dumps(result, indent=2) + "\n")
 
 

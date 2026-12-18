@@ -1,0 +1,9 @@
+build,query,patients,reads,requested_bytes
+before,original,5000,6165,39717706
+before,frequent,5000,6557,38877669
+before,weight_date,5000,11621,80340177
+before,weight_high,5000,11705,81028305
+after,original,5000,5000,40940704
+after,frequent,5000,5000,40948280
+after,weight_date,5000,5129,42005048
+after,weight_high,5000,5275,43201080

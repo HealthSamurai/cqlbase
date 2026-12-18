@@ -29,7 +29,7 @@
   (yason:parse text :json-arrays-as-vectors t :json-nulls-as-keyword t
                     :json-booleans-as-symbols t))
 
-(defstruct totals (patients 0) (observations 0) (codings 0) (skipped 0))
+(defstruct totals (version 2) (patients 0) (observations 0) (conditions 0) (codings 0) (skipped 0))
 
 (defun field (object name)
   (let ((value (json-get object name)))
@@ -57,6 +57,41 @@
     (error "Expected a relative Patient/id reference, got ~S" reference))
   (check-id (subseq reference 8)))
 
+(sb-alien:define-alien-routine ("json_dumps" json-dump) sb-sys:system-area-pointer
+  (value sb-sys:system-area-pointer) (flags sb-alien:unsigned-long))
+(sb-alien:define-alien-routine ("free" free-json-string) sb-alien:void
+  (value sb-sys:system-area-pointer))
+
+(sb-alien:define-alien-routine ("strlen" json-length) sb-alien:unsigned-long
+  (value sb-sys:system-area-pointer))
+
+(defun json-text (data)
+  (let ((bytes (make-array (json-length data) :element-type '(unsigned-byte 8))))
+    (dotimes (i (length bytes)) (setf (aref bytes i) (sb-sys:sap-ref-8 data i)))
+    (sb-ext:octets-to-string bytes :external-format :utf-8)))
+
+(defun optional-field (object name)
+  (let ((value (json-get object name)))
+    (unless (zerop (sb-sys:sap-int value)) value)))
+
+(defun event-fields (resource)
+  ;; Keep missing values distinct from unsupported choice types. Quantity
+  ;; JSON preserves the individual fields without a second FHIR decode.
+  (let* ((date (optional-field resource "effectiveDateTime"))
+         (quantity (optional-field resource "valueQuantity"))
+         (instant (cond ((some (lambda (k) (optional-field resource k))
+                               '("effectivePeriod" "effectiveTiming" "effectiveInstant")) "unsupported")
+                        (date (token (json-string date) "effectiveDateTime"))
+                        (t ""))))
+    (if quantity
+        (let ((data (json-dump quantity #x220))) ; JSON_COMPACT | JSON_ENCODE_ANY
+          (when (zerop (sb-sys:sap-int data)) (error "Invalid valueQuantity"))
+          (unwind-protect
+               (format nil "~C~A~C~A" #\Tab instant #\Tab
+                       (json-text data))
+            (free-json-string data)))
+        (if (plusp (length instant)) (format nil "~C~A" #\Tab instant) ""))))
+
 (defun import-resource (resource rows counts)
   "Emit sortable keys for validation and one posting per original Coding."
   (let ((type (token (string-field resource "resourceType") "resourceType")))
@@ -64,20 +99,23 @@
       ((equal type "Patient")
        (format rows "P~A~%" (check-id (string-field resource "id")))
        (incf (totals-patients counts)))
-      ((equal type "Observation")
-       (let ((id (check-id (string-field resource "id")))
+      ((member type '("Observation" "Condition") :test #'equal)
+       (let* ((obs (equal type "Observation"))
+              (extra (if obs (event-fields resource) ""))
+              (id (check-id (string-field resource "id")))
              (patient (patient-id (string-field (field resource "subject") "reference")))
              (codings (field (field resource "code") "coding")))
          (unless (plusp (json-size codings))
-           (error "Expected a non-empty Observation.code.coding array"))
-         (format rows "O~A~%P~A~C~A~%" id patient #\Tab id)
+           (error "Expected a non-empty ~A.code.coding array" type))
+         (format rows "~C~A~%P~A~C~A/~A~%" (if obs #\O #\C) id patient #\Tab type id)
          (loop for i below (json-size codings)
                for coding = (json-at codings i)
                for system = (token (string-field coding "system") "Coding.system")
                for code = (token (string-field coding "code") "Coding.code")
-               do (format rows "X~A~C~A~C~A~C~A~%" system #\Tab code #\Tab patient #\Tab id)
+               do (format rows "~C~A~C~A~C~A~C~A~A~%" (if obs #\X #\Y)
+                          system #\Tab code #\Tab patient #\Tab id extra)
                   (incf (totals-codings counts)))
-         (incf (totals-observations counts))))
+         (if obs (incf (totals-observations counts)) (incf (totals-conditions counts)))))
       (t (incf (totals-skipped counts))))))
 
 (defun read-ndjson (path rows counts)

@@ -30,6 +30,8 @@ The [script](generate.sh) verifies the Synthea v4.0.0 JAR SHA-256. It uses Massa
 
 The [5,000-patient manifest](5000.json) records the inputs and expected answers for the [larger comparison](../results/scale.md). Its 1,000-patient prefix matched the original manifest.
 
+The [10,000-patient manifest](10000.json) records 3,899,891 Observations and 4,079,796,172 uncompressed input bytes. The Patient and Observation file prefixes reproduced the recorded 1,000 and 5,000 inputs byte for byte. Run `bash bench/synthea/generate.sh data/synthea-10000 10000` and compare the manifest with `diff -u bench/synthea/10000.json data/synthea-10000/manifest.json`. The [playground comparison](../dashboard/README.md) also has a separate 100,000-patient stress case with shorter histories.
+
 For nested workloads, generate the largest dataset once. Use the first N Patient lines and every Observation referring to one of them. For example, after generating 5,000 into a new directory, run:
 
 ```sh

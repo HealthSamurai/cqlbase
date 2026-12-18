@@ -21,6 +21,7 @@ All nine passes are checked against [independent code memberships](../synthea/sn
 | --- | ---: | ---: | --- |
 | [Synthea](results/1000.json) | 1,000 | 347,693 | Ten years of history |
 | [Synthea](results/5000.json) | 5,000 | 1,963,721 | Ten years of history |
+| [Synthea](results/10000.json) | 10,000 | 3,899,891 | Ten years of history |
 | [Wide stress case](results/100000.json) | 100,000 | 891,768 | Short histories, three codes |
 
 The [wide generator](wide.py) has a fixed seed and deliberately different selectivity. Every patient has 2–14 weight measurements. One in five has calcium measurements. One in a hundred has the rare code. Do not read the stress case as a larger Synthea sample. The values and thresholds are synthetic.
@@ -38,6 +39,8 @@ bash bench/synthea/generate.sh data/synthea-5000 5000
 diff -u bench/synthea/5000.json data/synthea-5000/manifest.json
 python3 bench/synthea/snapshot.py data/synthea-5000/input 1000 data/synthea-1000
 diff -u bench/synthea/1000.json data/synthea-1000/manifest.json
+bash bench/synthea/generate.sh data/synthea-10000 10000
+diff -u bench/synthea/10000.json data/synthea-10000/manifest.json
 python3 bench/dashboard/wide.py data/wide-100000
 ```
 

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CQLbase vs ClickHouse · Benchmarks</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="benchmarks.css">
+  <link rel="stylesheet" href="clickhouse.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="mark.svg" alt="" width="27" height="27">CQLbase</a>
+    <span class="slash">/</span><a href="benchmarks.html">Benchmarks</a>
+    <a class="return" href="benchmarks.html?size=1000000&amp;stat=time&amp;mode=cohort&amp;case=weight_high&amp;metric=time"><svg><use href="icons.svg#arrow-left"/></svg>All products</a>
+  </header>
+  <main>
+    <div class="heading">
+      <div>
+        <h1>Who weighed 90 kg or more in 2025?</h1>
+        <p>{patients:,} synthetic patients · {observations:,} FHIR observations · At least one qualifying measurement</p>
+      </div>
+      <div class="actions">
+        <a href="/?dataset=million&amp;example=weight"><svg><use href="icons.svg#square-terminal"/></svg>Open CQL in console</a>
+      </div>
+    </div>
+    <div class="match">
+      <div><svg><use href="icons.svg#circle-check"/></svg>Both queries returned the same <strong>{matches:,} patients</strong></div>
+      <span>Median of 4 warm runs · One CPU core</span>
+    </div>
+    <div class="pair">
+      <section>
+        <div class="timing">
+          <div>
+            <h2>CQLbase</h2>
+            <p>Prepared CQL over indexed FHIR data</p>
+          </div>
+          <strong>{cqlbase:.2f} <small>s</small></strong>
+        </div>
+        <progress value="{cqlbase}" max="{maximum}" aria-label="CQLbase time in seconds"></progress>
+        <h3>Clinical Quality Language</h3>
+        <pre tabindex="0" aria-label="Measured CQL">{cql}</pre>
+      </section>
+      <section class="clickhouse">
+        <div class="timing">
+          <div>
+            <h2>ClickHouse</h2>
+            <p>Handwritten SQL on a custom table · chDB</p>
+          </div>
+          <strong>{chdb:.2f} <small>s</small></strong>
+        </div>
+        <progress value="{chdb}" max="{maximum}" aria-label="ClickHouse time in seconds"></progress>
+        <h3>SQL</h3>
+        <pre tabindex="0" aria-label="Measured SQL">{sql}</pre>
+        <details>
+          <summary>Show ClickHouse table definition</summary>
+          <pre tabindex="0" aria-label="ClickHouse table definition">{schema}</pre>
+        </details>
+      </section>
+    </div>
+    <div class="notes">
+      <p><b>ClickHouse was {ratio:.1f}× faster on this query.</b> Its table groups readings by code and year. CQLbase ran the clinical rule directly.</p>
+      <details>
+        <summary>How we measured</summary>
+        <p>Both engines ran one at a time on the same VM with a 3,584 MiB limit each. Each ran three rounds in two fresh processes. We took the median of rounds two and three across both processes. Data was already loaded and OS file caches were uncontrolled.</p>
+        <p>We timed the full list of patient IDs, including decoding the ClickHouse result in Python. The console displays a count. Its timer covers a different operation. We rejected duplicate IDs and checked the sorted lists against the same independent SHA-256 digest.</p>
+        <a href="https://github.com/HealthSamurai/hackathon2026-cqlbase/tree/main/bench/dashboard/weight">Source code and raw timings<svg><use href="icons.svg#arrow-up-right"/></svg></a>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

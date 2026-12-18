@@ -15,6 +15,10 @@ Opening the console, choosing an example or following a benchmark link loads CQL
 
 The editor expects the supplied three-line header, Patient context and a final definition named `Result`. It supports the [engine subset](../README.md#supported-subset). Use the examples as starting points. Try `define Result: null or Count([Observation]) > 1` on Five patients. Only A matches. Select All patients to see the other four nulls. The table, patient detail and CSV distinguish null, false and zero. The clock measures the engine read and evaluation, excluding translation, networking, label lookup and HTML rendering. It is an interactive indicator, not a benchmark.
 
+### CQL and ClickHouse SQL
+
+Select [CQL vs SQL](https://cqlbase.5-222-102-166.sslip.io/assets/clickhouse.html) on Benchmarks to see both queries, their warm times and the number of matching patients. The same link appears in the million-patient **Weight ≥ 90 kg in 2025** population test. This [separate experiment](../bench/dashboard/weight/README.md) compares a prepared CQL query with handwritten SQL in embedded ClickHouse. Both return all matching IDs. **Open CQL in console** loads the same rule for an interactive count.
+
 ## Live population queries
 
 Open [Weight distribution](https://cqlbase.5-222-102-166.sslip.io/?dataset=million&example=distribution) and click **Run query**. The optional **Population** snapshot is the same synthetic stress dataset used in the one-million-patient benchmark. It contains 8,910,746 Observations and no Conditions. The separate **Clinical cases** dataset has 12 patients and includes diagnoses.

@@ -1,5 +1,4 @@
 """Embedded ClickHouse control for the million-patient weight demo."""
-from chdb import session
 from pathlib import Path
 import json
 import sys
@@ -19,14 +18,16 @@ DISTRIBUTION = """
            countIf(n = 3), countIf(n = 4), countIf(n >= 5)
     FROM (SELECT patient_id, count() AS n """ + MATCH + " GROUP BY patient_id)"
 
-def load(db, source):
-    db.query("""
+SCHEMA = """
         CREATE TABLE observations (
           patient_id String, system_uri LowCardinality(String), code LowCardinality(String),
           instant DateTime64(3, 'UTC'), unit_system LowCardinality(String),
           unit_code LowCardinality(String), amount Float64
         ) ENGINE = MergeTree ORDER BY (system_uri, code, toYear(instant), patient_id, instant)
-    """)
+    """
+
+def load(db, source):
+    db.query(SCHEMA)
     db.query(f"""
         INSERT INTO observations SELECT patient_id, system_uri, code,
           fromUnixTimestamp64Milli(at_ms, 'UTC'), unit_system, unit_code, amount
@@ -60,6 +61,8 @@ def measure(db, rounds):
         print(json.dumps([stop - start, result]))
 
 if __name__ == '__main__':
+    from chdb import session
+
     db = session.Session(str(Path(sys.argv[1]).resolve()))
     try:
         db.query('SET max_threads=1, use_query_cache=0, use_query_condition_cache=0, optimize_aggregation_in_order=1')

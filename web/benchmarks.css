@@ -33,7 +33,9 @@ h1 { font-size: 28px; line-height: 36px; letter-spacing: -.9px; font-weight: 640
 h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.35px; }
 p, .filter, .try, #summary { color: var(--muted); font-size: 13px; }
 .heading p { margin-top: 5px; }
-.actions { gap: 10px; }
+.actions { gap: 10px; flex-wrap: wrap; justify-content: flex-start; }
+.actions a[href="clickhouse.html"] { color: var(--blue); }
+#sql-study { margin: 16px 0 0 18px; font-size: 13px; color: var(--blue); }
 .actions > *, .picker, .try a { background: white; border: 1px solid #d6dde7; border-radius: 7px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 520; }
 .actions > *:hover, .picker:hover { border-color: var(--color-neutral-400); }
 #status { margin-top: 24px; }
@@ -156,6 +158,9 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   th, td { padding: 10px 12px; }
 }
 @media (max-width: 790px) {
+  .actions { gap: 6px; }
+  .actions > :is(a, button) { padding: 0 8px; gap: 5px; }
+  .actions svg { display: none; }
   main { margin: 20px auto 36px; width: calc(100% - 24px); }
   header { gap: 9px; padding: 0 14px; height: 53px; font-size: 12px; }
   .brand { font-size: 16px; gap: 5px; }

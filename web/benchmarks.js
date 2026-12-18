@@ -298,6 +298,7 @@ function start(data) {
     const cases = Object.keys(titles).filter(k => study.queries[k]);
     if (!cases.includes(scenario)) scenario = 'original';
     const query = report.queries[scenario];
+    $('sql-study').hidden = !(mode === 'cohort' && +size === 1000000 && scenario === 'weight_high');
     const runs = data.matrix[size][mode];
     const keys = search ? ['cqlbase', 'blaze', 'aidbox'] :
       blaze ? (metric === 'rss' ? ['blaze'] : Object.keys(study.queries[scenario])) : products;

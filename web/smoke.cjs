@@ -15,6 +15,16 @@ async function runExample(page) {
 }
 
 async function checkBenchmarks(page) {
+  await page.goto('/assets/benchmarks.html?size=1000000&mode=cohort&case=weight_high');
+  await page.getByRole('link', {name:'Compare with ClickHouse SQL'}).click();
+  const control = JSON.parse(await fs.readFile('../bench/dashboard/weight/results.json', 'utf8'));
+  assert.equal(await page.getByLabel('Measured CQL').textContent(), (await example('weight')).trim());
+  assert.match(await page.getByLabel('Measured SQL').textContent(), /SELECT DISTINCT patient_id[\s\S]*amount >= 90\.0/);
+  assert.equal(await page.locator('.match strong').innerText(), control.patients.toLocaleString('en-US') + ' patients');
+  assert.deepEqual(await page.locator('.timing strong').allTextContents(),
+    ['cqlbase', 'chdb'].map(k => (control[k].warm_median_ns.ids / 1e9).toFixed(2) + ' s'));
+  await page.getByText('Show ClickHouse table definition').click();
+  await page.getByLabel('ClickHouse table definition').waitFor();
   await page.goto('/');
   await page.getByRole('link', {name:'Benchmarks'}).click();
   await page.locator('#report').waitFor();

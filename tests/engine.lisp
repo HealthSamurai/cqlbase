@@ -1,8 +1,12 @@
 (load "src/load.lisp")
 (load "tests/elm.lisp")
+(load "tests/database.lisp")
+(load "tests/seek.lisp")
 (in-package #:cqlbase)
 
 (let ((work (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*))))
+  (assert (test-seek work))
+  (test-database work)
   (assert (test-elm (read-elm "build/Cohort.json")
                     (read-elm (namestring (merge-pathnames "Variant.json" work)))))
   (with-open-file (db (merge-pathnames "study.db" work))

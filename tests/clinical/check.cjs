@@ -93,6 +93,8 @@ async function main() {
     events[0].effectiveDateTime = date;
     write();
     cli("import",file("invalid.db"),file("data.ndjson"));
+    // Only A has the malformed date. A direct D lookup must never evaluate it.
+    assert.equal(cli("query",file("invalid.db"),file("Clinical.json"),"InPeriod","--patient","Patient/D"),true);
     rejects(["query",file("invalid.db"),file("Clinical.json"),"InPeriod"], /dateTime|calendar date/i);
   }
   console.log("Clinical checks passed");

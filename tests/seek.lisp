@@ -85,6 +85,24 @@
   (handler-case (progn (seek-patient db start end "A") nil)
     (error () t)))
 
+(defun test-read-retry (path)
+  ;; A short read followed by a kernel EFAULT must preserve the prefix.
+  ;; Use a null pread destination once to reproduce the errno on any Linux CPU.
+  (let ((bytes (make-array 8 :element-type '(unsigned-byte 8) :initial-element 255))
+        (calls 0))
+    (with-open-file (in path :element-type '(unsigned-byte 8))
+      (sb-int:encapsulate 'read-block-at 'test-read-retry
+        (lambda (read fd buffer size offset)
+          (case (incf calls)
+            (1 (funcall read fd buffer 2 offset))
+            (2 (funcall read fd (sb-sys:int-sap 0) size offset))
+            (3 (funcall read fd buffer size offset))
+            (otherwise (error "Unexpected extra read")))))
+      (unwind-protect (read-exactly (sb-sys:fd-stream-fd in) bytes 0 6)
+        (sb-int:unencapsulate 'read-block-at 'test-read-retry)))
+    (assert (= calls 3))
+    (assert (equalp bytes #(104 101 97 100 101 114 255 255)))))
+
 (defun test-seek-window (path)
   ;; A duplicate Coding and a record spanning several blocks share a patient.
   ;; The same ID also occurs at the start of the next coding group.
@@ -119,6 +137,7 @@
                         (concatenate 'string z64 "Z")))
          (lambdas (make-string 50000 :initial-element #\λ)))
     (test-seek-window path)
+    (test-read-retry path)
     ;; Adjacent groups share IDs. Only the requested group may answer.
     (check-seek-groups path
                        (list (mapcar (lambda (id) (cons id "e")) special)

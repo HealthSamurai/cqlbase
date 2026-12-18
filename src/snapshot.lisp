@@ -172,8 +172,7 @@
              (dynamic-extent previous))
     (flet ((refill ()
              (incf offset pos)
-             (setf pos 0 end (sb-sys:with-pinned-objects (block)
-                               (read-block-at fd (sb-sys:vector-sap block) (length block) offset)))
+             (setf pos 0 end (read-into fd block offset (length block)))
              (unless (plusp end) (error "Cannot read posting at byte ~D" offset))))
       (loop repeat n do
         ;; Include the tab so that A and AA compare differently.
@@ -221,11 +220,9 @@
           (when (and (zerop pos) (= end (length block)))
             (setf block (make-array (* 2 end) :element-type '(unsigned-byte 8))))
           (incf offset pos)
-          (setf pos 0 end (sb-sys:with-pinned-objects (block)
-                            (read-block-at fd (sb-sys:vector-sap block)
-                                           (if end-offset (min (length block) (- end-offset offset))
-                                               (length block))
-                                           offset)))
+          (setf pos 0 end (read-into fd block offset
+                                     (if end-offset (min (length block) (- end-offset offset))
+                                         (length block))))
           (unless (plusp end) (error "Cannot read event at byte ~D" offset))
           (setf newline (position 10 block :end end))
           (when (and (null newline) (< end (length block))) (error "Incomplete event row")))

@@ -4,10 +4,10 @@
 
 ## Build
 
-Run these commands from the repository root. `prepare` needs Python 3.11 or later, plus Node.js, Java and the engine set up by `test-engine`.
+Run these commands from the repository root. `prepare` needs Python 3.11 or later, plus Node.js and the Common Lisp engine set up by `scripts/build`.
 
 ```sh
-./scripts/test-engine
+./scripts/build
 ./web/prepare build/web
 ```
 
@@ -23,7 +23,7 @@ The script builds in a temporary directory inside the output directory and moves
 
 ## Output
 
-All files have mode `0444`.
+The console compiles examples from source at startup. The generated ELM files are available for offline inspection. All files have mode `0444`.
 
 | File | Contents |
 | --- | --- |

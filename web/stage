@@ -9,7 +9,7 @@ parser.add_argument("output", type=Path, help="a new directory")
 dest = parser.parse_args().output.resolve()
 root = Path(__file__).resolve().parents[1]
 dest.mkdir(parents=True, exist_ok=False)
-for pattern in ["src/*.lisp", "web/*.lisp", "web/examples/*.cql", "web/translate",
+for pattern in ["src/*.lisp", "web/*.lisp", "web/examples/*.cql",
                 "web/public/*", "build/demo/*.json", "build/demo/*.db"]:
     paths = sorted(root.glob(pattern))
     if not paths:
@@ -20,18 +20,6 @@ for pattern in ["src/*.lisp", "web/*.lisp", "web/examples/*.cql", "web/translate
         target = dest / src.relative_to(root)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, target)
-        target.chmod(0o755 if src.name == "translate" else 0o644)
+        target.chmod(0o644)
 
-# CQFramework runs with a private temporary directory and a fixed classpath.
-jars = dest / "build/jars"
-jars.mkdir()
-classpath = []
-for i, path in enumerate((root / "build/classpath").read_text().strip().split(":")):
-    src = Path(path)
-    if src.suffix != ".jar" or not src.is_file():
-        raise SystemExit(f"Missing dependency {src}")
-    target = jars / f"{i}-{src.name}"
-    shutil.copyfile(src, target)
-    classpath.append(str(target.relative_to(dest)))
-(dest / "build/classpath").write_text(":".join(classpath))
-print(f"Staged {len(classpath)} jars and the read-only app in {dest}")
+print(f"Staged the read-only app in {dest}")

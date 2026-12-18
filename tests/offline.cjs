@@ -92,7 +92,7 @@ async function main() {
   assert.match(variantCql, /define OtherPopulation:[^]*'718-7'/);
   fs.writeFileSync(temp("Variant.cql"), variantCql);
   fs.writeFileSync(temp("Variant.json"),
-    succeed(["translate", temp("Variant.cql")], process.env));
+    succeed(["translate", temp("Variant.cql")]));
 
   const original = {
     library: repo("build/Cohort.json"), definition: "InInitialPopulation",
@@ -130,12 +130,12 @@ async function main() {
     for (const library of [original, variant]) checkAnswers(db, library);
   assert.ok(!fs.existsSync(javaCalls), "Saved ELM must run without Java");
 
-  // Querying CQL needs Java. The failure proves that the stubs take effect.
+  // Both source and saved ELM work with failing java and mvn stubs.
   const study = databases[0];
   const cqlQuery = ["query", study, cohort, original.definition];
-  assert.deepEqual(JSON.parse(succeed(cqlQuery, process.env)).sort(), ["A", "D"]);
-  fail(cqlQuery, /\S/);
-  assert.ok(fs.existsSync(javaCalls), "The CLI bypassed the Java stubs");
+  assert.deepEqual(JSON.parse(succeed(cqlQuery)).sort(), ["A", "D"]);
+  assert.deepEqual(JSON.parse(succeed(["query",study,temp("Variant.cql"),variant.definition])), ["E"]);
+  assert.ok(!fs.existsSync(javaCalls), "Native CQL must not start Java or Maven");
 
   // Errors must not turn into false or an empty cohort.
   const unsupported = readJson(original.library);

@@ -61,9 +61,24 @@
   "Prepare a named expression from ELM JSON without reading a file."
   (%prepare (resolve-plan (parse-document text) definition)))
 
+(defun prepare-cql (source definition)
+  "Prepare CQL text and return its ELM document as a second value."
+  (let ((elm (compile-cql source)))
+    (values (%prepare (resolve-plan elm definition)) elm)))
+
+(defun read-source (path)
+  (with-open-file (in (native-path path) :external-format :utf-8)
+    ;; Bound the allocation even for malformed input and oversized files.
+    (let* ((buffer (make-string (1+ +cql-max-characters+)))
+           (n (read-sequence buffer in)))
+      (subseq buffer 0 n))))
+
 (defun prepare-query (path definition)
-  "Read a library once. The result can be used after removing the file."
-  (%prepare (resolve-plan (read-elm path) definition)))
+  "Read CQL or ELM once. The result can be used after removing the file."
+  (let ((type (pathname-type (native-path path))))
+    (cond ((equal type "cql") (values (prepare-cql (read-source path) definition)))
+          ((equal type "json") (%prepare (resolve-plan (read-elm path) definition)))
+          (t (error "Expected a .cql or .json library")))))
 
 (defun patient-hits (db plan patient count-p)
   "Search one coding group. Only the requested patient's rows reach event-test."

@@ -18,7 +18,7 @@ Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/)
 
 Run `./scripts/build` and use the [CLI](#run-cqlbase) or [ASDF system](#embed-in-sbcl). The CLI, embedded engine and web console compile supported CQL entirely in SBCL. Java, Maven and Node are only needed for independent checks and research tools. The [kernel roadmap](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/58) tracks remaining work.
 
-The lexer and parser read a library, check aliases, definition types and references, then emit ELM in memory. The same resolver handles imported ELM JSON. The native compiler validates **all** definitions. A single unsupported expression rejects the library with a line and column. The supported grammar is intentionally narrow. Use the [clinical](tests/clinical/Clinical.cql) and [count](tests/clinical/Counts.cql) libraries as examples. Unsupported forms include `or`, general lists, functions, ValueSets and arbitrary includes. The maximum source length is 65,536 characters, with at most 4,096 tokens, 128 definitions, 64 levels of nesting and 1,024 expanded nodes per expression.
+The lexer and parser read a library, check aliases, definition types and references, then emit ELM in memory. The same resolver handles imported ELM JSON. The native compiler validates **all** definitions. A single unsupported expression rejects the library with a line and column. The supported grammar is intentionally narrow. Use the [clinical](tests/clinical/Clinical.cql) and [count](tests/clinical/Counts.cql) libraries as examples. Unsupported forms include general lists, functions, ValueSets and arbitrary includes. The maximum source length is 65,536 characters, with at most 4,096 tokens, 128 definitions, 64 levels of nesting and 1,024 expanded nodes per expression.
 
 ## Run the reference test
 
@@ -164,6 +164,21 @@ This implementation rewrites every resource and index for each batch. Budget scr
 - Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. The [Common Lisp sorter](src/sort.lisp) uses a 16 MiB buffer budget and merges sorted runs on disk. A single input line can exceed this budget during parsing. The new file has mode 0600. See [atomic changes](#atomic-changes-from-lisp) for writer behavior.
 - The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. Version 2 also records distinct Observation counts and the effective date and quantity for each supported event. Version 1 remains readable for simple Observation code queries. Reimport to run event filters, counts per patient or Condition queries. Condition queries fail unless the input includes Condition resources.
 - The resolver accepts a tested subset of CQFramework 3.29.0 ELM for FHIR 4.0.1. This includes named code retrievals, Boolean existence, negation, conjunction, local definition references, date and quantity predicates and `Count([Observation])`. Unsupported expressions fail. The engine does not expand ValueSets or convert units.
+
+### Patient predicates and missing values
+
+The native compiler and ELM reader check scalar types before execution. Use `and`, `or`, `not`, `is null`, `is not null`, Boolean equality or integer comparisons (`=`, `!=`, `<`, `<=`, `>`, `>=`) at the patient level. Integer literals are nonnegative and at most 2,147,483,647. Event filters inside `where` keep the narrower grammar below. The [predicate library](tests/clinical/Predicates.cql) shows how the operators compose.
+
+Only a true result enters a Boolean cohort. Use `--values` or `:values t` for one value per patient, including false and null. In Lisp these are NIL and `:null`. Point queries preserve the same distinction. A standalone `null` has type `:null` and returns a map by default. Unknown patients still signal an error even for constant expressions.
+
+```sh
+./cqlbase query study.db tests/clinical/Predicates.cql UnknownOrHit --values
+# {"A":true,"B":null,"C":null,"D":true,"E":null}
+./cqlbase query study.db tests/clinical/Predicates.cql Either
+# ["A","C","D"]
+```
+
+`UnknownOrHit` combines null with calcium test membership using `or`. True determines the result. For the other patients it remains unknown. With `and`, false determines the result. A count of zero is a known integer. The [differential test](tests/clinical/predicates.cjs) uses CQFramework translation and cql-execution as an independent control.
 
 ### Clinical queries
 

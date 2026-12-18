@@ -5,29 +5,39 @@
           (totals-patients counts) (totals-observations counts)
           (totals-codings counts) (totals-skipped counts) (totals-conditions counts)))
 
+(defun json-scalar (value)
+  (case value ((nil) 'yason:false) ((t) 'yason:true) (:null 'yason:null) (otherwise value)))
+
+(defun write-result (result)
+  (if (hash-table-p result)
+      (progn
+        (maphash (lambda (key value) (setf (gethash key result) (json-scalar value))) result)
+        (yason:encode result))
+      (yason:encode (json-scalar result)))
+  (terpri))
+
 (defun query (path library definition &rest options)
   (let* ((query (prepare-query library definition))
          (point (and (= 2 (length options)) (equal "--patient" (first options))))
+         (all-values (equal options '("--values")))
          (count (equal options '("--count"))))
-    (unless (or point count (null options))
-      (error "Expected --count or --patient Patient/id"))
+    (unless (or point count all-values (null options))
+      (error "Expected --values, --count or --patient Patient/id"))
     (let ((result
             (if point
                 (with-database (db path)
                   (execute-query db query :patient (patient-id (second options))))
                 ;; Stream a one-shot cohort without indexing every patient first.
                 (with-open-file (db (native-path path) :external-format :utf-8)
-                  (population-value db query count)))))
-      (cond ((and point (eq :boolean (query-result-type query)))
-             (write-line (if result "true" "false")))
-            (t (yason:encode result) (terpri))))))
+                  (population-value db query count all-values)))))
+      (write-result result))))
 
 (defun usage ()
   (error "Usage: cqlbase import|import-full DB FILE_OR_DIR...
        cqlbase inspect|verify|export DB
        cqlbase get DB TYPE/ID
        cqlbase translate LIBRARY.cql
-       cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --patient Patient/id]"))
+       cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --values | --patient Patient/id]"))
 
 (defun run-command (command args)
   (cond

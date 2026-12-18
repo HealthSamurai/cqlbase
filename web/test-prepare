@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Check web/prepare on small synthetic data. Run scripts/build first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+fail() { echo "test-prepare: $*" >&2; exit 1; }
+reject() {
+    local status=$1 problem=$2 actual=0
+    shift 2
+    "$@" >"$work/out" 2>"$work/err" || actual=$?
+    [[ $actual == "$status" ]] || { cat "$work/err" >&2; fail "status $actual, expected $status: $*"; }
+    grep -qF -- "$problem" "$work/err" || { cat "$work/err" >&2; fail "missing message: $problem"; }
+}
+digest() { (cd "$1" && find . -type f -exec sha256sum {} + | sort); }
+
+# A private root pairs a tiny Synthea input with its own checksums.
+root="$work/private [root]"
+mkdir -p "$root/web" "$root/bench/synthea" "$work/input"
+cp web/prepare "$root/web/"
+cp cqlbase "$root/"
+for path in src build scripts tests web/examples; do ln -s "$PWD/$path" "$root/$path"; done
+cat >"$work/input/Patient.ndjson" <<'JSON'
+{"resourceType":"Patient","id":"b","name":[{"family":"O\"Neil","given":["Zoë","\u674e\t\u0001"]}],"birthDate":"1980-01-02","gender":"female"}
+{"resourceType":"Patient","id":"a","name":[{"family":"Solo"}]}
+JSON
+cat >"$work/input/Observation.ndjson" <<'JSON'
+{"resourceType":"Observation","id":"o","subject":{"reference":"Patient/b"},"code":{"coding":[{"system":"http://loinc.org","code":"718-7"}]}}
+JSON
+(cd "$work/input" && for name in Patient Observation; do
+    jq -n --arg name "$name.ndjson" --arg sha "$(sha256sum <"$name.ndjson" | cut -d' ' -f1)" \
+        --argjson bytes "$(wc -c <"$name.ndjson")" '{files:{($name):{bytes:$bytes,sha256:$sha}}}'
+done | jq -s '.[0] * .[1]') >"$root/bench/synthea/1000.json"
+
+# Relative paths follow the caller's directory.
+output="$work/new/out*put"
+(cd "$work" && "$root/web/prepare" "new/out*put" input)
+cat >"$work/expected" <<'JSON'
+{
+ "a": {
+  "name": "Solo",
+  "birthDate": "",
+  "gender": "",
+  "observations": 0,
+  "conditions": 0
+ },
+ "b": {
+  "name": "Zoë 李\t\u0001 O\"Neil",
+  "birthDate": "1980-01-02",
+  "gender": "female",
+  "observations": 1,
+  "conditions": 0
+ }
+}
+JSON
+cmp "$work/expected" "$output/synthea.json"
+jq -e 'length == 12 and ([.[].observations] | add) == 14 and ([.[].conditions] | add) == 8
+       and .A.name == "Patient A"' "$output/clinical.json" >/dev/null
+[[ $(ls -A "$output" | wc -l) == 13 ]] || fail "unexpected files in the output"
+[[ -z $(find "$output" -type f ! -perm 444) ]] || fail "unexpected file mode"
+[[ $(./cqlbase query "$output/clinical.db" "$output/gap.json" Result) == '["B","C","G","H"]' ]]
+
+# A rebuild is identical and keeps the optional dataset. Failures change nothing.
+before=$(digest "$output")
+unchanged() { [[ $(digest "$output") == "$before" && -z $(find "$output" -name '.prepare.*') ]] || fail "output changed"; }
+"$root/web/prepare" "$output"
+unchanged
+cp -R "$work/input" "$work/bad"
+printf x >>"$work/bad/Observation.ndjson"
+reject 1 "Observation.ndjson does not match bench/synthea/1000.json" "$root/web/prepare" "$output" "$work/bad"
+reject 1 "Patient.ndjson" "$root/web/prepare" "$output" "$work/absent"
+[[ ! -e $work/absent ]]
+rm "$root/web/examples"
+mkdir "$root/web/examples"
+echo broken >"$root/web/examples/zzz.cql"
+reject 1 "failed with status 1" "$root/web/prepare" "$output"
+unchanged
+
+reject 2 "required: OUTPUT_DIR" web/prepare
+reject 2 "unrecognized arguments: --bad" web/prepare "$work/never" --bad
+reject 2 "unrecognized arguments: c" web/prepare "$work/never" b c
+[[ ! -e $work/never ]]
+web/prepare --help | grep -qF "usage: prepare [-h] OUTPUT_DIR [SYNTHEA_INPUT_DIR]"
+echo "test-prepare: passed"

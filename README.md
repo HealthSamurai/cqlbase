@@ -54,7 +54,7 @@ For a second check, replace `17861-6` with `718-7` in a copy of the CQL library.
 
 ## Run CQLbase
 
-Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, install `sudo apt-get install sbcl cl-yason` and run `./scripts/build`. The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Python [source adapters](#other-input-sources).
+Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, install `sudo apt-get install sbcl cl-yason` and run `./scripts/build`. The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Common Lisp [source adapters](#other-input-sources).
 
 With the reference tools and gzip installed, run the integration and compiler comparison tests from the repository root. Tests use gzip to produce independent compressed inputs. The offline test runs the executable with no programs on its search path.
 
@@ -354,7 +354,7 @@ The evaluator checks event conditions in order. A false left operand of `and` ca
 
 ### Other input sources
 
-The optional Python adapters produce compact snapshots. See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment setup, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
+The optional SBCL adapters produce compact snapshots. See [FHIR search and Parquet](scripts/sources/README.md) for system libraries, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
 
 ## Research results
 

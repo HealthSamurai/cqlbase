@@ -14,7 +14,7 @@ case ${1:-} in
         shift 2
         work=$(mktemp -d -- "$(dirname -- "$db")/.cqlbase.XXXXXXXX")
         trap 'rm -rf -- "$work"' EXIT
-        "${CQLBASE_PYTHON:-python3}" -B "$root/scripts/sources/${source#import-}.py" \
+        sbcl --script "$root/scripts/sources/${source#import-}.lisp" \
             "$work/source" "$@"
         unset CQLBASE_FHIR_AUTHORIZATION
         "$engine" import "$db" "$work"/source/*.ndjson

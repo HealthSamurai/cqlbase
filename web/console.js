@@ -20,53 +20,103 @@ function sync() {
   $('highlight').scrollTo(source.scrollLeft, source.scrollTop);
   $('lines').scrollTop = source.scrollTop;
 }
-source.addEventListener('scroll', sync);
-source.addEventListener('input', paint);
-document.addEventListener('selectionchange', () => {
-  const left = source.value.slice(0, source.selectionStart);
-  $('position').textContent = 'Ln ' + left.split('\n').length + ', Col ' + (left.length - left.lastIndexOf('\n'));
-});
-source.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-    e.preventDefault();
-    if (!$('run').disabled) $('editor').requestSubmit();
-  }
-});
-$('editor').onreset = () => requestAnimationFrame(paint);
-$('dataset-picker').onchange = e => e.currentTarget.requestSubmit();
-$('toggle').onclick = () => document.body.classList.toggle('toggled');
-$('guide-button').onclick = () => $('guide').showModal();
-document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.type === 'search') e.preventDefault();
-  if (e.key === 'Escape' && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
-});
-document.querySelector('main').addEventListener('click', () => {
-  if (matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
-});
 function toast(text) {
   $('toast').textContent = text;
   $('toast').hidden = false;
   setTimeout(() => { $('toast').hidden = true; }, 2500);
 }
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(source.value); toast('CQL copied'); }
-  catch { source.select(); toast('Press Ctrl or ⌘ + C to copy'); }
-};
-document.addEventListener('htmx:afterSwap', e => {
-  if (e.detail.target.id === 'replay-content' && !$('replay').open) $('replay').showModal();
-  if (e.detail.target.id === 'person-content') $('person').showModal();
-  if (e.detail.target.id === 'results') paint();
-});
 for (const name of ['responseError', 'sendError', 'timeout'])
   document.addEventListener('htmx:' + name, () => toast('Request failed. Please try again.'));
-if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector('kbd').textContent = 'Ctrl ↵';
-paint();
-source.parentNode.classList.add("enhanced");
+
+function startEditor() {
+  source.addEventListener('scroll', sync);
+  source.addEventListener('input', paint);
+  document.addEventListener('selectionchange', () => {
+    const left = source.value.slice(0, source.selectionStart);
+    $('position').textContent = 'Ln ' + left.split('\n').length + ', Col ' + (left.length - left.lastIndexOf('\n'));
+  });
+  source.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      if (!$('run').disabled) $('editor').requestSubmit();
+    }
+  });
+  $('editor').onreset = () => requestAnimationFrame(paint);
+  $('dataset-picker').onchange = e => e.currentTarget.requestSubmit();
+  $('toggle').onclick = () => document.body.classList.toggle('toggled');
+  $('guide-button').onclick = () => $('guide').showModal();
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.type === 'search') e.preventDefault();
+    if (e.key === 'Escape' && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
+  });
+  document.querySelector('main').addEventListener('click', () => {
+    if (matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
+  });
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(source.value); toast('CQL copied'); }
+    catch { source.select(); toast('Press Ctrl or ⌘ + C to copy'); }
+  };
+  document.addEventListener('htmx:afterSwap', e => {
+    if (e.detail.target.id === 'person-content') $('person').showModal();
+    if (e.detail.target.id === 'results') paint();
+  });
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector('kbd').textContent = 'Ctrl ↵';
+  paint();
+  source.parentNode.classList.add("enhanced");
+  window.addEventListener('DOMContentLoaded', openBenchmark);
+}
+
+// Generations are rendered by the server. This only chooses which one to request.
+function startPlayer() {
+  const last = document.querySelectorAll('.event').length - 1;
+  const current = () => Number(document.querySelector('.event[aria-current]').dataset.generation);
+  let wanted = current(), playing = false, timer;
+  function setPlaying(on) {
+    playing = on;
+    clearTimeout(timer);
+    $('play').querySelector('span').textContent = on ? 'Pause' : 'Play';
+    $('play').querySelector('use').setAttribute('href', '/assets/icons.svg#' + (on ? 'pause' : 'play'));
+  }
+  function select(generation) {
+    const link = $('event-' + generation);
+    wanted = generation;
+    if (document.activeElement.matches('.event')) link.focus({preventScroll: true});
+    link.click();
+  }
+  $('play').onclick = () => {
+    setPlaying(!playing);
+    if (playing) select(wanted === last ? 0 : wanted + 1);
+  };
+  $('restart').onclick = () => { setPlaying(true); select(0); };
+  $('generation').addEventListener('click', e => {
+    const link = e.target.closest('.event');
+    if (!link || !e.isTrusted) return;
+    setPlaying(false);
+    wanted = Number(link.dataset.generation);
+  });
+  document.addEventListener('keydown', e => {
+    const step = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+    if (!step || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.target.closest('pre')) return;
+    e.preventDefault();
+    setPlaying(false);
+    if (wanted + step >= 0 && wanted + step <= last) select(wanted + step);
+  });
+  document.addEventListener('htmx:afterSettle', () => {
+    // Choices made during a request are dropped by hx-sync. Request the latest one now.
+    if (current() !== wanted) return select(wanted);
+    $('announce').textContent = $('event-title').textContent + '. ' + $('event-summary').textContent;
+    if (!playing) return;
+    if (wanted === last) setPlaying(false);
+    else timer = setTimeout(() => select(wanted + 1), 2000);
+  });
+  for (const name of ['responseError', 'sendError', 'timeout'])
+    document.addEventListener('htmx:' + name, () => { setPlaying(false); wanted = current(); });
+}
 
 // Only load a named, published query. The sandbox has its own 1,000-patient snapshot.
 async function openBenchmark() {
   const params = new URLSearchParams(location.search);
-  if (!params.has('bench') || !params.has('case') || !$('editor')) return;
+  if (!params.has('bench') || !params.has('case')) return;
   const original = source.value;
   try {
     const data = await (await fetch('/assets/benchmarks.json')).json();
@@ -85,4 +135,6 @@ async function openBenchmark() {
     toast('Could not load the benchmark query.');
   }
 }
-window.addEventListener('DOMContentLoaded', openBenchmark);
+
+if (source) startEditor();
+if ($('play')) startPlayer();

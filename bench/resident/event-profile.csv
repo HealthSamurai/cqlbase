@@ -1,0 +1,5 @@
+build,case,iterations,patients,cpu_ticks,gc_ticks,ticks_per_second,allocated_bytes
+9a42617,calcium_date,30,250,184725,0,1000000,16487120
+9a42617,calcium_high,30,100,328902,1160,1000000,57056768
+9a42617,weight_date,30,3771,650889,1651,1000000,68872960
+9a42617,weight_high,30,669,1243107,5644,1000000,234011104

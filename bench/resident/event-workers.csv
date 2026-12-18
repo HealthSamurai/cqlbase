@@ -1,0 +1,4 @@
+engine,build,sample,outcome,exit_code,wall_ns,max_rss_kib,cgroup_peak_bytes,database_bytes,index_bytes
+cqlbase,9a42617,run-1,ok,0,815780942,85888,59568128,338984816,
+duckdb,9a42617,run-1,ok,0,300555280,103772,65343488,67645440,
+fhir4ds,9a42617,run-1,ok,0,46711004507,1139988,1204289536,954478592,

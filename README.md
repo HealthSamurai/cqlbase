@@ -110,13 +110,17 @@ The [repeat-test examples](tests/clinical/Counts.cql) count distinct Observation
 
 The fixture uses ICD-10-CM E11.9 and LOINC 17861-6. Its measurement period includes both ends of 2026 UTC at millisecond precision. Event filters support full `effectiveDateTime` with seconds, a mandatory timezone and up to three fractional digits. Other effective types and partial dates are unsupported. Missing dates and quantities are unknown inside the filter and cannot satisfy it. HighResult requires a value of at least 10.0, the explicit UCUM system and code `mg/dL`, all on one event within the period. It checks the numeric value as a double with unqualified values at ordinary lab precision. A different unit is excluded. No UCUM conversion is performed.
 
+The evaluator checks event conditions in order. A false left operand of `and` can skip the right operand. A date-only query does not validate quantity fields. A numeric comparison rejects a nonnumeric or qualified value when it evaluates that field.
+
 ### Other input sources
 
 See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment setup, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
 
 ## Research results
 
-The [clinical benchmark on 5,000 patients](bench/resident/filters.md) covers date and quantity filters. It also checks how many false positives would result from combining different Observations for one patient.
+The [RocksDB experiment](bench/rocks/README.md) measured the space used by compressed and uncompressed patient groups, point reads and small synchronous writes. The regular CLI still uses a single snapshot file.
+
+In the [clinical benchmark on 5,000 patients](bench/resident/filters.md#reading-only-the-requested-event-fields), evaluating only the requested fields cut prepared date and quantity query times by 17–21× compared with the earlier reader. Direct typed DuckDB SQL remained faster on these filters.
 
 The [open-database benchmark](bench/resident/scan.md#directory-lookup-follow-up) checks prepared queries against FHIR4DS and direct DuckDB SQL. Reading only the relevant fields for unfiltered code lookups reduced the median time for 677 matching IDs from 14.13 ms to 0.73 ms on 5,000 patients. These measurements exclude startup and translation.
 

@@ -21,7 +21,7 @@ These are medians of seven prepared executions through materialized IDs, using t
 
 ## Reproduce
 
-Use the [resident prerequisites and databases](README.md#reproduce) with the checkout containing this report (engine and harness unchanged from `a287a13`), keeping the same `d`, `out` and `TMPDIR`. The typed table here replaces the code-only control for this comparison. Give the import and each measurement a fresh destination.
+Use the [resident prerequisites and databases](README.md#reproduce) at `6722d5c` for the baseline (engine unchanged from `70eb019`). For the optimized run use `9a42617` and replace both build labels below with `9a42617`. Keep the same `d`, `out` and `TMPDIR`. The typed table here replaces the code-only control for this comparison. Give the import and each measurement a fresh destination.
 
 ```bash
 scope .venv/bin/python bench/resident/filters.py "$d/input" "$out/events.db" > "$out/filters.json"
@@ -34,6 +34,23 @@ scope sbcl --script bench/resident/profile.lisp 70eb019 "$out/clinical.db" "$out
 ```
 
 The projection prints the counts of patients, unique Observations and coding rows to stderr. Expect 5,000, 1,963,721 and 1,982,379. The profile emits headerless rows in the order of [the published file](filters-profile.csv).
+
+## Reading only the requested event fields
+
+The [rerun at 9a42617](event-queries.csv) used the same three databases, four queries and measurement protocol. All 108 ID arrays again matched the source oracle. Medians use the last seven of nine calls. Speedup divides the original CQLbase time by the new time for the same predicate. Typed SQL remained faster on all four filters.
+
+| Predicate | CQLbase ms (range) | Speedup | Typed SQL ms | FHIR4DS ms |
+| --- | ---: | ---: | ---: | ---: |
+| Calcium in 2025 | 5.837 (5.769–6.163) | 21.10× | 2.552 | 1,040.974 |
+| Calcium in 2025 ≥ 10 mg/dL | 9.755 (9.672–10.943) | 18.85× | 2.630 | 1,081.226 |
+| Weight in 2025 | 20.437 (20.213–21.824) | 21.14× | 4.114 | 1,261.513 |
+| Weight in 2025 ≥ 90 kg | 39.940 (38.896–45.214) | 17.40× | 3.413 | 1,332.317 |
+
+The [worker RSS peaks](event-workers.csv) were 83.88 MiB for CQLbase, 101.34 MiB for typed SQL and 1,113.27 MiB for FHIR4DS. In the [separate allocation profile](event-profile.csv), a weight threshold query allocated about 7.8 MB on the Lisp heap, down from 265.7 MB. The SBCL allocation counter excludes Jansson's native allocations. Neither figure estimates the peak memory of one query.
+
+The [reader](../../src/snapshot.lisp) scans the selected group in 64 KiB blocks. If a row crosses a block boundary it is read again from its start. The buffer grows for an oversized row. Only a matching patient ID needs to become a string. For per-patient counts the key includes the Observation ID, so repeated Codings do not duplicate an event.
+
+The [event evaluator](../../src/events.lisp) reads a full timestamp separately and delays parsing the quantity until a predicate needs it. A false left operand of `and` skips the right operand. A null left operand still needs the right side because null and false yields false. When a numeric comparison is reached, Jansson checks for a number and rejects qualified values. JSON for other events is never combined with the date of the current event. The import format and version 2 files are unchanged.
 
 ## Counting repeat tests
 

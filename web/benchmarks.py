@@ -1,5 +1,6 @@
 """Check the published cohorts and package aggregate measurements for the read-only UI."""
 import csv
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import urlencode
@@ -76,22 +77,32 @@ def point_samples(report):
 
 def service_samples(report):
     # Blaze includes compilation, loopback HTTP and retrieval of a stored List.
-    blaze = json.loads((BENCH / "blaze/1000.json").read_text())
+    size = report["files"]["Patient.ndjson"]["rows"]
+    blaze = json.loads((BENCH / f"blaze/{size}.json").read_text())
+    resources = {name.split(".")[0]: info["rows"] for name, info in report["files"].items()}
+    if (blaze["import"]["resources"] != resources or blaze["warmups"] != 2
+            or blaze["cpus"] != [2, 3] or blaze["heap"] != "2g"
+            or blaze["cql_sha256"] != hashlib.sha256((BENCH.parent / "examples/Cohort.cql").read_bytes()).hexdigest()):
+        raise ValueError(f"Unexpected Blaze protocol for {size}")
     rows = {}
     for case in blaze["queries"]:
         name = case["label"]
         if name not in CASES:
             continue
         oracle = report["queries"][name]
-        samples = case["modes"]["subject-list"]["samples"]
+        run = case["modes"]["subject-list"]
+        samples = [run["first"], *run["samples"]]
+        expected = {"ResultIsTrue": oracle["patients"], "ResultIsFalse": size - oracle["patients"],
+                    "ResultIsNull": 0}
         if (case["code"] != oracle["code"] or case["ids_sha256"] != oracle["ids_sha256"]
-                or len(samples) != 7 or any(s["count"] != oracle["patients"] for s in samples)):
+                or case["partition"] != expected or name in rows or len(samples) != 8
+                or any(s["count"] != oracle["patients"] or s["total_ms"] <= 0 for s in samples)):
             raise ValueError(f"Blaze cohort mismatch for {name}")
         rows[name] = {key: [sample[key] for sample in samples] for key in
                       ("total_ms", "server_compile_ms", "server_evaluation_ms", "list_request_ms")}
     if set(rows) != set(CASES[:4]):
         raise ValueError("Incomplete Blaze run")
-    return dict(version=blaze["blaze"], queries=rows)
+    return dict(version=blaze["blaze"], rounds=["first", *report["rounds"][2:]], queries=rows)
 
 
 def bundle():
@@ -114,5 +125,6 @@ def bundle():
     if len({r["cpu"] for r in cohorts.values()}) != 1:
         raise ValueError("Population runs used different CPUs")
     searches = {size: search_samples(cohorts[size]) for size in ("1000", "100000")}
+    measures = {size: service_samples(cohorts[size]) for size in ("1000",)}
     return dict(cohorts=cohorts, point_ns=point_samples(cohorts["5000"]),
-                blaze=service_samples(cohorts["1000"]), searches=searches)
+                measures=measures, searches=searches)

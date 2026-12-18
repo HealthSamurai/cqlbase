@@ -29,16 +29,31 @@
     <p id="status" role="status">Loading verified samples…</p>
     <div id="report" hidden>
       <div class="filter">
-        <label class="picker"><svg><use href="icons.svg#database"/></svg>
-          <select id="dataset" aria-label="Benchmark dataset"></select>
-          <svg><use href="icons.svg#chevron-down"/></svg>
+        <div class="choice"><span>Patients</span><div id="sizes" role="group" aria-label="Patients"></div></div>
+        <label class="choice">Compare
+          <span class="picker"><select id="view" aria-label="Compare">
+            <option value="all">All tests</option>
+            <option value="search">FHIR search</option>
+            <option value="cohort">Population CQL</option>
+            <option value="blaze">Blaze CQL</option>
+            <option value="point">One patient</option>
+            <option value="resources">Memory &amp; storage</option>
+          </select><svg><use href="icons.svg#chevron-down"/></svg></span>
         </label>
+        <label class="choice" id="stat-picker">Timing
+          <span class="picker"><select id="stat" aria-label="Timing">
+            <option value="time">Warm median</option>
+            <option value="first">First pass</option>
+          </select><svg><use href="icons.svg#chevron-down"/></svg></span>
+        </label>
+      </div>
+      <div class="sample" aria-live="polite">
         <span id="volume"></span>
         <span class="verify"><svg><use href="icons.svg#circle-check"/></svg>Patient IDs verified</span>
       </div>
       <section class="matrix" aria-label="Product comparison">
         <div class="matrix-head">
-          <h2>Median time</h2>
+          <h2 id="table-title">Median time</h2>
           <span id="summary">Compare products within each row</span>
         </div>
         <div class="scroll" tabindex="0" role="region" aria-label="Benchmark results by product">
@@ -47,7 +62,7 @@
           </table>
         </div>
         <p id="limits" hidden></p>
-        <p id="note"><span id="fastest"><span class="key">Fastest</span> Lowest median in the row</span> <span class="dash">—</span> No measurement <span class="hint">Select a test for the query, versions and timing range.</span></p>
+        <p id="note"><span id="fastest"><span class="key">Fastest</span> Lowest time in the row</span> <span class="dash">—</span> No measurement <span class="hint" id="hint">Select a test for the query, versions and timing range.</span></p>
       </section>
       <p id="availability"></p>
     </div>

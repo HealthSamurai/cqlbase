@@ -175,7 +175,34 @@ Run this example once against a fresh full snapshot of `tests/data`. The two del
 
 A handle always reads its original generation. Use a fresh handle after committing. Writers prepare snapshots independently, then serialize the last generation check and rename under a short Linux `flock` on the parent directory. Two batches based on the same snapshot cannot both commit. Handle `cqlbase:stale-snapshot` by reopening the database and reassessing the changes. A full import deliberately replaces the file regardless of its prior generation.
 
-This implementation rewrites every resource and index for each batch. Budget scratch space for the NDJSON export, external sort and new snapshot. Use a local Linux filesystem and let CQLbase own the files. External in-place edits bypass this protocol. The API provides atomic visibility without a write-ahead log or power-loss recovery. The web console remains read-only.
+This implementation rewrites every resource and index for each batch. Budget scratch space for the NDJSON export, external sort and new snapshot. Use a local Linux filesystem and let CQLbase own the files. External in-place edits bypass this protocol. Standalone snapshots provide atomic visibility. For recovery across interruptions, use a durable directory. The web console remains read-only.
+
+### Durable directories
+
+Use the embedded API on a local Linux filesystem that honors file and directory `fsync`, atomic rename and `flock`. Choose a new directory under an existing parent. CQLbase owns the entire directory. Keep standalone snapshot commands away from its internal files.
+
+```lisp
+(cqlbase:create-store "study.store" '("tests/data"))
+(cqlbase:with-store (before "study.store")
+  (cqlbase:apply-batch before (list (cqlbase:delete-resource "Observation/a1")
+                                    (cqlbase:delete-resource "Observation/a2")))
+  (cqlbase:with-store (after "study.store")
+    (list (cqlbase:database-generation before) (cqlbase:verify-database before)
+          (cqlbase:database-generation after) (cqlbase:verify-database after))))
+;; (0 10 1 8)
+```
+
+`open-store` recovers the latest committed generation and pins it. Close it with `close-database`. Existing readers keep their original data until close. `with-live-database (live "study.store" :durable t)` follows batches on that handle. The same stale-writer checks apply. The directory lock serializes opens and the entire write, including validation and rebuilding all indexes. This favors a small recovery protocol over fast writes. Each open and each write reads the current snapshot to verify its checksum.
+
+**Commit and recovery.** The [store](src/store.lisp) uses a physical write-ahead log. A record points to a complete immutable snapshot in one of two alternating slots. The new slot is inaccessible through the API until its commit marker is present.
+
+1. Sync the fully built candidate, rename it to the inactive slot and sync the directory.
+2. Append and sync the record body, then append and sync the commit marker. A successful batch guarantees this commit is durable under the filesystem assumptions above. A crash or I/O error near the marker can leave the outcome unknown to the caller. Reopen and check the generation and affected resources before retrying.
+3. Write and sync a new checkpoint containing just the committed record. Rename it over the journal, sync the directory, unlink the obsolete slot and sync again. Linux frees its storage when the last pinned reader closes.
+
+`commits.wal` contains one checkpoint and at most one append. Each 48-byte little-endian frame contains the four-byte magic `CQL1`, a 32-bit frame length, 64-bit generation, 64-bit store identity, 64-bit snapshot length, CRC-32 of the file, CRC-32 of the preceding 36 bytes and eight bytes `COMMIT1!`. Recovery discards an incomplete append, rejects damaged complete records and checks the current file before reclaiming anything. Repeating recovery selects the same generation. CRC-32 detects accidental damage. Treat the directory as trusted.
+
+Run `./scripts/test-engine` to exercise [forced process exits](tests/store.lisp) during publication, recovery and reclamation, every truncated second frame and corruption of every frame byte. These tests use SIGKILL and synthetic files. They do not simulate device failure or physical power loss. An interrupted initial creation can leave an incomplete directory. Keep the original inputs and retry initialization in a fresh directory.
 
 ### Materialized CQL views
 

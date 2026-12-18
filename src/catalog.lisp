@@ -4,6 +4,8 @@
 ;; to a particular snapshot, so the same plan can run against another handle.
 (defstruct (database (:constructor %make-database (stream counts path)))
   stream counts path originals
+  ;; Durable stores use a monotonic commit number. Standalone files have none.
+  generation
   ;; Only the serialized point reader uses this scratch space.
   seek-buffer
   (lock (sb-thread:make-mutex :name "CQLbase snapshot"))

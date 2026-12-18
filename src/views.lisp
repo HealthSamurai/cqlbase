@@ -8,11 +8,11 @@
 (defstruct (materialization (:constructor %view (name query rows matches)))
   name query rows matches)
 
-(defun open-live-database (path)
-  (let ((reader (open-database path)))
+(defun open-live-database (path &key durable)
+  (let ((reader (if durable (open-store path) (open-database path))))
     (handler-case
         (progn (require-originals reader)
-               (check-generation (database-path reader) reader)
+               (check-current-snapshot reader)
                (%live reader))
       (error (cause) (close-database reader) (error cause)))))
 
@@ -23,16 +23,16 @@
       (setf (live-database-reader live) nil (live-database-views live) nil)))
   t)
 
-(defmacro with-live-database ((name path) &body body)
+(defmacro with-live-database ((name path &rest options) &body body)
   (let ((handle (gensym "LIVE")))
-    `(let ((,handle (open-live-database ,path)))
+    `(let ((,handle (open-live-database ,path ,@options)))
        (unwind-protect (let ((,name ,handle)) ,@body)
          (close-live-database ,handle)))))
 
 (defun current-reader (live)
   "Writers outside this handle must never leave a silently outdated view."
   (let ((reader (or (live-database-reader live) (error 'database-closed))))
-    (check-generation (database-path reader) reader)
+    (check-current-snapshot reader)
     reader))
 
 (defun find-view (live name)
@@ -128,7 +128,11 @@ A failed candidate leaves the file and all materializations unchanged."
                     base pending
                     (lambda (path)
                       (setf candidate (open-database path)
-                            (database-path candidate) (database-path base)
+                            (database-generation candidate) (when (database-generation base)
+                                                              (1+ (database-generation base)))
+                            (database-path candidate) (if (database-generation base)
+                                                          (store-file (store-root base) (database-generation candidate))
+                                                          (database-path base))
                             deltas (loop for view in (live-database-views live)
                                          append (view-deltas view candidate ids)))))))
              ;; The handle lock excludes readers until every view is current.

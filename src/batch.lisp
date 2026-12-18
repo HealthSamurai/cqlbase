@@ -64,16 +64,18 @@ Signal STALE-SNAPSHOT if another writer has replaced the file."
         (require-originals reader)
         (let* ((target (database-path reader))
                (size (hash-table-count pending)))
-          (check-generation target reader)
-          (call-with-workspace
-           (uiop:pathname-directory-pathname target)
+          (call-with-batch-workspace
+           reader
            (lambda (work)
              (let ((input (merge-pathnames "batch.ndjson" work)))
                (with-open-file (out input :direction :output :external-format :utf-8)
                  (write-batch-input reader pending out))
                ;; Reuse import validation and index construction for the final state.
                ;; Publication checks the generation again under the writer lock.
-               (publish-snapshot target work (list (sb-ext:native-namestring input)) t reader prepare))))
+               (let ((inputs (list (sb-ext:native-namestring input))))
+                 (if (database-generation reader)
+                     (commit-store reader work inputs prepare)
+                     (publish-snapshot target work inputs t reader prepare))))))
           size))))
 
 (defgeneric apply-batch (db changes)

@@ -162,7 +162,7 @@
                   when newline do (setf pos (1+ newline)) (return)
                   do (setf pos end) (refill))))))))
 
-(defun map-postings (db plan callback)
+(defun map-postings (db plan callback &key per-event)
   (multiple-value-bind (offset counts) (read-header db)
     (when (and (eq (getf plan :operation) :exists-condition)
                (zerop (totals-conditions counts)))
@@ -171,21 +171,42 @@
       (error "Reimport for event filters. Version 1 lacks effective dates and quantities."))
     (multiple-value-bind (start n) (locate-group db offset plan (totals-version counts))
       (when start
-        (unless (getf plan :where)
+        (unless (or per-event (getf plan :where))
           (return-from map-postings (map-posting-ids db start n callback)))
         (file-position db start)
-        (loop with previous = nil repeat n
+        ;; A repeated Coding on the same Observation emits identical adjacent
+        ;; rows. Count the Observation once. Exists only needs one hit per ID.
+        (loop with previous = nil with filter = (getf plan :where) repeat n
               for row = (read-line db)
               for id = (subseq row 0 (position #\Tab row))
-              when (and (not (equal id previous))
-                        (eq t (event-test (getf plan :where) row)))
-                do (setf previous id)
+              for key = (if per-event row id)
+              when (and (not (equal key previous))
+                        (or (null filter) (eq t (event-test filter row))))
+                do (setf previous key)
                    (funcall callback id))))))
+
+(defun observation-counts (db &optional patient plan)
+  (let ((counts (nth-value 1 (read-header db))) (values (make-hash-table :test 'equal))
+        (source (getf plan :source)))
+    (when (= 1 (totals-version counts)) (error "Reimport for per-patient observation counts"))
+    (when source
+      (map-postings db source (lambda (id) (incf (gethash id values 0))) :per-event t)
+      (read-header db))
+    (patient-rows db counts
+                  (lambda (id n)
+                    (let ((value (if source (gethash id values 0) n)))
+                      (when (equal id patient) (return-from observation-counts value))
+                      (unless patient (setf (gethash id values) value)))))
+    (if patient (error "Unknown Patient/~A" patient) values)))
 
 (defun membership (db plan)
   "Prepare one predicate over the population. No patient/event cross product."
   (case (getf plan :operation)
     (:not (complement (membership db (getf plan :operand))))
+    (:count-at-least
+     (let ((counts (observation-counts db nil (getf plan :count)))
+           (minimum (getf plan :minimum)))
+       (lambda (id) (>= (gethash id counts) minimum))))
     (:and (let ((a (membership db (getf plan :left)))
                 (b (membership db (getf plan :right))))
             (lambda (id) (and (funcall a id) (funcall b id)))))
@@ -202,14 +223,6 @@
         (patient-rows db (nth-value 1 (read-header db))
                       (lambda (id n) (declare (ignore n))
                         (when (funcall predicate id) (funcall callback id)))))))
-
-(defun observation-counts (db &optional patient)
-  (let ((counts (nth-value 1 (read-header db))) (values (make-hash-table :test 'equal)))
-    (when (= 1 (totals-version counts)) (error "Reimport for per-patient observation counts"))
-    (patient-rows db counts (lambda (id n)
-                              (if (equal id patient) (return-from observation-counts n)
-                                  (unless patient (setf (gethash id values) n)))))
-    (if patient (error "Unknown Patient/~A" patient) values)))
 
 (defun evaluate-patient (db plan patient)
   (let ((predicate (membership db plan)))

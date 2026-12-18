@@ -123,7 +123,7 @@
               (numbers (eq (getf plan :operation) :observation-count))
               (start (get-internal-real-time))
               (values (with-open-file (db (dataset-file ds) :external-format :utf-8)
-                        (if numbers (engine::observation-counts db) (engine::cohort db plan))))
+                        (if numbers (engine::observation-counts db nil plan) (engine::cohort db plan))))
               (elapsed (- (get-internal-real-time) start))
               (rows (if numbers
                         (loop for id in (dataset-ids ds) collect (cons id (gethash id values)))

@@ -96,6 +96,18 @@ Run `node tests/clinical/check.cjs` after the engine tests. The [clinical CQL li
 
 A Boolean expression gives matching IDs by default, a cohort size with `--count` or a Boolean with `--patient`. An integer expression gives a JSON object keyed by patient ID or the integer for one known patient. An unknown patient is an error. Applying `--count` to an integer expression fails.
 
+The [repeat-test examples](tests/clinical/Counts.cql) count distinct Observations per patient. A second matching Coding within one resource contributes nothing extra. Count accepts the same code, date and quantity filters as Observation existence queries. Compare the count to a nonnegative Integer with `>=` to select patients. Patients without matching tests have count zero.
+
+```bash
+./cqlbase translate tests/clinical/Counts.cql >build/Counts.json
+./cqlbase query study.db build/Counts.json CalciumCount
+# {"A":2,"D":1,"B":0,"C":0,"E":0}
+./cqlbase query study.db build/Counts.json RepeatCalcium
+# ["A"]
+./cqlbase query study.db build/Counts.json RepeatCalcium --count
+# 1
+```
+
 The fixture uses ICD-10-CM E11.9 and LOINC 17861-6. Its measurement period includes both ends of 2026 UTC at millisecond precision. Event filters support full `effectiveDateTime` with seconds, a mandatory timezone and up to three fractional digits. Other effective types and partial dates are unsupported. Missing dates and quantities are unknown inside the filter and cannot satisfy it. HighResult requires a value of at least 10.0, the explicit UCUM system and code `mg/dL`, all on one event within the period. It checks the numeric value as a double with unqualified values at ordinary lab precision. A different unit is excluded. No UCUM conversion is performed.
 
 ### Other input sources

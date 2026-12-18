@@ -83,6 +83,11 @@ async function main() {
     assert.equal((await api.post('/query',{data:form})).status(),415);
     assert.equal((await api.post('/query',{form,headers:{'Sec-Fetch-Site':'cross-site'}})).status(),403);
     const post = async fields => (await api.post('/query',{form:{...form,...fields}})).text();
+    const calciumCounts = {...form, source:form.source.replace(/exists (.*)/, 'Count($1)')};
+    const values = text => Array.from(text.matchAll(/class=['"]number['"]>(\d+)<\/span>/g), m => Number(m[1]));
+    assert.deepEqual(values(await post(calciumCounts)), [2,0,0,1,0]);
+    const detail = await api.post('/patient', {form:{...calciumCounts, patient:'B'}});
+    assert.deepEqual(values(await detail.text()), [0]);
     assert.match(await post({dataset:'unknown'}), /Choose a dataset/);
     assert.match(await post({source:await example('diagnosis')}), /no Condition coverage/);
     assert.match(await post({source:form.source+'\ninclude Unknown called Unknown'}), /supplied FHIR model/);

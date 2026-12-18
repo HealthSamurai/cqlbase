@@ -52,14 +52,16 @@ For a second check, replace `17861-6` with `718-7` in a copy of the CQL library.
 
 ## Run CQLbase
 
-The engine runs on Linux x86-64. For the CLI, install SBCL, Yason, Jansson, gzip and GNU coreutils. On Ubuntu 24.04, run `sudo apt-get install sbcl cl-yason libjansson4 gzip coreutils`. If the reference tools are available, run the integration and compiler comparison tests from the repository root.
+Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, install `sudo apt-get install sbcl cl-yason` and run `./scripts/build`. The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Python [source adapters](#other-input-sources).
+
+With the reference tools and gzip installed, run the integration and compiler comparison tests from the repository root. Tests use gzip to produce independent compressed inputs. The offline test runs the executable with no programs on its search path.
 
 ```sh
 ./scripts/test-engine
 sbcl --script tests/compare-cql.lisp
 ```
 
-For a standalone build, run `./scripts/build`. This writes `build/engine`. Run these commands from the repository root.
+To run the example after building, use these commands from the repository root.
 
 ```sh
 ./cqlbase import study.db tests/data
@@ -80,6 +82,25 @@ sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cq
 # ["E"]
 ```
 
+### Full resource snapshots
+
+By default, `import` writes a compact version 2 snapshot. Choose `import-full` for a version 3 snapshot that also retains every resource, including types outside the query projection. Both accept the same plain and gzip NDJSON sources. Use synthetic data only.
+
+```sh
+./build/engine import-full archive.db tests/data
+./build/engine get archive.db Observation/a1
+./build/engine query archive.db examples/Cohort.cql InInitialPopulation
+./build/engine verify archive.db
+# {"verifiedResources":10}
+./build/engine export archive.db >export.ndjson &&
+  ./build/engine import-full restored.db export.ndjson &&
+  cmp archive.db restored.db
+```
+
+Every retained resource needs a unique `resourceType/id` pair. Type names start with an uppercase ASCII letter and contain up to 64 ASCII letters or digits. `skippedOtherTypes` counts resources outside the CQL projection, even when retained. Original lines keep their whitespace, Unicode, escapes and decimal spelling. Export orders them by key and appends LF to each one. The order of input files and compression do not affect the database bytes.
+
+A [32-byte index entry](src/resource-index.lisp) per resource records the offset, lengths and CRC-32 checksums. `get` uses binary search and validates the visited index entries, keys and selected JSON. An absent key produces a CLI error. Use `verify` to check the entire snapshot, including order and coverage. It exports to private scratch space, rebuilds every projection and compares all bytes with the pinned file. Allow room in the temporary directory for the export, sort files and rebuilt snapshot. CRC-32 detects accidental damage and provides no authentication. A failed export can leave partial output. Check its exit status before using that output. Versions 1 and 2 require a fresh import from the original inputs to use these three commands.
+
 ### Embed in SBCL
 
 The ASDF system exposes prepared queries and read-only database handles. From a checkout after importing `study.db`, run these forms in SBCL.
@@ -97,6 +118,17 @@ The ASDF system exposes prepared queries and read-only database handles. From a 
 ;; (:BOOLEAN #("A" "D") 2 NIL)
 ```
 
+Build a snapshot and access the original JSON directly from Lisp with the same ASDF system.
+
+```lisp
+(cqlbase:import-database "archive.db" '("tests/data") :retain t)
+(cqlbase:with-database (db "archive.db")
+  (assert (= 10 (cqlbase:verify-database db)))
+  (cqlbase:get-resource db "Patient/A"))
+```
+
+`get-resource` returns the original JSON string or NIL for an absent valid key. `export-resources` takes a handle and a character output stream and returns the number of records written. `verify-database` accepts a `:scratch` directory. Omit `:retain t` for compact imports.
+
 `prepare-query` accepts either a `.cql` or `.json` file. `prepare-cql` accepts CQL text and returns a prepared query plus the ELM document as a second value. `compile-cql` returns just the ELM document. `prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
 
 Opening a database indexes the patient IDs, Observation totals and coding group offsets. A point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The one-shot CLI streams population queries without building the extra indexes.
@@ -105,8 +137,8 @@ Each handle keeps its file open across atomic replacements. Calls on one handle 
 
 ### Supported subset
 
-- Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped. This is a projection for code queries, without full FHIR validation or resource round trips.
-- Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. GNU sort uses a 16 MiB buffer and spills to disk.
+- Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped by the projection. Full FHIR profile validation is outside the importer.
+- Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. The [Common Lisp sorter](src/sort.lisp) uses a 16 MiB buffer budget and merges sorted runs on disk. A single input line can exceed this budget during parsing. The new file has mode 0600. Use a single writer. Atomic publication does not guarantee recovery after power loss.
 - The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. Version 2 also records distinct Observation counts and the effective date and quantity for each supported event. Version 1 remains readable for simple Observation code queries. Reimport to run event filters, counts per patient or Condition queries. Condition queries fail unless the input includes Condition resources.
 - The resolver accepts a tested subset of CQFramework 3.29.0 ELM for FHIR 4.0.1. This includes named code retrievals, Boolean existence, negation, conjunction, local definition references, date and quantity predicates and `Count([Observation])`. Unsupported expressions fail. The engine does not expand ValueSets or convert units.
 
@@ -144,9 +176,13 @@ The evaluator checks event conditions in order. A false left operand of `and` ca
 
 ### Other input sources
 
-See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment setup, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
+The optional Python adapters produce compact snapshots. See [FHIR search and Parquet](scripts/sources/README.md) for virtual environment setup, paginated HTTP import, the resource string column format, and the four-source comparison. FHIR search defaults to Patient and Observation. Pass `--types Patient,Observation,Condition` for diagnosis queries.
 
 ## Research results
+
+For a mixed point-read check on a synthetic version 2 or 3 snapshot, run `sbcl --script bench/resident/point.lisp archive.db`. It permutes patients and compares 13 prepared expressions against their population results. This checks access paths that share an evaluator. The per-read CPU times are indicative only.
+
+The reports below describe earlier engine revisions. The native JSON and posting readers have since changed. Re-measure on the target build before using these figures for planning.
 
 The [RocksDB experiment](bench/rocks/README.md#shared-byte-evaluator) measured the space used by compressed and uncompressed patient groups, point reads and small synchronous writes. The regular CLI still uses a single snapshot file.
 

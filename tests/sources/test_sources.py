@@ -260,7 +260,7 @@ class FhirTest(SourceTest):
         shutil.copy(ROOT / "cqlbase", root)
         (root / "scripts").symlink_to(ROOT / "scripts")
         engine = root / "build/engine"
-        engine.write_text("#!/bin/sh\nenv >&2\ntouch \"$2/snapshot\"\necho '{}'\n")
+        engine.write_text("#!/bin/sh\nenv >&2\ntouch \"$2\"\necho '{}'\n")
         engine.chmod(0o755)
         with Endpoint() as server:
             self.succeed("import-fhir", self.tmp / "stub.db", server.base, root=root,

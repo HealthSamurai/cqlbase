@@ -17,10 +17,13 @@
   (let ((in (open (native-path path) :external-format :utf-8))
         (ready nil))
     (unwind-protect
-         (multiple-value-bind (directory counts) (read-header in)
+         (multiple-value-bind (directory counts originals) (read-header in)
            (let* ((db (%make-database in counts))
                   (end (index-patients db)))
-             (index-groups db directory end directory)
+             (when originals
+               (unless (= end (third originals)) (error "Invalid resource section start"))
+               (setf (database-originals db) originals))
+             (index-groups db directory (or (fourth originals) end) (or (first originals) directory))
              (setf ready t)
              db))
       (unless ready (close in)))))

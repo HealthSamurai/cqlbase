@@ -1,37 +1,52 @@
 (in-package #:cqlbase)
 
-;; The first line holds the file size, directory offset and resource counts.
-;; Then come sorted patient IDs, runs of patient/observation pairs, and the
-;; directory mapping each (system, code) to a byte offset and a row count.
+;; The first 128 ASCII bytes contain size, code directory and counters.
+;; Version 3 adds the byte range of retained records. Its fixed-width index
+;; immediately precedes the code directory. All offsets are absolute.
 (defconstant +header-width+ 128)
 
-(defun write-header (stream size index counts)
-  (let ((text (format nil "CQLbase/2 ~D ~D ~D ~D ~D ~D ~D" size index
-                      (totals-patients counts) (totals-observations counts)
-                      (totals-codings counts) (totals-skipped counts) (totals-conditions counts))))
+(defun resource-count (counts)
+  (+ (totals-patients counts) (totals-observations counts)
+     (totals-conditions counts) (totals-skipped counts)))
+
+(defun write-header (stream size index counts &optional start end)
+  (let ((text (format nil "CQLbase/~D ~D ~D ~D ~D ~D ~D ~D~@[ ~D~]~@[ ~D~]"
+                      (totals-version counts) size index (totals-patients counts)
+                      (totals-observations counts) (totals-codings counts)
+                      (totals-skipped counts) (totals-conditions counts) start end)))
     (when (> (length text) +header-width+) (error "Snapshot header overflow"))
     (file-position stream 0)
     (format stream "~vA~%" +header-width+ text)))
 
 (defun read-header (stream)
   (file-position stream 0)
-  (destructuring-bind (version size index patients observations codings skipped &optional conditions)
-      (uiop:split-string (string-right-trim " " (read-line stream)) :separator " ")
-    (unless (and (equal version (if conditions "CQLbase/2" "CQLbase/1")) (= (parse-integer size) (file-length stream))
-                 (<= (file-position stream) (parse-integer index) (file-length stream)))
-      (error "Invalid or incomplete CQLbase snapshot"))
-    (values (parse-integer index)
-            (make-totals :version (if conditions 2 1)
-                         :conditions (if conditions (parse-integer conditions) 0)
-                         :patients (parse-integer patients)
-                         :observations (parse-integer observations)
-                         :codings (parse-integer codings)
-                         :skipped (parse-integer skipped)))))
+  (let ((header (make-string +header-width+)))
+    (unless (and (= +header-width+ (read-sequence header stream))
+                 (eql #\Newline (read-char stream nil)))
+      (error "Invalid or incomplete CQLbase snapshot header"))
+    (let* ((fields (uiop:split-string (string-right-trim " " header) :separator " "))
+           (version (position (first fields) '(nil "CQLbase/1" "CQLbase/2" "CQLbase/3") :test #'equal)))
+      (unless (and version (= (length fields) (ecase version (1 7) (2 8) (3 10))))
+        (error "Unsupported or incomplete CQLbase snapshot header"))
+      (destructuring-bind (size index patients observations codings skipped &optional (conditions 0) start end)
+          (mapcar #'natural-number (rest fields))
+        (unless (and (= size (file-length stream)) (plusp patients)
+                     (<= (file-position stream) index size))
+          (error "Invalid or incomplete CQLbase snapshot"))
+        (let ((counts (make-totals :version version :patients patients :observations observations
+                                   :conditions conditions :codings codings :skipped skipped)))
+          (values index counts
+                  (when (= version 3)
+                    (let* ((n (resource-count counts))
+                           (entries (- index (* n +resource-entry-size+))))
+                      (unless (<= (file-position stream) start end entries index)
+                        (error "Invalid resource section bounds"))
+                      (list entries n start end)))))))))
 
-(defun write-rows (input db directory)
+(defun write-rows (input db directory entries)
   ;; Bytewise sorting places a Patient key before its tab-delimited references.
   ;; It also groups identical IDs, and patients within each coding pair.
-  (let (last-event patient current-key start (n 0) (observations 0))
+  (let (last-event last-key raw-start raw-end patient current-key start (n 0) (observations 0))
     (flet ((finish-patient ()
              (when patient
                (format db "~A~C~D~%" patient #\Tab observations)
@@ -54,6 +69,16 @@
                     (when (char= (char row (1+ tab)) #\O) (incf observations)))
                    ((equal id patient) (error "Duplicate Patient/~A" id))
                    (t (finish-patient) (setf patient id)))))
+          (#\R
+           (finish-patient)
+           (let* ((tab (position #\Tab row))
+                  (key (subseq row 1 tab))
+                  (offset (file-position db)))
+             (when (equal key last-key) (error "Duplicate ~A" key))
+             (unless raw-start (setf raw-start offset))
+             (write-resource-entry entries offset key (subseq row (1+ tab)))
+             (write-line row db :start 1)
+             (setf last-key key raw-end (file-position db))))
           ((#\X #\Y)
            (finish-patient)
            (let* ((end (position #\Tab row :start (1+ (position #\Tab row))))
@@ -64,27 +89,41 @@
              (incf n)
              (write-line row db :start (1+ end))))))
       (finish-patient)
-      (finish-group))))
+      (finish-group)
+      (values raw-start raw-end))))
 
-(defun create-snapshot (workspace inputs)
-  (let* ((directory (uiop:ensure-directory-pathname workspace))
-         (staging (merge-pathnames "rows" directory))
-         (index (merge-pathnames "index" directory))
-         (counts (import-files inputs staging)))
-    ;; External merge sort bounds memory independently of the export size.
-    (uiop:run-program (list "env" "LC_ALL=C" "sort" "--parallel=1" "-S" "16M"
-                            "-T" workspace "-o" (namestring staging) "--" (namestring staging))
-                      :error-output :interactive)
-    (with-open-file (db (merge-pathnames "snapshot" directory)
-                        :direction :output :external-format :utf-8)
+(defun append-file-bytes (path out)
+  (with-open-file (in path :element-type '(unsigned-byte 8))
+    (loop with buffer = (make-array 65536 :element-type '(unsigned-byte 8))
+          for n = (read-sequence buffer in) while (plusp n)
+          do (write-sequence buffer out :end n))))
+
+(defun create-snapshot (workspace inputs &key retain)
+  (let* ((dir (uiop:ensure-directory-pathname workspace))
+         (staging (merge-pathnames "rows" dir))
+         (directory (merge-pathnames "index" dir))
+         (entries (merge-pathnames "records" dir))
+         (counts (import-files inputs staging :retain retain)))
+    (when retain (setf (totals-version counts) 3))
+    (sort-rows staging)
+    ;; SBCL bivalent streams keep byte offsets even when writing UTF-8 lines.
+    (with-open-file (db (merge-pathnames "snapshot" dir)
+                        :direction :output :element-type :default :external-format :utf-8)
       (write-header db 0 0 counts)
-      (with-open-file (input staging :external-format :utf-8)
-        (with-open-file (out index :direction :output :external-format :utf-8)
-          (write-rows input db out)))
-      (let ((offset (file-position db)))
-        (with-open-file (in index :external-format :utf-8)
-          (uiop:copy-stream-to-stream in db))
-        (write-header db (file-position db) offset counts)))
+      (multiple-value-bind (start end)
+          (with-open-file (input staging :external-format :utf-8)
+            (with-open-file (out directory :direction :output :external-format :utf-8)
+              (with-open-file (records entries :direction :output :element-type '(unsigned-byte 8))
+                (write-rows input db out records))))
+        (when retain
+          (unless (and start end
+                       (= (with-open-file (in entries :element-type '(unsigned-byte 8)) (file-length in))
+                          (* (resource-count counts) +resource-entry-size+)))
+            (error "Incomplete resource index"))
+          (append-file-bytes entries db))
+        (let ((offset (file-position db)))
+          (append-file-bytes directory db)
+          (write-header db (file-position db) offset counts start end))))
     counts))
 
 (defun locate-group (db offset plan &optional (version 2))
@@ -107,18 +146,6 @@
 
 ;; Use the already open file descriptor. Reopening the pathname could switch
 ;; snapshots during an atomic import, and the UTF-8 stream decodes whole events.
-(declaim (inline find-octet compare-octets))
-
-(sb-alien:define-alien-routine ("pread" read-block-at) sb-alien:long
-  (fd sb-alien:int) (buffer sb-sys:system-area-pointer)
-  (size sb-alien:unsigned-long) (offset sb-alien:long))
-
-(sb-alien:define-alien-routine ("memchr" find-octet) sb-sys:system-area-pointer
-  (bytes sb-sys:system-area-pointer) (byte sb-alien:int) (size sb-alien:unsigned-long))
-
-(sb-alien:define-alien-routine ("memcmp" compare-octets) sb-alien:int
-  (a sb-sys:system-area-pointer) (b sb-sys:system-area-pointer) (size sb-alien:unsigned-long))
-
 (defun map-posting-ids (db offset n callback)
   "Read only the first field of each sorted posting, once per distinct ID."
   (declare (optimize (speed 3)))
@@ -127,33 +154,26 @@
         ;; check-id accepts up to 64 ASCII characters. Keep the tab too.
         (previous (make-array 65 :element-type '(unsigned-byte 8)))
         (width 0) (pos 0) (end 0))
-    (declare (type fixnum pos end width))
-    (sb-sys:with-pinned-objects (block previous)
-      (let ((base (sb-sys:vector-sap block)) (last-id (sb-sys:vector-sap previous)))
-        (flet ((find-byte (byte limit)
-                 (let ((found (find-octet (sb-sys:sap+ base pos) byte (- limit pos))))
-                   (unless (zerop (sb-sys:sap-int found)) (sb-sys:sap- found base))))
-               (refill ()
-                 (incf offset pos)
-                 (setf pos 0 end (read-block-at fd base (length block) offset))
-                 (unless (plusp end) (error "Cannot read posting at byte ~D" offset))))
-          (loop repeat n do
-            ;; Include the tab so that A and AA compare differently.
-            (when (< (- end pos) (length previous)) (refill))
-            (unless (and (plusp width) (<= width (- end pos))
-                         (zerop (compare-octets last-id (sb-sys:sap+ base pos) width)))
-              (let ((tab (find-byte 9 (min end (+ pos (length previous))))))
-                (unless (and tab (> tab pos)) (error "Invalid patient ID in posting"))
-                (setf width (- (1+ tab) pos))
-                (replace previous block :start2 pos :end2 (1+ tab))
-                (let ((id (make-string (1- width) :element-type 'base-char)))
-                  (dotimes (i (length id))
-                    (setf (schar id i) (code-char (aref previous i))))
-                  (funcall callback id))))
-            ;; An event payload may span any number of blocks.
-            (loop for newline = (find-byte 10 end)
-                  when newline do (setf pos (1+ newline)) (return)
-                  do (setf pos end) (refill))))))))
+    (declare (type fixnum pos end width) (type octets block previous))
+    (flet ((refill ()
+             (incf offset pos)
+             (setf pos 0 end (sb-sys:with-pinned-objects (block)
+                               (read-block-at fd (sb-sys:vector-sap block) (length block) offset)))
+             (unless (plusp end) (error "Cannot read posting at byte ~D" offset))))
+      (loop repeat n do
+        ;; Include the tab so that A and AA compare differently.
+        (when (< (- end pos) (length previous)) (refill))
+        (unless (and (plusp width) (<= width (- end pos))
+                     (not (mismatch previous block :end1 width :start2 pos :end2 (+ pos width))))
+          (let ((tab (position 9 block :start pos :end (min end (+ pos (length previous))))))
+            (unless (and tab (> tab pos)) (error "Invalid patient ID in posting"))
+            (setf width (- (1+ tab) pos))
+            (replace previous block :start2 pos :end2 (1+ tab))
+            (funcall callback (ascii-field block pos tab))))
+        ;; An event payload may span any number of blocks.
+        (loop for newline = (position 10 block :start pos :end end)
+              when newline do (setf pos (1+ newline)) (return)
+              do (setf pos end) (refill))))))
 
 (defun map-events (db offset n filter per-event callback)
   "Scan complete event rows in a byte buffer. Decode only fields used by the query."

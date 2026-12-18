@@ -9,6 +9,7 @@
   name query rows matches source definition)
 
 (defgeneric restore-views (live))
+(defgeneric record-view-changes (live root frame slot deltas))
 
 (defun open-live-database (path &key durable)
   (let ((reader (if durable (open-store path) (open-database path))))
@@ -56,6 +57,11 @@
         (push (%view (copy-seq name) query rows n) (live-database-views live))
         (hash-table-count rows)))))
 
+(defun copy-view-rows (rows)
+  (let ((copy (make-hash-table :test 'equal :size (hash-table-count rows))))
+    (maphash (lambda (id value) (setf (gethash (copy-seq id) copy) value)) rows)
+    copy))
+
 (defun view-result (live name &key (patient nil patient-p) count)
   "Read one stored value, a Boolean cohort size or an independent copy of the value map."
   (when (and patient-p count) (error "Choose either a patient or a cohort count"))
@@ -71,9 +77,7 @@
              (unless (eq :boolean (query-result-type (materialization-query view)))
                (error "A cohort count requires a Boolean expression"))
              (materialization-matches view))
-            (t (let ((copy (make-hash-table :test 'equal :size (hash-table-count rows))))
-                 (maphash (lambda (id value) (setf (gethash (copy-seq id) copy) value)) rows)
-                 copy))))))
+            (t (copy-view-rows rows))))))
 
 (defun affected-patients (reader changes)
   ;; For a correction, invalidate both the old and new subject, even if the
@@ -138,7 +142,9 @@ A failed candidate leaves the file and all materializations unchanged."
                                                           (store-file (store-root base) (database-generation candidate))
                                                           (database-path base))
                             deltas (loop for view in (live-database-views live)
-                                         append (view-deltas view candidate ids)))))))
+                                         append (view-deltas view candidate ids))))
+                    (lambda (root frame slot)
+                      (record-view-changes live root frame slot deltas)))))
              ;; The handle lock excludes readers until every view is current.
              ;; If interrupted before the switch, current-reader detects the stale inode.
              (install-deltas live deltas)

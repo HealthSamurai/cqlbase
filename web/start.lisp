@@ -10,6 +10,7 @@
 (setf (html-mode) :html5)
 (load "web/query.lisp")
 (load "web/ui.lisp")
+(load "web/replay.lisp")
 (load "web/http.lisp")
 (load-data)
 (start)

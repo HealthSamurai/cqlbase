@@ -53,6 +53,7 @@ $('copy').onclick = async () => {
   catch { source.select(); toast('Press Ctrl or ⌘ + C to copy'); }
 };
 document.addEventListener('htmx:afterSwap', e => {
+  if (e.detail.target.id === 'replay-content' && !$('replay').open) $('replay').showModal();
   if (e.detail.target.id === 'person-content') $('person').showModal();
   if (e.detail.target.id === 'results') paint();
 });

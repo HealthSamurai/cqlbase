@@ -32,19 +32,25 @@
 
 (defun test-store-crashes (work)
   (let ((before '(:candidate-built :candidate-synced :candidate-renamed :candidate-published
-                  :body-written :body-synced))
+                  :feed-synced :feed-renamed :feed-published :body-written :body-synced))
         (after '(:marker-written :commit-synced :checkpoint-synced :checkpoint-renamed
                  :checkpoint-published :previous-unlinked :reclaimed)))
     (loop for phase in (append before after) for i from 0
           for root = (create-store (merge-pathnames (format nil "killed-~D/" i) work) '("tests/data"))
           for generation = (if (member phase before) 0 1) do
-      (with-live-database (live root :durable t)
-        (materialize-cql live "hit" (read-source "examples/Cohort.cql") "InInitialPopulation"))
       (with-store (pinned root)
-        (kill-store-writer root phase)
-        ;; Kill recovery itself before publishing the replacement checkpoint.
-        (when (eq phase :commit-synced)
-          (kill-store-writer root :checkpoint-synced))
+        (let ((cursor (with-live-database (live root :durable t)
+                        (materialize-cql live "hit" (read-source "examples/Cohort.cql") "InInitialPopulation")
+                        (nth-value 1 (subscribe-view live "hit")))))
+          (kill-store-writer root phase)
+          ;; Kill recovery itself before publishing the replacement checkpoint.
+          (when (eq phase :commit-synced)
+            (kill-store-writer root :checkpoint-synced))
+          (let ((feed (view-changes root "hit" cursor)))
+            (assert (= generation (length feed)))
+            (when feed
+              (assert (= 1 (getf (first feed) :after-count)))
+              (assert (equal "A" (getf (first (getf (first feed) :changes)) :patient))))))
         (check-recovered-store root generation)
         (check-recovered-store root generation)
         (assert (= 10 (verify-database pinned)))

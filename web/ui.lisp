@@ -31,6 +31,9 @@
                     (str (icon pic)) (esc title)))))
        (:a :class "page-link" :href "/live" :target "_blank" :rel "noopener" :title "Open in a new tab"
         (str (icon "database")) "Live Playground" (str (icon "arrow-up-right")))
+       (when *measure*
+         (htm (:a :class "page-link" :href "/cms130" :target "_blank" :rel "noopener"
+               (str (icon "stethoscope")) "Live CMS130" (str (icon "arrow-up-right")))))
        (:a :class "page-link" :href "/?replay=3" :target "_blank" :rel "noopener" :title "Open in a new tab"
         (str (icon "activity")) "Change feed" (str (icon "arrow-up-right")))
        (:a :class "page-link" :href "/assets/benchmarks.html"
@@ -245,7 +248,7 @@
            (:div :class "error" (str (icon "circle-alert"))
              (:div (:h3 "Query failed") (:p (esc reason)))))))
 
-(defun page-head (title &key live)
+(defun page-head (title &key live measure)
   (markup
     (:head
      (:meta :charset "utf-8")
@@ -256,6 +259,7 @@
      (:link :rel "stylesheet" :href "/assets/tokens.css")
      (:link :rel "stylesheet" :href "/assets/console.css")
      (when live (htm (:link :rel "stylesheet" :href "/assets/live.css")))
+     (when measure (htm (:link :rel "stylesheet" :href "/assets/measure.css")))
      (:script :src "/assets/htmx.min.js" :defer t "")
      (when live (htm (:script :src "/assets/live.js" :defer t "")))
      (:script :src "/assets/console.js" :defer t ""))))

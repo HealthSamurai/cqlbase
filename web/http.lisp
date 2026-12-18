@@ -34,6 +34,8 @@
   (handler-case
       (let ((path (ht:script-name*)) (method (ht:request-method*)))
         (cond
+          ((and (member method '(:get :head)) (equal path "/cms130"))
+           (measure-request method))
           ((and (member method '(:get :head)) (equal path "/live"))
            (live-request method))
           ((and (member method '(:get :head)) (equal path "/") (ht:get-parameter "replay"))
@@ -48,7 +50,7 @@
                                              (if (fifth example) "clinical"
                                                  (dataset-id (first *datasets*)))))))
              (render-page dataset example)))
-          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export" "/live") :test #'equal))
+          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export" "/live" "/cms130") :test #'equal))
            (cond
              ((not (equal (first (uiop:split-string (or (ht:header-in* "Content-Type") "")
                                                      :separator ";"))
@@ -61,6 +63,7 @@
                    (not (member (ht:header-in* "Sec-Fetch-Site") '("same-origin" "none") :test #'equal)))
               (setf (ht:return-code*) 403) "Expected a same-origin request")
              ((equal path "/live") (live-request method))
+             ((equal path "/cms130") (measure-request method))
              (t (console-request path))))
           (t (setf (ht:return-code*) 404) "Not found")))
     (query-error (e) (bad-query (princ-to-string e)))

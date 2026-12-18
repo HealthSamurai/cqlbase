@@ -17,6 +17,7 @@
 (defstruct program source plan elm)
 (defstruct answer dataset source rows show-all-p millis elm plan)
 (defvar *datasets*)
+(defvar *measure* nil)
 (defvar *templates*)
 (defvar *recent* nil)
 (defvar *cache-lock* (sb-thread:make-mutex))

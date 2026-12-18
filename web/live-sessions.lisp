@@ -12,6 +12,9 @@
 (defparameter *live-session-age* (* 2 60 60 internal-time-units-per-second))
 (defvar *live-sessions* (make-hash-table :test 'equal))
 (defvar *live-registry-lock* (sb-thread:make-mutex :name "live session registry"))
+(defvar *live-application* :editor)
+(defgeneric close-session-data (data))
+(defmethod close-session-data (data) (declare (ignore data)))
 
 (define-condition live-session-missing (error) ()
   (:report "This live session does not exist or has expired."))
@@ -27,6 +30,7 @@
 
 ;; A new session starts with one user, the request that creates it.
 (defstruct live-session
+  (application *live-application*)
   (id (live-nonce)) (csrf (live-nonce)) directory data
   (lock (sb-thread:make-mutex :name "live session"))
   (created (get-internal-real-time)) (touched (get-internal-real-time))
@@ -52,6 +56,7 @@
 After a failure it keeps its place in the table and the next sweep tries again."
   (let ((removed (handler-case
                      (let ((directory (live-session-directory session)))
+                       (close-session-data (live-session-data session))
                        (when directory
                          (uiop:delete-directory-tree directory :validate t
                                                                :if-does-not-exist :ignore))
@@ -101,7 +106,8 @@ After a failure it keeps its place in the table and the next sweep tries again."
   "Count the caller as a user before it waits, so a sweep cannot remove the session."
   (sb-thread:with-mutex (*live-registry-lock*)
     (let ((session (and token (gethash token *live-sessions*))))
-      (when (and session (not (live-session-closed session))
+      (when (and session (eq *live-application* (live-session-application session))
+                 (not (live-session-closed session))
                  (not (live-session-expired-p session)))
         (incf (live-session-users session))
         session))))

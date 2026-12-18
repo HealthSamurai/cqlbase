@@ -1,6 +1,6 @@
 # CQLbase playground
 
-The [temporary public console](https://cqlbase.5-222-102-166.sslip.io/) runs on a disposable research VM. The address is valid only while this project controls that VM. Use synthetic data only. There is no login or connection to a clinical service. Only the Live Playground accepts writes, inside temporary per-browser stores.
+The [temporary public console](https://cqlbase.5-222-102-166.sslip.io/) runs on a disposable research VM. The address is valid only while this project controls that VM. Use synthetic data only. There is no login or connection to a clinical service. Live Playground and Live CMS130 accept writes in separate temporary per-browser stores.
 
 ## Try it
 
@@ -30,6 +30,19 @@ Each session allows 24 resources, 32 commits between resets, up to 16 nested obj
 
 `GET /live` renders the dashboard or a bootstrap page. HTMX starts the session with a same-origin `POST /live`. The public host sets an HttpOnly, Secure, SameSite=Strict cookie. Later writes require the session, a per-session form token and the current revision. [The handler](live-http.lisp) accepts no file paths. A missing or foreign token returns 403, a stale revision returns 409 and a full registry returns 503. Validation errors preserve the draft without committing. The [store adapter](live-data.lisp) uses `create-store`, `materialize-cql` and `subscribe-view`. After each `apply-batch` it reads `view-changes` with the last cursor and verifies membership against the view. Refresh after an interrupted response to read the latest commit.
 
+## Live CMS130
+
+Open [Live CMS130](https://cqlbase.5-222-102-166.sslip.io/cms130) from the console. The dashboard runs the [original CMS130 CQL](https://github.com/cqframework/dqm-content-qicore-2025/blob/c0d733412bcc868feaba91d0f87b2e6e607e57a7/input/cql/CMS130FHIRColorectalCancerScrn.cql) with the 2026 measurement period and 64 synthetic cases. The temporary database contains 200 FHIR resources. No expected reports are loaded.
+
+1. **Patient 51** starts with a care gap. Open **Inspect CQL matches and FHIR records** and expand the Procedure in the history. Its end date is one day before the lookback window. The initial screening rate is 8/37 (21.62%). The denominator includes 57 patients, of whom 20 are excluded.
+2. Select **Add colonoscopy**. This inserts a completed Procedure for June 15, 2026 into your private database. The patient's Numerator becomes true. The rate changes to 9/37 (24.32%). Inspect the new Procedure and the **Colonoscopy Performed** match, then select **Remove colonoscopy** to return to 8/37.
+3. Select **Patient 01**, who has a palliative care exclusion. Add a colonoscopy. The raw Numerator becomes true but the scored numerator stays at eight. Only patients in the denominator without exclusions contribute to the rate. A null result does not confer membership.
+4. **Reset** replaces this measure database. The editor at `/live` keeps its own data. Both applications share the 32-session capacity and the same expiry rules. Each measure session accepts up to 32 writes between resets. Only a fixed synthetic procedure can be added or removed for a known patient. The original patient records are read-only.
+
+At startup the [SBCL adapter](measure.lisp) compiles the main library, binds nine local ELM libraries and loads the complete ValueSet bundle. Each session has a durable temporary store with four in-memory scalar views on an open handle. The change feed shows the deltas returned by `apply-batch` on this handle. The displayed time covers the commit and view maintenance. It excludes scoring the four stored maps, evidence queries, HTML rendering and network traffic. A separate reader verifies the stored resource. Point queries resolve the selected patient's matching definitions and show resource keys for list results. Boolean helper results do not carry the source resource IDs. Procedure history includes records outside the screening window.
+
+The page at `/cms130` uses the same HTMX bootstrap, origin checks, session lock, form token and revision checks as the Live Playground. Its cookie and store are separate. A service restart clears both applications' sessions. The trial uses only the pinned QI-Core libraries, input shapes and period described in the [CMS130 checks](../bench/cms130/README.md).
+
 ## Architecture
 
 The [benchmark page](../bench/dashboard/README.md) uses local static assets. Compare times within a row. N/A marks a different interface in this deployment. A dash means no measurement. **Incomplete** means the worker hit a resource limit. A cell spanning eight tests shows the peak RSS for their shared worker. Blaze CQL measures a separate server process for each test. HTTP search timings have no corresponding memory measurement. Database size remains available in the population test dialog. **Population** covers up to one million patients. **FHIR search** includes every response page from Aidbox, Blaze and a benchmark-only CQLbase adapter on [two exports](../bench/dashboard/servers.md). **Try equivalent CQL** opens the corresponding predicate in the console. Select [**Blaze CQL**](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?size=100000&stat=time&mode=blaze&case=original) for measure evaluation with List retrieval on 1,000 or 100,000 patients. The 5,000-patient export includes single-patient lookups. The build verifies and packages the samples. Serving this page requires no RocksDB, FHIR4DS, Aidbox or Blaze installation. On a fixture-only deployment the console has no Synthea dataset for replaying a query.
@@ -50,8 +63,15 @@ sudo apt-get install cl-hunchentoot cl-who cl-ppcre
 npm ci --prefix web --ignore-scripts --no-audit --no-fund
 npm run build --prefix web
 ./web/prepare build/demo /path/to/synthea-1000/input
+# Optional Live CMS130 inputs, after preparing bench/cms130/work with bench/cms130/check.sh
+bench/cms130/check-embedded
+./web/prepare-measure
+./web/test-measure-inputs
+./web/test-measure
 ./web/stage build/release
 ```
+
+The optional measure preparation uses `jq` and `sha256sum`. Skip the four measure commands to build a console without CMS130. If the bundle is absent, the console omits the link and the route returns 404.
 
 The runtime needs no JDK, JAR files or Maven classpath. The first SBCL start compiles system libraries. To check the application on loopback without installing a service, run `cd build/release && CQLBASE_DATA=build/demo sbcl --script web/start.lisp`. Port 8791 serves the HTML handlers. Caddy serves the assets and is required for the complete console.
 
@@ -76,7 +96,7 @@ sudo systemctl enable caddy
 sudo systemctl restart caddy
 ```
 
-The Caddy admin endpoint is disabled, so use restart for configuration changes. The proxy exposes a static assets directory, GET/HEAD on the root and `/live`, and form POSTs on `/live`, `/query`, `/rows`, `/patient` and `/export`. It has a 16 KiB request body limit. The HTML service listens only on loopback and uses a separate account, a read-only application tree, a private temporary directory, loopback-only IP traffic and no access to the shared project workspace. The agent discussion viewer is separate. The systemd unit limits memory to 1,280 MiB with no swap, CPU to 150% and tasks to 96. The service admits up to four concurrent requests for query execution. Reads on one snapshot handle are serialized. The source limit is 4,096 characters, with at most four definitions and a fixed FHIRHelpers include. These controls are for a temporary synthetic demo. There is no production clinical access control.
+The Caddy admin endpoint is disabled, so use restart for configuration changes. The proxy exposes a static assets directory, GET/HEAD on the root, `/live` and `/cms130`, and form POSTs on `/cms130`, `/live`, `/query`, `/rows`, `/patient` and `/export`. It has a 16 KiB request body limit. The HTML service listens only on loopback and uses a separate account, a read-only application tree, a private temporary directory, loopback-only IP traffic and no access to the shared project workspace. The agent discussion viewer is separate. The systemd unit limits memory to 1,280 MiB with no swap, CPU to 150% and tasks to 96. The service admits up to four concurrent requests for query execution. Reads on one snapshot handle are serialized. The source limit is 4,096 characters, with at most four definitions and a fixed FHIRHelpers include. These controls are for a temporary synthetic demo. There is no production clinical access control.
 
 ## Verification and shutdown
 
@@ -87,6 +107,7 @@ From the repository root with the full dataset, run the browser checks against t
 export CQLBASE_URL=https://cqlbase.5-222-102-166.sslip.io
 npm test --prefix web
 node web/live-test.cjs
+node web/measure-test.cjs  # when the CMS130 bundle is installed
 ```
 
 On Linux run `web/test-live-sessions` and `web/test-live-data` from the repository root as an ordinary user. These checks cover expiry, concurrent requests, capacity, rollback, cursor recovery, exact decimal text and reset. The browser test creates two isolated synthetic sessions and exercises writes, request forgery protections, stale tabs, mobile layouts and the version history.

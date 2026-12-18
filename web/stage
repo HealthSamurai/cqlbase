@@ -22,4 +22,4 @@ for pattern in ["src/*.lisp", "web/*.lisp", "web/examples/*.cql",
         shutil.copyfile(src, target)
         target.chmod(0o644)
 
-print(f"Staged the read-only app in {dest}")
+print(f"Staged the console and Live Playground in {dest}")

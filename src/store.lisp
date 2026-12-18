@@ -189,7 +189,12 @@
           (check-generation (database-path reader) reader)
           (call-with-workspace root function)))))
 
-(defun commit-store (reader work inputs prepare)
+;; One extra slot keeps an uncommitted candidate outside the retention window.
+(defconstant +change-retention+ 32)
+(defun change-file (root generation)
+  (merge-pathnames (format nil "changes-~2,'0D.bin" (mod generation (1+ +change-retention+))) root))
+
+(defun commit-store (reader work inputs prepare record-changes)
   "The caller holds the store lock from recovery through publication."
   (let* ((root (store-root reader))
          (generation (1+ (database-generation reader)))
@@ -203,6 +208,11 @@
     (store-boundary :candidate-renamed)
     (sync-path root)
     (store-boundary :candidate-published)
+    ;; A crashed attempt may have staged another feed for this generation.
+    ;; Even plain store writers must invalidate it before a retry commits.
+    (let ((slot (change-file root generation)))
+      (when (probe-file slot) (delete-file slot) (sync-path root))
+      (when record-changes (funcall record-changes root frame slot)))
     (append-publication root frame)
     (write-checkpoint root frame)
     (reclaim-previous root generation)))

@@ -13,6 +13,7 @@
 (load "tests/views.lisp")
 (load "tests/store.lisp")
 (load "tests/view-store.lisp")
+(load "tests/changes.lisp")
 (load "tests/planner.lisp")
 (in-package #:cqlbase)
 
@@ -26,6 +27,7 @@
   (assert (test-views work))
   (assert (test-store work))
   (assert (test-view-store work))
+  (assert (test-changes work))
   (assert (test-planner work))
   (assert (test-explain work))
   (assert (test-cql))

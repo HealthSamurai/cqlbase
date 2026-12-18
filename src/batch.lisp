@@ -55,7 +55,7 @@
              (write-line (resource-change-json change) out))
            pending))
 
-(defun commit-batch (db pending &optional prepare)
+(defun commit-batch (db pending &optional prepare record-changes)
   "Commit a nonempty list of changes to the path opened by DB. Return its size.
 DB remains pinned to the original snapshot. Open a new handle after success.
 Signal STALE-SNAPSHOT if another writer has replaced the file."
@@ -74,7 +74,7 @@ Signal STALE-SNAPSHOT if another writer has replaced the file."
                ;; Publication checks the generation again under the writer lock.
                (let ((inputs (list (sb-ext:native-namestring input))))
                  (if (database-generation reader)
-                     (commit-store reader work inputs prepare)
+                     (commit-store reader work inputs prepare record-changes)
                      (publish-snapshot target work inputs t reader prepare))))))
           size))))
 

@@ -119,7 +119,9 @@
              (loop while (plusp (cffi:foreign-funcall "rocksdb_iter_valid" :pointer it :uint8))
                    for p = (cffi:foreign-funcall "rocksdb_iter_key" :pointer it :pointer size :pointer)
                    for n = (cffi:mem-ref size :size)
-                   while (and (> n width) (zerop (compare-octets p key width)))
+                   while (and (> n width)
+                              (zerop (cffi:foreign-funcall "memcmp" :pointer p :pointer key
+                                                           :size width :int)))
                    do (when (or (null filter)
                                 (let ((v (cffi:foreign-funcall "rocksdb_iter_value" :pointer it
                                                                :pointer size :pointer)))

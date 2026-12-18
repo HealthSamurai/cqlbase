@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+    --load src/load.lisp \
+    --eval '(sb-ext:save-lisp-and-die "build/engine" :executable t :toplevel (function cqlbase::main) :save-runtime-options t)'

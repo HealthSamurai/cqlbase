@@ -1,0 +1,36 @@
+(in-package #:cqlbase)
+
+(defun read-elm (path)
+  (parse-document (uiop:read-file-string (sb-ext:parse-native-namestring path)
+                                         :external-format :utf-8)))
+
+(defun report-counts (counts)
+  (format t "{\"patients\":~D,\"observations\":~D,\"codings\":~D,\"skippedOtherTypes\":~D}~%"
+          (totals-patients counts) (totals-observations counts)
+          (totals-codings counts) (totals-skipped counts)))
+
+(defun query (path elm definition &rest options)
+  (let ((plan (resolve-plan (read-elm elm) definition)))
+    (with-open-file (db (sb-ext:parse-native-namestring path) :external-format :utf-8)
+      (cond ((null options)
+             (yason:encode (cohort db plan))
+             (terpri))
+            ((equal options '("--count"))
+             (format t "~D~%" (cohort-count db plan)))
+            ((and (= (length options) 2) (equal (first options) "--patient"))
+             (write-line (if (evaluate-patient db plan (patient-id (second options))) "true" "false")))
+            (t (error "Expected --count or --patient Patient/id"))))))
+
+(defun main ()
+  (handler-case
+      (destructuring-bind (command &rest arguments) (cdr sb-ext:*posix-argv*)
+        (cond ((equal command "import")
+               (report-counts (create-snapshot (first arguments) (rest arguments))))
+              ((equal command "query") (apply #'query arguments))
+              ((equal command "inspect")
+               (with-open-file (db (sb-ext:parse-native-namestring (first arguments)))
+                 (report-counts (nth-value 1 (read-header db)))))
+              (t (error "Unknown engine command ~A" command))))
+    (error (cause)
+      (format *error-output* "cqlbase: ~A~%" cause)
+      (sb-ext:exit :code 1))))

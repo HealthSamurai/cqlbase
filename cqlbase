@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)
+build=$root/build
+engine=$build/engine
+
+usage() {
+    echo 'Usage: cqlbase import DB FILE_OR_DIR...
+       cqlbase inspect DB
+       cqlbase translate LIBRARY.cql
+       cqlbase query DB LIBRARY.cql|ELM.json DEFINITION [--count | --patient Patient/id]' >&2
+    exit 2
+}
+
+scratch() {
+    work=$(mktemp -d -- "$1/.cqlbase.XXXXXXXX")
+    trap 'rm -rf -- "$work"' EXIT
+}
+
+translate() {
+    [[ $1 == *.cql && -f $1 ]] || usage
+    if [[ ! -s $build/classpath ]]; then
+        echo 'Run ./scripts/translate first to prepare CQFramework.' >&2
+        exit 1
+    fi
+    java -cp "$(<"$build/classpath")" org.cqframework.cql.cql2elm.cli.Main \
+         --input "$1" --output "$work/query.json" --format JSON >&2
+    jq -e '(.library.statements.def | length > 0) and
+           all(.library.annotation[]?; .errorSeverity != "error")' "$work/query.json" >/dev/null
+}
+
+case ${1:-} in
+    import)
+        (( $# >= 3 )) || usage
+        db=$2
+        shift 2
+        if [[ -L $db || -d $db || ( -s $db && $(head -c 10 -- "$db") != "CQLbase/1 " ) ]]; then
+            echo "Refusing to replace a non-snapshot or symbolic link: $db" >&2
+            exit 1
+        fi
+        scratch "$(dirname -- "$db")"
+        totals=$("$engine" import "$work" "$@")
+        mv -fT -- "$work/snapshot" "$db"
+        echo "$totals"
+        ;;
+    inspect)
+        (( $# == 2 )) || usage
+        exec "$engine" inspect "$2"
+        ;;
+    translate)
+        (( $# == 2 )) || usage
+        scratch "${TMPDIR:-/tmp}"
+        translate "$2"
+        cat "$work/query.json"
+        ;;
+    query)
+        (( $# >= 4 )) || usage
+        case $3 in
+            *.json) exec "$engine" query "${@:2}" ;;
+            *.cql)
+                scratch "${TMPDIR:-/tmp}"
+                translate "$3"
+                "$engine" query "$2" "$work/query.json" "${@:4}"
+                ;;
+            *) usage ;;
+        esac
+        ;;
+    *) usage ;;
+esac

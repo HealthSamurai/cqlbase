@@ -26,7 +26,7 @@ function el(tag, text, cls) {
 }
 
 function series(data, mode, size, scenario, key, metric) {
-  if (mode === 'search') return data.search.queries[scenario].samples_ns[key].slice(2).map(ns => ns / 1e6);
+  if (mode === 'search') return data.searches[size].queries[scenario].samples_ns[key].slice(2).map(ns => ns / 1e6);
   if (mode === 'blaze') return data.blaze.queries[scenario][key];
   if (mode === 'point') {
     const passes = data.point_ns[scenario];
@@ -107,7 +107,7 @@ function showDetails(mode, report, query) {
     section('Same inputs and limits', 'Linux x86-64 on AMD EPYC. Each process runs separately on CPU ' + report.cpu + ' with a 3,584 MiB memory limit and no swap. Both DuckDB connections use one thread. File caches are uncontrolled. First pass means the first call for each query in sequence on an open database.');
     section('Storage and memory', 'CQLbase reads indexed event rows. The Snappy RocksDB adapter reads a projection of those rows and uses the same predicate code. FHIR4DS translates CQL over full resource JSON. DuckDB SQL runs a hand-written equivalent on typed columns. Peak RSS covers all eight queries and the runtime. Storage measures logical file sizes.');
   } else if (mode === 'search') {
-    section('FHIR search · three HTTP endpoints', 'Each client requests matching Patient IDs with the same reverse chain, LOINC system and code, _elements=id and _count=1000. Timing includes loopback HTTP, reading one complete page, parsing the Bundle and extracting IDs. Each endpoint gets two warmup rounds and seven timed rounds. The starting endpoint rotates.');
+    section('FHIR search · three HTTP endpoints', 'Each client requests matching Patient IDs with the same reverse chain, LOINC system and code, _elements=id and _count=' + report.files['Patient.ndjson'].rows + '. Timing includes loopback HTTP, fetching all pages, parsing each Bundle and extracting IDs. Each endpoint gets two warmup rounds and seven timed rounds. The starting endpoint rotates.');
     section('Shared host and limits', 'Docker on Linux arm64 under OrbStack. Each deployment shares the same two logical CPUs, with a 4 GiB limit and swap disabled. Requests run one at a time. Aidbox has 3 GiB plus 1 GiB for PostgreSQL 18.7. Blaze has a 2 GiB JVM heap. The servers can return different amounts of metadata.');
     section('What each endpoint does', 'The benchmark-only CQLbase adapter compiles the equivalent CQL on each request and returns minimal Patient entries. It supports just this search shape. Blaze and Aidbox run their FHIR search APIs. Aidbox uses Basic authentication, a multicolumn GIN index on patient and resource, custom plans and enable_material=off. The other endpoints run without authentication.');
     section('Equivalent CQL', query.cql);
@@ -138,30 +138,33 @@ function start(data) {
   if (!Object.hasOwn(data.cohorts, size)) size = data.cohorts[10000] ? '10000' : '5000';
   let scenario = params.get('case') || 'original';
   let metric = ['first', 'disk', 'rss'].includes(params.get('metric')) ? params.get('metric') : 'time';
-  for (const s of Object.keys(data.cohorts)) {
+  let searchSize = Object.hasOwn(data.searches, size) ? size : '1000';
+  function datasetOption(s) {
     const profile = +s >= 100000 ? 'Stress' : 'Synthea';
-    $('dataset').add(new Option(profile + ' · ' + number(+s) + ' patients', s));
+    return new Option(profile + ' · ' + number(+s) + ' patients', s);
   }
   function render() {
     const cohort = mode === 'cohort', blaze = mode === 'blaze', search = mode === 'search';
-    const chosen = cohort ? size : mode === 'point' ? '5000' : '1000';
+    const chosen = cohort ? size : search ? searchSize : mode === 'point' ? '5000' : '1000';
     const report = data.cohorts[chosen];
-    const cases = Object.keys(titles).filter(k => !(blaze || search) || data[mode].queries[k]);
+    const study = search ? data.searches[chosen] : blaze ? data.blaze : report;
+    const cases = Object.keys(titles).filter(k => study.queries[k]);
     if (!cases.includes(scenario)) scenario = 'original';
     const query = report.queries[scenario];
     if (!cohort) metric = 'time';
     const keys = cohort ? Object.keys(report.workers) : search ? ['cqlbase', 'blaze', 'aidbox'] :
       blaze ? Object.keys(data.blaze.queries[scenario]) : ['end', 'start', 'rocks'];
     const versions = cohort ? Object.fromEntries(keys.map(k => [k, report.workers[k].version])) :
-      search ? {...data.search.versions, cqlbase: 'Adapter · ' + data.search.versions.cqlbase} :
+      search ? {...study.versions, cqlbase: 'Adapter · ' + study.versions.cqlbase} :
       blaze ? {} : {end:'45b8672', start:'7c5da89', rocks:'8.9.1'};
     const unit = mode === 'point' ? 'µs' : 'ms';
     const resource = ['rss', 'disk'].includes(metric);
     const first = metric === 'first';
     const samples = (name, key, field) => series(data, mode, chosen, name, key, field);
     document.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', button.dataset.mode === mode));
+    $('dataset').replaceChildren(...Object.keys(search ? data.searches : data.cohorts).map(datasetOption));
     $('dataset').value = chosen;
-    $('dataset').disabled = !cohort;
+    $('dataset').disabled = !cohort && !search;
     $('scenario').replaceChildren(...cases.map(k => new Option(titles[k], k)));
     $('scenario').value = scenario;
     $('metric').value = metric;
@@ -169,7 +172,7 @@ function start(data) {
     const obs = report.files['Observation.ndjson'];
     $('volume').textContent = number(obs.rows) + ' Observations · ' + format((obs.bytes + report.files['Patient.ndjson'].bytes) / 1048576) + ' MiB input';
     $('result').replaceChildren(el('b', number(query.patients)), 'of ' + number(+chosen) + ' patients matched');
-    const source = search ? 'GET /fhir' + data.search.queries[scenario].path : query.cql;
+    const source = search ? 'GET /fhir' + study.queries[scenario].path : query.cql;
     $('query-label').textContent = search ? 'FHIR search' : 'Query';
     const copyLabel = search ? 'Copy request' : 'Copy CQL';
     $('copy').querySelector('span').textContent = copyLabel;
@@ -195,7 +198,8 @@ function start(data) {
     $('method').onclick = () => showDetails(mode, report, query);
     plot(keys.map(key => ({key, version: versions[key], samples: samples(scenario, key, metric)})), resource ? 'MiB' : unit);
     $('caption').textContent = search ?
-      'Median of seven HTTP searches after two warmups. All three return the same patient IDs. CQLbase uses a benchmark adapter that compiles CQL per request. Aidbox and Blaze use FHIR search.' :
+      'Median of seven complete HTTP searches after two warmups. CQLbase uses a benchmark adapter that compiles CQL per request. Aidbox and Blaze use FHIR search. ' +
+      (study.queries[scenario].pages?.blaze > 1 ? 'Blaze returned ' + study.queries[scenario].pages.blaze + ' pages. Each other endpoint returned one.' : 'Each endpoint returned one page.') :
       blaze ?
       'Blaze ' + data.blaze.version + ' · Seven warm HTTP requests. Each dot is a median. Total includes compilation, evaluation and list retrieval.' :
       mode === 'point' ? 'Each dot is the median of 14 pass averages. Each pass checks all 5,000 patients in shuffled order. Lines show the range.' :
@@ -243,13 +247,17 @@ function start(data) {
       $('cases').append(tr);
     }
     $('table-title').textContent = search ? 'FHIR Patient search' : blaze ? 'Subject-list requests' : 'All scenarios';
-    $('summary').textContent = (first ? 'First pass' : 'Median time') + ' · ' + unit + (blaze || search ? ' per request' : mode === 'point' ? ' per lookup' : ' per cohort');
+    $('summary').textContent = (first ? 'First pass' : 'Median time') + ' · ' + unit + (search ? ' per search' : blaze ? ' per request' : mode === 'point' ? ' per lookup' : ' per cohort');
     $('note').textContent = blaze ? 'Server timings include a different workload from embedded readers. Component medians do not sum to the total.' :
       search ? 'Each deployment used the same two CPUs and a 4 GiB budget on one ARM64 host. Auth and response metadata differ. See Methodology for Aidbox indexing and adapter limits.' :
       'Green marks the lowest observed time in each row. Small differences may reflect run-to-run variation. Select a row to inspect the query.';
     history.replaceState(null, '', '?' + new URLSearchParams({mode, size:chosen, case:scenario, metric}));
   }
-  $('dataset').onchange = e => { size = e.target.value; render(); };
+  $('dataset').onchange = e => {
+    if (mode === 'search') searchSize = e.target.value;
+    else size = e.target.value;
+    render();
+  };
   $('scenario').onchange = e => { scenario = e.target.value; render(); };
   $('metric').onchange = e => { metric = e.target.value; render(); };
   document.querySelectorAll('[data-mode]').forEach(button => {

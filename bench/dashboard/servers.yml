@@ -10,7 +10,7 @@ services:
     volumes:
       - ../../src:/work/src:ro
       - ../../examples:/work/examples:ro
-      - ../../build/servers/study.db:/work/study.db:ro
+      - ${BENCH_DB:-../../build/servers/study.db}:/work/study.db:ro
       - ./search.lisp:/work/search.lisp:ro
     command: ["sbcl", "--script", "search.lisp"]
   db:

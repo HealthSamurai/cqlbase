@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "blaze"))
@@ -17,7 +17,6 @@ sys.path.insert(0, str(HERE.parent))
 from verify_samples import check_ids
 
 PORTS = {"aidbox": 18888, "blaze": 18080, "cqlbase": 18791}
-MANIFEST = json.loads((HERE.parent / "synthea/1000.json").read_text())
 CASES = ("original", "rare", "frequent", "absent")
 
 
@@ -38,7 +37,7 @@ class Fhir:
         return json.loads(data)
 
 
-def seed(engine, directory):
+def seed(engine, directory, manifest):
     if engine not in ("aidbox", "blaze"):
         raise ValueError("Import CQLbase with the CLI")
     server = Fhir(engine)
@@ -52,7 +51,7 @@ def seed(engine, directory):
         if server.request(f"/{kind}?_summary=count").get("total") != 0:
             raise RuntimeError(f"Refusing to seed a nonempty or unknown {kind} search")
         with (directory / f"{kind}.ndjson").open("rb") as src:
-            if hashlib.file_digest(src, "sha256").hexdigest() != MANIFEST["files"][f"{kind}.ndjson"]["sha256"]:
+            if hashlib.file_digest(src, "sha256").hexdigest() != manifest["files"][f"{kind}.ndjson"]["sha256"]:
                 raise ValueError(f"Wrong {kind} input")
     for kind in ("Patient", "Observation"):
         with (directory / f"{kind}.ndjson").open() as source:
@@ -70,12 +69,37 @@ def seed(engine, directory):
                 raise RuntimeError(f"{kind} count mismatch")
 
 
-def search_path(code):
+def search_path(code, size):
     return "/Patient?" + urlencode({"_has:Observation:subject:code": "http://loinc.org|" + code,
-                                    "_elements": "id", "_count": "1000"})
+                                    "_elements": "id", "_count": size})
 
 
-def measure(out, revision):
+def fetch_ids(server, path, size):
+    ids, pages = [], 0
+    while True:
+        page = server.request(path)
+        pages += 1
+        if (page["resourceType"] != "Bundle" or page["type"] != "searchset"
+                or pages > 100 or any(e["resource"]["resourceType"] != "Patient" for e in page.get("entry", []))):
+            raise ValueError("Invalid Patient page")
+        ids.extend(e["resource"]["id"] for e in page.get("entry", []))
+        if len(ids) > size:
+            raise ValueError("More matches than patients")
+        links = [link["url"] for link in page.get("link", []) if link["relation"] == "next"]
+        if not links:
+            if page.get("total", len(ids)) != len(ids):
+                raise ValueError("Incomplete Patient search")
+            return ids, pages
+        # Blaze limits pages to 10,000. Reuse the original loopback connection only.
+        link, = links
+        url = urlsplit(link)
+        if (url.scheme != "http" or url.netloc != f"127.0.0.1:{server.conn.port}"
+                or not url.path.startswith("/fhir/Patient/__page/") or url.fragment):
+            raise ValueError("Unexpected pagination link")
+        path = url.path.removeprefix("/fhir") + ("?" + url.query if url.query else "")
+
+
+def measure(out, revision, manifest):
     clients = {key: Fhir(key) for key in PORTS}
     versions = {"cqlbase": revision}
     for engine in ("aidbox", "blaze"):
@@ -83,39 +107,39 @@ def measure(out, revision):
         versions[engine] = server.request("/metadata")["software"]["version"]
         for kind in ("Patient", "Observation"):
             total = server.request(f"/{kind}?_summary=count")["total"]
-            if total != MANIFEST["files"][f"{kind}.ndjson"]["rows"]:
+            if total != manifest["files"][f"{kind}.ndjson"]["rows"]:
                 raise ValueError(f"{engine} has {total} {kind} resources")
     queries = {}
+    size = manifest["files"]["Patient.ndjson"]["rows"]
     for case in CASES:
-        expected = MANIFEST["queries"][case]
-        queries[case] = dict(**expected, path=search_path(expected["code"]),
+        expected = {key: manifest["queries"][case][key] for key in ("system", "code", "patients", "ids_sha256")}
+        queries[case] = dict(**expected, path=search_path(expected["code"], size), pages={},
                              samples_ns={key: [] for key in clients})
     order = list(clients)
     for i in range(9):
         for engine in order:
             server = clients[engine]
+            # A large search on a different server can exceed the keep-alive timeout.
+            if size > 1000:
+                server.conn.close()
             for name, query in queries.items():
                 start = time.perf_counter_ns()
-                bundle = server.request(query["path"])
-                resources = [entry["resource"] for entry in bundle.get("entry", [])]
-                ids = [row["id"] for row in resources]
+                ids, pages = fetch_ids(server, query["path"], size)
                 elapsed = time.perf_counter_ns() - start
-                if (bundle["resourceType"] != "Bundle" or bundle["type"] != "searchset"
-                        or any(row["resourceType"] != "Patient" for row in resources)
-                        or bundle.get("total", len(ids)) != len(ids)
-                        or any(link["relation"] == "next" for link in bundle.get("link", []))):
-                    raise ValueError(f"{engine} {name} did not return one complete Patient page")
+                if query["pages"].setdefault(engine, pages) != pages:
+                    raise ValueError(f"{engine} {name} page count changed")
                 check_ids(ids, query, f"{engine} {name} pass {i + 1}")
                 query["samples_ns"][engine].append(elapsed)
             print(i + 1, engine, "verified", flush=True)
         order = order[1:] + order[:1]
     with out.open("x") as target:
-        json.dump(dict(files=MANIFEST["files"], versions=versions, queries=queries), target, indent=2)
+        json.dump(dict(files=manifest["files"], versions=versions, queries=queries), target, indent=2)
         target.write("\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--patients", type=int, choices=(1000, 100000), default=1000)
     commands = parser.add_subparsers(required=True, dest="action")
     load = commands.add_parser("seed")
     load.add_argument("engine", choices=("aidbox", "blaze"))
@@ -124,7 +148,8 @@ if __name__ == "__main__":
     run.add_argument("out", type=Path)
     run.add_argument("--build", required=True, help="CQLbase revision under test")
     args = parser.parse_args()
+    manifest = json.loads((HERE / f"results/{args.patients}.json").read_text())
     if args.action == "seed":
-        seed(args.engine, args.directory)
+        seed(args.engine, args.directory, manifest)
     else:
-        measure(args.out, args.build)
+        measure(args.out, args.build, manifest)

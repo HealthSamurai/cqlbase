@@ -31,7 +31,8 @@ def validate(report):
 
 
 def search_samples(report):
-    search = json.loads((BENCH / "dashboard/search-1000.json").read_text())
+    size = report["files"]["Patient.ndjson"]["rows"]
+    search = json.loads((BENCH / f"dashboard/search-{size}.json").read_text())
     engines = {"cqlbase", "blaze", "aidbox"}
     if (search["files"] != report["files"] or set(search["versions"]) != engines
             or set(search["queries"]) != set(CASES[:4])):
@@ -39,9 +40,12 @@ def search_samples(report):
     for name, row in search["queries"].items():
         oracle = report["queries"][name]
         token = oracle["system"] + "|" + oracle["code"]
-        path = "/Patient?" + urlencode({"_has:Observation:subject:code": token, "_elements": "id", "_count": "1000"})
+        path = "/Patient?" + urlencode({"_has:Observation:subject:code": token, "_elements": "id", "_count": size})
         if row["path"] != path or any(row[k] != oracle[k] for k in ("patients", "ids_sha256", "system", "code")):
             raise ValueError(f"Different HTTP cohort for {name}")
+        if size > 1000 and (set(row["pages"]) != engines or any(
+                type(n) is not int or n < 1 for n in row["pages"].values())):
+            raise ValueError(f"Invalid HTTP page count for {name}")
     validate_times(search, engines)
     return search
 
@@ -109,5 +113,6 @@ def bundle():
         cohorts[size] = report
     if len({r["cpu"] for r in cohorts.values()}) != 1:
         raise ValueError("Population runs used different CPUs")
+    searches = {size: search_samples(cohorts[size]) for size in ("1000", "100000")}
     return dict(cohorts=cohorts, point_ns=point_samples(cohorts["5000"]),
-                blaze=service_samples(cohorts["1000"]), search=search_samples(cohorts["1000"]))
+                blaze=service_samples(cohorts["1000"]), searches=searches)

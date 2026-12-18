@@ -1,0 +1,477 @@
+{
+  "files": {
+    "Patient.ndjson": {
+      "rows": 100000,
+      "bytes": 4500000,
+      "sha256": "91e7dd8f4069c359fcc5eda4f6b813a095d2fb42d6eaee4620be682aef0a82fb"
+    },
+    "Observation.ndjson": {
+      "rows": 891768,
+      "bytes": 265211903,
+      "sha256": "a49096a539a02666e95c3762e56f680f52fe443611b15e0cab0b8b6877b2f08a"
+    }
+  },
+  "cpu": 3,
+  "memory_mib": 3584,
+  "rounds": [
+    "first",
+    "warmup",
+    "run-1",
+    "run-2",
+    "run-3",
+    "run-4",
+    "run-5",
+    "run-6",
+    "run-7"
+  ],
+  "workers": {
+    "cqlbase": {
+      "version": "e2f7efe",
+      "max_rss_kib": 106980,
+      "database_bytes": 93255770
+    },
+    "rocks": {
+      "version": "8.9.1",
+      "max_rss_kib": 162128,
+      "database_bytes": 19926621
+    },
+    "duckdb": {
+      "version": "2.0.1",
+      "max_rss_kib": 122372,
+      "database_bytes": 15740928
+    },
+    "fhir4ds": {
+      "version": "0.0.30",
+      "max_rss_kib": 726600,
+      "database_bytes": 98578432
+    }
+  },
+  "queries": {
+    "original": {
+      "system": "http://loinc.org",
+      "code": "17861-6",
+      "patients": 20000,
+      "ids_sha256": "2119ace9115f5a4735fa4e813cf1eba6bd73fa458c4630fbe29fe53b92577313",
+      "cql": "library Cohort version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\ndefine InInitialPopulation:\n  exists [Observation: Code '17861-6' from LOINC]\n",
+      "samples_ns": {
+        "cqlbase": [
+          4942889,
+          4348275,
+          4948346,
+          4237226,
+          4321093,
+          4920816,
+          4319270,
+          4464057,
+          4242745
+        ],
+        "rocks": [
+          24483536,
+          9946459,
+          10252369,
+          15779336,
+          9774008,
+          9973649,
+          9927710,
+          9797565,
+          15658505
+        ],
+        "duckdb": [
+          25669901,
+          21740206,
+          19363991,
+          19178912,
+          21283610,
+          23699805,
+          18933353,
+          25968789,
+          19517001
+        ],
+        "fhir4ds": [
+          612261395,
+          567380788,
+          561407984,
+          574595225,
+          546008962,
+          565579899,
+          597201372,
+          561895316,
+          537633732
+        ]
+      }
+    },
+    "rare": {
+      "system": "http://loinc.org",
+      "code": "2857-1",
+      "patients": 1000,
+      "ids_sha256": "fa6b675865f2f690505821ab323ac0352d81f364498bd5c3964ad0a403314664",
+      "cql": "library Cohort version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\ndefine InInitialPopulation:\n  exists [Observation: Code '2857-1' from LOINC]\n",
+      "samples_ns": {
+        "cqlbase": [
+          170107,
+          108794,
+          155474,
+          87271,
+          84497,
+          177607,
+          82964,
+          96725,
+          80902
+        ],
+        "rocks": [
+          754055,
+          523648,
+          523567,
+          890881,
+          495055,
+          512832,
+          503609,
+          495755,
+          664390
+        ],
+        "duckdb": [
+          11524774,
+          11853828,
+          11497642,
+          12487633,
+          11307397,
+          12623196,
+          11583412,
+          12385639,
+          10587253
+        ],
+        "fhir4ds": [
+          346785189,
+          340940950,
+          345612918,
+          343709260,
+          353597448,
+          348908308,
+          342373321,
+          402453109,
+          348902862
+        ]
+      }
+    },
+    "frequent": {
+      "system": "http://loinc.org",
+      "code": "29463-7",
+      "patients": 100000,
+      "ids_sha256": "a7f5b892aef0ac0e370a2b3c333d249694067aa6482ed0923362cf814a9f6790",
+      "cql": "library Cohort version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\ndefine InInitialPopulation:\n  exists [Observation: Code '29463-7' from LOINC]\n",
+      "samples_ns": {
+        "cqlbase": [
+          39570410,
+          36592318,
+          35237038,
+          31480094,
+          32003342,
+          35837161,
+          31748970,
+          33426174,
+          31869762
+        ],
+        "rocks": [
+          145026733,
+          127135928,
+          145067813,
+          140582834,
+          123979618,
+          129523731,
+          128414784,
+          126031816,
+          134982496
+        ],
+        "duckdb": [
+          61730639,
+          54600729,
+          53954365,
+          54257572,
+          56674962,
+          78768278,
+          53638601,
+          53203125,
+          53100942
+        ],
+        "fhir4ds": [
+          2240263890,
+          2134557422,
+          2167285084,
+          2214155871,
+          2164572977,
+          2139895894,
+          2149319520,
+          2230807360,
+          2210243901
+        ]
+      }
+    },
+    "absent": {
+      "system": "http://loinc.org",
+      "code": "absent-synthetic-control",
+      "patients": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cql": "library Cohort version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\ndefine InInitialPopulation:\n  exists [Observation: Code 'absent-synthetic-control' from LOINC]\n",
+      "samples_ns": {
+        "cqlbase": [
+          12729,
+          15223,
+          10175,
+          11046,
+          13039,
+          13770,
+          13280,
+          12910,
+          11206
+        ],
+        "rocks": [
+          89544,
+          85639,
+          90506,
+          78188,
+          67562,
+          80021,
+          83817,
+          79670,
+          93521
+        ],
+        "duckdb": [
+          10774494,
+          11179265,
+          10934456,
+          11363432,
+          11104601,
+          12800435,
+          10666302,
+          13391973,
+          10976158
+        ],
+        "fhir4ds": [
+          354681152,
+          340114295,
+          368429824,
+          335195027,
+          336971708,
+          338480084,
+          334968279,
+          383423313,
+          341718461
+        ]
+      }
+    },
+    "calcium_date": {
+      "code": "17861-6",
+      "patients": 13292,
+      "ids_sha256": "11ad9ede35bd3058e18363a5aac9df6b65bb9aac4f032d5b095a598e2b83004c",
+      "observations": 22572,
+      "cql": "library Filters version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\n\ndefine InInitialPopulation:\n  exists ([Observation: Code '17861-6' from LOINC] O\n    where (O.effective as FHIR.dateTime).value during Interval[@2025-01-01T00:00:00.000Z, @2025-12-31T23:59:59.999Z])\n",
+      "samples_ns": {
+        "cqlbase": [
+          10402894,
+          10088923,
+          10202162,
+          9747569,
+          9932407,
+          10230665,
+          9789392,
+          10963329,
+          10012689
+        ],
+        "rocks": [
+          37282767,
+          19577643,
+          27137889,
+          34116473,
+          18855085,
+          19711093,
+          22497706,
+          24143545,
+          26628474
+        ],
+        "duckdb": [
+          16806120,
+          15192043,
+          14399180,
+          14156134,
+          14376304,
+          14849457,
+          14458810,
+          14803648,
+          14117995
+        ],
+        "fhir4ds": [
+          1104561226,
+          1035093324,
+          1044486180,
+          1073209688,
+          1057944626,
+          1073950015,
+          1101551321,
+          1051206823,
+          1072980561
+        ]
+      }
+    },
+    "calcium_high": {
+      "code": "17861-6",
+      "patients": 8724,
+      "ids_sha256": "5fc9717c103a87d93625eac462767664ddd43e175c970885da61bb47f54b229d",
+      "observations": 11571,
+      "split_only": 3657,
+      "cql": "library Filters version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\n\ndefine InInitialPopulation:\n  exists ([Observation: Code '17861-6' from LOINC] O\n    where (O.effective as FHIR.dateTime).value during Interval[@2025-01-01T00:00:00.000Z, @2025-12-31T23:59:59.999Z]\n    and (O.value as FHIR.Quantity).system.value = 'http://unitsofmeasure.org'\n    and (O.value as FHIR.Quantity).code.value = 'mg/dL'\n    and (O.value as FHIR.Quantity).value.value >= 10.0)\n",
+      "samples_ns": {
+        "cqlbase": [
+          44315941,
+          37960588,
+          41712294,
+          30623076,
+          36393880,
+          40470014,
+          35625402,
+          33553235,
+          31624391
+        ],
+        "rocks": [
+          63862207,
+          69613182,
+          64089720,
+          67149684,
+          45485240,
+          43786415,
+          46090713,
+          45767527,
+          48517485
+        ],
+        "duckdb": [
+          13033555,
+          14446681,
+          14611589,
+          13914208,
+          17026492,
+          15283420,
+          14420152,
+          14302654,
+          14318998
+        ],
+        "fhir4ds": [
+          1769891754,
+          1722423463,
+          1739323199,
+          1821288391,
+          1832617907,
+          1818044060,
+          1733851349,
+          1856606915,
+          1776317319
+        ]
+      }
+    },
+    "weight_date": {
+      "code": "29463-7",
+      "patients": 83031,
+      "ids_sha256": "299ca9a6b4921c73827cd01a92629148dd6577fbcd59e894d11b398f49ae857a",
+      "observations": 200662,
+      "cql": "library Filters version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\n\ndefine InInitialPopulation:\n  exists ([Observation: Code '29463-7' from LOINC] O\n    where (O.effective as FHIR.dateTime).value during Interval[@2025-01-01T00:00:00.000Z, @2025-12-31T23:59:59.999Z])\n",
+      "samples_ns": {
+        "cqlbase": [
+          69092238,
+          80163399,
+          68216901,
+          68110972,
+          70140416,
+          72234506,
+          69656666,
+          74193034,
+          80614788
+        ],
+        "rocks": [
+          198861458,
+          233822754,
+          212672102,
+          196643501,
+          246099547,
+          202311540,
+          200234855,
+          259719754,
+          197742744
+        ],
+        "duckdb": [
+          47524971,
+          54993230,
+          41071859,
+          41014764,
+          43363248,
+          44320458,
+          40445507,
+          43043296,
+          40948414
+        ],
+        "fhir4ds": [
+          6272682394,
+          6188355973,
+          6249116894,
+          6199165312,
+          6342774715,
+          6396984162,
+          6434654544,
+          6268080329,
+          6277747766
+        ]
+      }
+    },
+    "weight_high": {
+      "code": "29463-7",
+      "patients": 62120,
+      "ids_sha256": "7f980e5b0feb09bad4e7f6808ea7d829e03d62e77fe592f5685614f23550ca6f",
+      "observations": 102759,
+      "split_only": 18964,
+      "cql": "library Filters version '1.0.0'\nusing FHIR version '4.0.1'\ninclude FHIRHelpers version '4.0.1' called FHIRHelpers\ncodesystem LOINC: 'http://loinc.org'\ncontext Patient\n\ndefine InInitialPopulation:\n  exists ([Observation: Code '29463-7' from LOINC] O\n    where (O.effective as FHIR.dateTime).value during Interval[@2025-01-01T00:00:00.000Z, @2025-12-31T23:59:59.999Z]\n    and (O.value as FHIR.Quantity).system.value = 'http://unitsofmeasure.org'\n    and (O.value as FHIR.Quantity).code.value = 'kg'\n    and (O.value as FHIR.Quantity).value.value >= 90.0)\n",
+      "samples_ns": {
+        "cqlbase": [
+          247683411,
+          281960626,
+          223606388,
+          225627330,
+          239490393,
+          273761528,
+          241922642,
+          254804359,
+          263797412
+        ],
+        "rocks": [
+          378595001,
+          388150563,
+          419439438,
+          384962754,
+          384569270,
+          428883090,
+          380466246,
+          408458472,
+          429155519
+        ],
+        "duckdb": [
+          38147919,
+          39549068,
+          39083417,
+          39482228,
+          41078428,
+          38966320,
+          50604455,
+          37410860,
+          36900812
+        ],
+        "fhir4ds": [
+          12664368852,
+          12912727467,
+          12699057938,
+          12778026148,
+          12854736824,
+          12857437109,
+          12962526069,
+          12871135561,
+          12893668446
+        ]
+      }
+    }
+  }
+}

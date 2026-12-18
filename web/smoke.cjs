@@ -2,8 +2,72 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const {createHash} = require('node:crypto');
 const base = new URL(process.env.CQLBASE_URL || 'https://cqlbase.5-222-102-166.sslip.io');
 const example = name => fs.readFile('examples/' + name + '.cql', 'utf8');
+
+async function checkBenchmarks(page) {
+  await page.goto('/');
+  await page.getByRole('link', {name:'Benchmarks'}).click();
+  await page.locator('#report').waitFor();
+  const data = await (await page.request.get('/assets/benchmarks.json')).json();
+  const metric = page.getByLabel('Metric', {exact:true});
+  const scenario = page.getByLabel('Scenario', {exact:true});
+  const dataset = page.getByLabel('Benchmark dataset');
+  const chart = page.locator('#chart');
+  for (const [size, report] of Object.entries(data.cohorts)) {
+    await dataset.selectOption(size);
+    assert.equal(await page.locator('#cases tr').count(), 8);
+    for (const [name, query] of Object.entries(report.queries)) {
+      await scenario.selectOption(name);
+      assert.equal(await page.locator('#cql').textContent(), query.cql.trim());
+      assert.equal(await page.locator('#result b').textContent(), query.patients.toLocaleString('en-US'));
+      for (const [reader, samples] of Object.entries(query.samples_ns)) {
+        const median = samples.slice(2).sort((a,b) => a-b)[3] / 1e6;
+        const row = chart.locator('svg.' + reader + ' + strong');
+        const shown = parseFloat((await row.textContent()).replaceAll(',', ''));
+        assert.ok(Math.abs(shown - median) <= Math.max(0.000051, median * 0.005), size + ' ' + reader + ' ' + name);
+      }
+    }
+  }
+  await dataset.selectOption('100000');
+  await scenario.selectOption('weight_high');
+  await metric.selectOption('rss');
+  assert.equal(await chart.locator('rect').count(), 4);
+  assert.match(await page.locator('#caption').textContent(), /complete process/);
+  await metric.selectOption('disk');
+  assert.match(await page.locator('#caption').textContent(), /whole database/);
+  await metric.selectOption('first');
+  assert.match(await page.locator('#summary').textContent(), /First pass/);
+  await page.getByRole('button', {name:'Methodology'}).click();
+  assert.ok((await page.locator('#guide').textContent()).includes(data.cohorts[100000].queries.weight_high.ids_sha256));
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'One patient'}).click();
+  assert.equal(await dataset.inputValue(), '5000');
+  assert.match(await chart.textContent(), /10.52 µs/);
+  await page.getByRole('button', {name:'Blaze HTTP'}).click();
+  assert.equal(await dataset.inputValue(), '1000');
+  assert.equal(await page.locator('#cases tr').count(), 4);
+  assert.equal(await page.locator('.best').count(), 0);
+  assert.match(await chart.textContent(), /128.7 ms/);
+  await page.getByRole('button', {name:'Population',exact:true}).click();
+  await dataset.selectOption('1000');
+  await page.getByRole('button', {name:'Calcium ≥ 10 mg/dL in 2025'}).click();
+  await page.reload();
+  await page.locator('#report').waitFor();
+  assert.equal(await scenario.inputValue(), 'calcium_high');
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.getByRole('link', {name:'Try in console'}).click();
+  await page.locator('.badge').filter({hasText:/^14$/}).waitFor();
+  assert.match(await page.locator('#source').inputValue(), /@2025-01-01/);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByLabel('Export CSV').click()]);
+  const csv = await fs.readFile(await download.path(), 'utf8');
+  const ids = csv.trim().split('\r\n').slice(1).map(row => row.split(',')[0].replace(/^Patient\//, ''));
+  const digest = createHash('sha256').update(ids.sort().join('\n') + '\n').digest('hex');
+  assert.equal(digest, data.cohorts[1000].queries.calcium_high.ids_sha256);
+  console.log('Benchmark samples, mobile, shared scenario links and sandbox cohort digest passed.');
+}
 
 async function main() {
   const browser = await chromium.launch();
@@ -106,6 +170,8 @@ async function main() {
     await page.locator('label[for=plan-view]').click();
     await expectText('#plan', 'All patient values');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize({width:1360,height:900});
+    await checkBenchmarks(page);
     assert.deepEqual(errors, []);
     console.log('HTMX, CQL, ELM, filtering, CSV, individual values, clinical examples and mobile passed.');
 

@@ -222,6 +222,9 @@ dd { text-align: right; }
 
 .open-feed { flex: none; margin-top: 12px; height: 38px; gap: 10px; padding: 0 12px; font-size: 13px; color: var(--color-neutral-700); }
 .open-feed span { margin-left: auto; font-size: 11px; color: var(--blue); background: var(--hs-bg-hover); border-radius: 4px; padding: 2px 6px; }
+.bench-link { display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 38px; font-size: 13px; color: var(--color-neutral-700); border-radius: 6px; }
+.bench-link:hover { background: var(--hs-bg-hover); color: var(--color-blue-600); }
+.bench-link svg:last-child { margin-left: auto; color: var(--muted); }
 .replay-meta, .feed-count, .feed-actions, .feed-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .replay-meta, .feed-actions, .feed-count span, .feed-row span { color: var(--muted); font-size: 12px; }
 .replay-step h3 { margin: 18px 0 6px; font-size: 18px; font-weight: 580; }

@@ -53,7 +53,16 @@
           ((plusp (length instant)) (format nil "~C~A" #\Tab instant))
           (t ""))))
 
-(defun import-resource (line rows counts &key retain)
+(defun resource-codings (resource sparse)
+  ;; A retained resource is still retrievable without a usable Coding.
+  ;; Never create a posting from a code and a system in different entries.
+  (let ((code (json-member resource "code")))
+    (when (and code (not (listp (cdr code)))) (error "Expected a code object"))
+    (if (and sparse (not (json-member (cdr code) "coding")))
+        nil
+        (field (field resource "code") "coding"))))
+
+(defun import-resource (line rows counts &key retain (sparse retain))
   "Emit sortable keys for validation and one posting per original Coding.
 With RETAIN, also emit the source line under its type and ID."
   (multiple-value-bind (resource quantity) (parse-json line "valueQuantity")
@@ -70,16 +79,22 @@ With RETAIN, also emit the source line under its type and ID."
                 (extra (if obs (event-fields resource line quantity) ""))
                 (id (check-id (string-field resource "id")))
                 (patient (patient-id (string-field (field resource "subject") "reference")))
-                (codings (field (field resource "code") "coding")))
-           (unless (and (simple-vector-p codings) (plusp (length codings)))
+                (codings (resource-codings resource sparse)))
+           (unless (or (and sparse (null codings))
+                       (and (simple-vector-p codings) (plusp (length codings))))
              (error "Expected a non-empty ~A.code.coding array" type))
            (format rows "~C~A~%P~A~C~A/~A~%" (if obs #\O #\C) id patient #\Tab type id)
-           (loop for coding across codings
-                 for system = (token (string-field coding "system") "Coding.system")
-                 for code = (token (string-field coding "code") "Coding.code")
-                 do (format rows "~C~A~C~A~C~A~C~A~A~%" (if obs #\X #\Y)
-                            system #\Tab code #\Tab patient #\Tab id extra)
-                    (incf (totals-codings counts)))
+           (loop for coding across (or codings #())
+                 do (unless (listp coding) (error "Expected a Coding object"))
+                    (flet ((part (name label)
+                             (when (or (not sparse) (json-member coding name))
+                               (token (string-field coding name) label))))
+                      (let ((system (part "system" "Coding.system"))
+                            (code (part "code" "Coding.code")))
+                        (when (and system code)
+                          (format rows "~C~A~C~A~C~A~C~A~A~%" (if obs #\X #\Y)
+                                  system #\Tab code #\Tab patient #\Tab id extra)
+                          (incf (totals-codings counts))))))
            (if obs (incf (totals-observations counts)) (incf (totals-conditions counts)))))
         (t (incf (totals-skipped counts)))))))
 

@@ -38,12 +38,16 @@ def load(conn, dataset):
     return dict(conn.execute("SELECT resourceType, count(*) FROM resources GROUP BY 1").fetchall())
 
 
-def evaluate(conn, library):
-    start = perf_counter()
+def translate(conn, library):
     parsed = parse_cql(library.read_text(encoding="utf-8"))
-    sql = CQLToSQLTranslator(connection=conn).translate_library_to_population_sql(
+    return CQLToSQLTranslator(connection=conn).translate_library_to_population_sql(
         library=parsed, output_columns=OUTPUT
     )
+
+
+def evaluate(conn, library):
+    start = perf_counter()
+    sql = translate(conn, library)
     translated = perf_counter()
     result = conn.execute(sql)
     rows = result.fetchall()

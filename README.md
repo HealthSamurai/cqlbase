@@ -158,6 +158,36 @@ A handle always reads its original generation. Use a fresh handle after committi
 
 This implementation rewrites every resource and index for each batch. Budget scratch space for the NDJSON export, external sort and new snapshot. Use a local Linux filesystem and let CQLbase own the files. External in-place edits bypass this protocol. The API provides atomic visibility without a write-ahead log or power-loss recovery. The web console remains read-only.
 
+### Materialized CQL views
+
+Keep a named query in memory on a full snapshot. This example starts from five patients, materializes a Boolean result and an integer result, then records a new calcium test for C.
+
+```lisp
+(cqlbase:import-database "views.db" '("tests/data") :retain t)
+(cqlbase:with-live-database (live "views.db")
+  (cqlbase:materialize-query live "calcium"
+    (cqlbase:prepare-query "examples/Cohort.cql" "InInitialPopulation"))
+  (cqlbase:materialize-query live "tests"
+    (cqlbase:prepare-query "tests/clinical/Counts.cql" "CalciumCount"))
+  (assert (= 2 (cqlbase:view-result live "calcium" :count t)))
+  (multiple-value-bind (size changes touched)
+      (cqlbase:apply-batch live
+        (list (cqlbase:insert-resource
+               "{\"resourceType\":\"Observation\",\"id\":\"c1\",\"status\":\"final\",\"subject\":{\"reference\":\"Patient/C\"},\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"}]}}")))
+    (list size changes touched (cqlbase:view-result live "calcium" :count t))))
+;; (1 ((:VIEW "tests" :PATIENT "C" :BEFORE 0 :AFTER 1)
+;;     (:VIEW "calcium" :PATIENT "C" :BEFORE NIL :AFTER T)) ("C") 3)
+```
+
+- `materialize-query` evaluates a prepared expression once per patient. It returns the population size. Each view holds one scalar value per patient plus a running count of true results.
+- `view-result` reads a stored value with `:patient "C"`, a Boolean cohort size with `:count t`, or a copy of the complete map without options.
+- `apply-batch` on this handle returns the submitted batch size, a list of changes and the sorted IDs affected. Each changed cell reports its previous and new values. `:absent` denotes a patient inserted or removed, `:null` denotes unknown, NIL is false and zero is a value.
+- A batch evaluates each affected patient once per view, including both subjects of a moved event. The current patient-local expressions depend on Patient, Observation and Condition. Candidate validation and view evaluation precede publication. A failed batch leaves the previous views intact. A reader on the same live handle waits for a batch to complete.
+
+**Scope and cost.** View maintenance is incremental. Storage still rebuilds the full file on every commit. Run `sbcl --script bench/resident/views.lisp archive.db` on a synthetic v3 database with at least one patient without a calcium result to measure the two costs separately. It writes a private copy and checks both views against fresh queries.
+
+Views live only as long as their handle. Use `with-live-database` or pair `open-live-database` with `close-live-database`. Route all updates through that handle. External replacement signals `stale-snapshot` on the next access. Reopen and register the views again. [Durable recovery](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/90) and [resumable subscriptions](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/91) remain open.
+
 ### Supported subset
 
 - Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped by the projection. Full FHIR profile validation is outside the importer.

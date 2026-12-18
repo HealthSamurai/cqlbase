@@ -40,12 +40,14 @@
   (checked "rocksdb_put" :pointer db :pointer writer :string key :size (bytes key)
            :string value :size (bytes value) :void))
 
-(defun rock-get (db reader key)
+(defun rock-get (db reader key &optional consume)
   (cffi:with-foreign-object (size :size)
     (let ((p (checked "rocksdb_get" :pointer db :pointer reader :string key :size (bytes key)
                       :pointer size :pointer)))
       (unless (cffi:null-pointer-p p)
-        (unwind-protect (cffi:foreign-string-to-lisp p :count (cffi:mem-ref size :size))
+        (unwind-protect (let ((n (cffi:mem-ref size :size)))
+                          (if consume (funcall consume p n)
+                              (cffi:foreign-string-to-lisp p :count n)))
           (cffi:foreign-funcall "rocksdb_free" :pointer p :void))))))
 
 (defun project-snapshot (input emit)
@@ -87,16 +89,24 @@
   (assert (eq (getf plan :operation) :exists-observation))
   (format nil "X~A~C~A~C" (getf plan :system) #\Tab (getf plan :code) #\Tab))
 
-(defun matches-run (filter rows)
-  (with-input-from-string (stream rows)
-    (loop for row = (read-line stream nil) while row
-          thereis (eq t (event-test filter row)))))
+(defun matches-run (filter data size)
+  ;; Copy the borrowed RocksDB value once. Give the same v2 row bytes to
+  ;; the file evaluator without decoding unused fields or re-encoding JSON.
+  (declare (type fixnum size) (optimize (speed 3)))
+  (let ((rows (make-array size :element-type '(unsigned-byte 8))))
+    (sb-sys:with-pinned-objects (rows)
+      (cffi:foreign-funcall "memcpy" :pointer (sb-sys:vector-sap rows)
+                            :pointer data :size size :pointer))
+    (loop for start = 0 then (1+ end) while (< start size)
+          for end = (or (position 10 rows :start start) (error "Incomplete event row"))
+          for tab = (or (position 9 rows :start start :end end) (error "Missing event ID"))
+          thereis (eq t (event-test-at filter rows tab end)))))
 
 (defun rock-patient (db reader plan id)
   (unless (rock-get db reader (concatenate 'string "P" id)) (error "Unknown patient"))
-  (let ((rows (rock-get db reader (concatenate 'string (rock-prefix plan) id)))
-        (filter (getf plan :where)))
-    (and rows (or (null filter) (matches-run filter rows)))))
+  (let ((filter (getf plan :where)))
+    (rock-get db reader (concatenate 'string (rock-prefix plan) id)
+              (lambda (p n) (or (null filter) (matches-run filter p n))))))
 
 (defun rock-cohort (db reader plan)
   (let* ((prefix (rock-prefix plan)) (width (bytes prefix))
@@ -113,8 +123,7 @@
                    do (when (or (null filter)
                                 (let ((v (cffi:foreign-funcall "rocksdb_iter_value" :pointer it
                                                                :pointer size :pointer)))
-                                  (matches-run filter (cffi:foreign-string-to-lisp
-                                                       v :count (cffi:mem-ref size :size)))))
+                                  (matches-run filter v (cffi:mem-ref size :size))))
                         (push (cffi:foreign-string-to-lisp (cffi:inc-pointer p width)
                                                           :count (- n width)) ids))
                       (cffi:foreign-funcall "rocksdb_iter_next" :pointer it :void))

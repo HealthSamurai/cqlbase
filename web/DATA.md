@@ -4,7 +4,7 @@
 
 ## Build
 
-Run these commands from the repository root. `prepare` needs Python 3.11 or later, plus Node.js and the Common Lisp engine set up by `scripts/build`.
+Run these commands from the repository root. `prepare` is an SBCL script. It needs the engine built by `scripts/build`, its Yason library, Node.js for the clinical fixture, and `sha256sum` for the optional Synthea input.
 
 ```sh
 ./scripts/build
@@ -19,7 +19,9 @@ To add the 1,000-patient dataset, pass the `input` directory from the [Synthea r
 
 The directory must contain `Patient.ndjson` and `Observation.ndjson`. Their sizes and SHA-256 hashes must match [1000.json](../bench/synthea/1000.json). Other files in the directory are ignored.
 
-The script builds in a temporary directory inside the output directory and moves the files into place after every step succeeds. If a step fails, it exits with a nonzero status and leaves the previous files unchanged. Files are replaced one at a time, so restart the web process after a rebuild. Hidden files, such as the `._*` copies that macOS `tar` creates, are ignored. Running without the Synthea argument leaves an existing `synthea.db` and `synthea.json` in place.
+The script builds in a temporary directory inside the output directory and moves the files into place after every step succeeds. If a step fails or the script is interrupted before that point, it exits with a nonzero status, removes the temporary directory and leaves the previous files unchanged. Files are replaced one at a time, so restart the web process after a rebuild. Hidden files, such as the `._*` copies that macOS `tar` creates, are ignored. Running without the Synthea argument leaves an existing `synthea.db` and `synthea.json` in place.
+
+The SBCL preparation and the previous implementation at `8f9b54d` produced byte-identical directories on the 1,000-patient input (347,693 Observations) and both small datasets. One shared-host run took 22.2 s in SBCL and 14.7 s in Python, including process startup and input verification.
 
 ## Output
 
@@ -82,12 +84,18 @@ cqlbase: No Condition coverage in this snapshot. Import Condition data first.
 
 ## Checks
 
-We ran the script on Ubuntu 24.04 x86-64, limited to two CPUs.
+After `scripts/build`, run the checks for the script. They also need `jq`.
+
+```sh
+./web/test-prepare
+```
+
+They cover label formatting and counts, a small input with its own checksums, rebuilds, rejected inputs, a failed translation and command-line errors. On Ubuntu 24.04 x86-64, the script produced the same bytes as the earlier Python version for the small datasets, all examples and a generated 300-patient input. One run without Synthea took 1.1 to 1.2 seconds on one CPU.
+
+We checked the data itself with the earlier Python version on Ubuntu 24.04 x86-64, limited to two CPUs.
 
 - `./scripts/test-engine` passed in a separate copy of the repository.
 - For both small datasets, each example was compared with `cql-execution` on the same ELM and resources. The patient lists, cohort counts and individual results matched. For `diagnosis` and `gap` on `fixture`, the check confirmed the error above.
 - On `synthea`, the `counts` result matched the `observations` value for all 1,000 patients. The `calcium` patient IDs matched the hash in `1000.json`.
 - A truncated Observation file and a missing input directory were both rejected. The existing output did not change.
 - A second run produced identical files for the small datasets and all examples.
-
-One run took 13 seconds without Synthea and 40 seconds with it.

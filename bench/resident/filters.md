@@ -39,6 +39,8 @@ The projection prints the counts of patients, unique Observations and coding row
 
 ## Reading only the requested event fields
 
+The [later measurements with the standalone Lisp engine](predicates.md) include date and quantity scans, count-only allocation and direct patient reads on both storage layouts.
+
 The [rerun at 9a42617](event-queries.csv) used the same three databases, four queries and measurement protocol. All 108 ID arrays again matched the source oracle. Medians use the last seven of nine calls. Speedup divides the original CQLbase time by the new time for the same predicate. Typed SQL remained faster on all four filters.
 
 | Predicate | CQLbase ms (range) | Speedup | Typed SQL ms | FHIR4DS ms |

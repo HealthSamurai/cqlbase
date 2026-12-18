@@ -16,16 +16,20 @@
     (error "No original resources. Reimport using import-full."))
   (database-originals db))
 
+(defun current-resource (reader key)
+  (when (database-overlay reader)
+    (multiple-value-bind (json found) (gethash key (overlay-records (database-overlay reader)))
+      (when found (return-from current-resource (when json (copy-seq json))))))
+  (let ((json (apply #'find-resource-json (database-stream reader)
+                     (append (require-originals reader) (list key)))))
+    (when json (validate-original key json))))
+
 (defun get-resource (db key)
   "Return the exact NDJSON text for Type/id or NIL for an absent key."
   (check-resource-key key)
-  (call-with-reader
-   db (lambda (reader)
-        (let ((json (apply #'find-resource-json (database-stream reader)
-                           (append (require-originals reader) (list key)))))
-          (when json (validate-original key json))))))
+  (call-with-reader db (lambda (reader) (current-resource reader key))))
 
-(defun map-originals (reader function)
+(defun map-base-originals (reader function)
   "Scan every validated record while the caller owns the database handle."
   (destructuring-bind (index count start end) (require-originals reader)
     (let ((expected start) (last nil))
@@ -38,6 +42,12 @@
           (setf last key expected next)))
       (unless (= expected end) (error "Incomplete resource index"))
       count)))
+
+(defun map-originals (reader function)
+  (if (database-overlay reader)
+      (merge-edits (overlay-records (database-overlay reader))
+                   (lambda (emit) (map-base-originals reader emit)) function)
+      (map-base-originals reader function)))
 
 (defun export-resources (db out)
   "Write verified records in increasing key order. Returns the record count."
@@ -54,8 +64,39 @@
           ((< position (+ index (* count +resource-entry-size+))) "resource index")
           (t "coding directory"))))
 
+(defun compare-overlay (db rebuilt)
+  "Check every logical patient and posting, including duplicate Coding rows."
+  (with-database (other rebuilt)
+    (unless (equalp (database-counts db) (database-counts other))
+      (error "Rebuilt snapshot totals mismatch"))
+    (maphash (lambda (id total)
+               (unless (eql total (patient-total db id))
+                 (error "Rebuilt patient totals differ for ~A" id)))
+             (database-patients other))
+    (let ((keys (make-hash-table :test 'equal)) (in (database-stream other)))
+      (dolist (table (list (database-groups db) (overlay-groups (database-overlay db))
+                           (database-groups other)))
+        (loop for key being the hash-keys of table do (setf (gethash key keys) t)))
+      (loop for key being the hash-keys of keys
+            for group = (gethash key (database-groups other))
+            for expected = (if group (posting-group-rows group) 0)
+            for seen = 0 do
+              (let ((original (gethash key (database-groups db)))
+                    (edit (gethash key (overlay-groups (database-overlay db)))))
+                (unless (= expected (+ (if original (posting-group-rows original) 0)
+                                       (if edit (group-edit-adjustment edit) 0)))
+                  (error "Rebuilt posting count differs for ~S" key)))
+              (when group (file-position in (posting-group-start group)))
+              (map-current-group db key
+                                 (lambda (row)
+                                   (unless (and (< seen expected) (equal row (read-line in)))
+                                     (error "Rebuilt posting differs for ~S at ~D" key seen))
+                                   (incf seen)))
+              (unless (= seen expected) (error "Incomplete postings for ~S" key))))))
+
 (defun compare-snapshot (db rebuilt)
   "Compare the file descriptor pinned by the handle with a complete rebuild."
+  (when (database-overlay db) (return-from compare-snapshot (compare-overlay db rebuilt)))
   (with-open-file (other rebuilt :element-type '(unsigned-byte 8))
     (unless (= (file-length other) (file-length (database-stream db)))
       (error "Rebuilt snapshot size mismatch"))

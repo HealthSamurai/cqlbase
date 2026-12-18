@@ -103,7 +103,7 @@
     (check-reads (database-counts candidate) (prepared-query-expression query))
     (loop for id in ids
           for before = (gethash id (materialization-rows view) :absent)
-          for after = (if (nth-value 1 (gethash id (database-patients candidate)))
+          for after = (if (nth-value 1 (patient-total candidate id))
                           (execute-query candidate query :patient id)
                           :absent)
           unless (eql before after)
@@ -134,12 +134,20 @@ A failed candidate leaves the file and all materializations unchanged."
            (let ((size
                    (commit-batch
                     base pending
-                    (lambda (path)
-                      (setf candidate (open-database path)
-                            (database-generation candidate) (when (database-generation base)
-                                                              (1+ (database-generation base)))
-                            (database-path candidate) (if (database-generation base)
-                                                          (store-file (store-root base) (database-generation candidate))
+                    (lambda (source &optional frame)
+                      ;; An incremental candidate inherits the pinned base catalog.
+                      ;; Give it its own descriptor before handing it to the live reader.
+                      (setf candidate
+                            (if (database-p source)
+                                (progn
+                                  (setf (database-stream source)
+                                        (open (database-path base) :external-format :utf-8))
+                                  source)
+                                (open-database source))
+                            (database-generation candidate) (when frame (frame-generation frame))
+                            (database-frame candidate) frame
+                            (database-path candidate) (if frame
+                                                          (store-file (store-root base) (frame-slot frame))
                                                           (database-path base))
                             deltas (loop for view in (live-database-views live)
                                          append (view-deltas view candidate ids))))

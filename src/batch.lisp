@@ -55,6 +55,8 @@
              (write-line (resource-change-json change) out))
            pending))
 
+(defgeneric commit-layer (reader work pending prepare record-changes))
+
 (defun commit-batch (db pending &optional prepare record-changes)
   "Commit a nonempty list of changes to the path opened by DB. Return its size.
 DB remains pinned to the original snapshot. Open a new handle after success.
@@ -67,15 +69,15 @@ Signal STALE-SNAPSHOT if another writer has replaced the file."
           (call-with-batch-workspace
            reader
            (lambda (work)
-             (let ((input (merge-pathnames "batch.ndjson" work)))
-               (with-open-file (out input :direction :output :external-format :utf-8)
-                 (write-batch-input reader pending out))
-               ;; Reuse import validation and index construction for the final state.
-               ;; Publication checks the generation again under the writer lock.
-               (let ((inputs (list (sb-ext:native-namestring input))))
-                 (if (database-generation reader)
-                     (commit-store reader work inputs prepare record-changes)
-                     (publish-snapshot target work inputs t reader prepare))))))
+             (unless (and (database-generation reader)
+                          (commit-layer reader work pending prepare record-changes))
+               (let ((input (merge-pathnames "batch.ndjson" work)))
+                 (with-open-file (out input :direction :output :external-format :utf-8)
+                   (write-batch-input reader pending out))
+                 (let ((inputs (list (sb-ext:native-namestring input))))
+                   (if (database-generation reader)
+                       (commit-store reader work inputs prepare record-changes)
+                       (publish-snapshot target work inputs t reader prepare)))))))
           size))))
 
 (defgeneric apply-batch (db changes)

@@ -7,7 +7,7 @@ const titles = {
 };
 const names = {
   aidbox: 'Aidbox', blaze: 'Blaze',
-  cqlbase: 'CQLbase', rocks: 'RocksDB adapter', duckdb: 'DuckDB SQL', fhir4ds: 'FHIR4DS',
+  cqlbase: 'CQLbase', fhir4ds: 'FHIR4DS',
   end: 'CQLbase', start: 'Earlier CQLbase', total_ms: 'Total request',
   server_compile_ms: 'Compile CQL', server_evaluation_ms: 'Evaluate', list_request_ms: 'Fetch list'
 };
@@ -47,7 +47,7 @@ function svg(tag, attributes) {
 
 function plot(rows, unit) {
   const values = rows.flatMap(row => row.samples);
-  const baseline = rows[0].key === 'total_ms' ? null : median(rows[0].samples);
+  const baseline = rows.length === 1 || rows[0].key === 'total_ms' ? null : median(rows[0].samples);
   const log = unit !== 'MiB' && Math.max(...values) / Math.min(...values) > 40;
   const lo = log ? Math.floor(Math.log10(Math.min(...values))) : 0;
   const hi = log ? Math.ceil(Math.log10(Math.max(...values))) : Math.max(...values) * 1.06;
@@ -104,8 +104,8 @@ function showDetails(modes, report, query) {
   function section(title, text) { box.append(el('h3', title), el('p', text)); }
   if (modes.includes('cohort')) {
     section('Population · prepared queries', 'Each process opens one database and prepares eight queries. A timer includes execution and fetching the matching patient IDs. Startup, import, translation, JSON output and verification are outside it. The first two passes warm the process. The median uses the next seven. A worker that hits the memory limit or the 900 s process deadline receives no ranking.');
-    section('Same inputs and limits', 'Linux x86-64 on AMD EPYC. Each process runs separately on CPU ' + report.cpu + ' with a 3,584 MiB memory limit and no swap. Both DuckDB connections use one thread. File caches are uncontrolled. First pass means the first call for each query in sequence on an open database.');
-    section('Storage and memory', 'CQLbase reads indexed event rows. The Snappy RocksDB adapter reads a projection of those rows and uses the same predicate code. FHIR4DS translates CQL over full resource JSON. DuckDB SQL runs a hand-written equivalent on typed columns. Peak RSS covers all eight queries and the runtime. Storage measures logical file sizes.');
+    section('Same inputs and limits', 'Linux x86-64 on AMD EPYC. Each process runs separately on CPU ' + report.cpu + ' with a 3,584 MiB memory limit and no swap. FHIR4DS uses one thread. File caches are uncontrolled. First pass means the first call for each query in sequence on an open database.');
+    section('Storage and memory', 'CQLbase reads indexed event rows. FHIR4DS translates CQL over full resource JSON. Peak RSS covers all eight queries and the runtime. Storage measures logical file sizes.');
   }
   if (modes.includes('search')) {
     section('FHIR search · three HTTP endpoints', 'Each client requests matching Patient IDs with the same reverse chain, LOINC system and code, _elements=id and _count=' + report.files['Patient.ndjson'].rows + '. Timing includes loopback HTTP, fetching all pages, parsing each Bundle and extracting IDs. Each endpoint gets two warmup rounds and seven timed rounds. The starting endpoint rotates.');
@@ -114,8 +114,8 @@ function showDetails(modes, report, query) {
     if (query) section('Equivalent CQL', query.cql);
   }
   if (modes.includes('point')) {
-    section('One patient · 5,000 lookups per pass', 'Each process visits every patient in a permuted order. Each answer is checked against the source after timing. The chart shows the median of 14 pass averages in microseconds per lookup, seven after warmup in each of two processes. The controls are an earlier file reader and the Snappy RocksDB adapter.');
-    section('Execution', 'Prepared queries, one open handle, CPU 3, 4 GiB limit and no swap. The same 5,000-patient input was used in this separate run. FHIR4DS and SQL lack matched point measurements.');
+    section('One patient · 5,000 lookups per pass', 'Each process visits every patient in a permuted order. Each answer is checked against the source after timing. The chart shows the median of 14 pass averages in microseconds per lookup, seven after warmup in each of two processes. The chart also shows an earlier CQLbase build.');
+    section('Execution', 'Prepared queries, one open handle, CPU 3, 4 GiB limit and no swap. The same 5,000-patient input was used in this separate run. Only CQLbase has point measurements here.');
   }
   if (modes.includes('blaze')) {
     section('Blaze · subject list', 'A separate server test on the 1,000-patient export. Each query uses a new JVM, CPUs 2 and 3 and a 2 GiB Java heap. After the first request and two warmups, the runner takes seven measurements.');
@@ -136,7 +136,7 @@ function showDetails(modes, report, query) {
 
 
 // Only results in the same row share a workload and a timing boundary.
-const products = ['cqlbase', 'blaze', 'aidbox', 'duckdb', 'fhir4ds', 'rocks'];
+const products = ['cqlbase', 'blaze', 'aidbox', 'fhir4ds'];
 const groups = {
   search: ['FHIR search', 'All pages · 2 CPUs · 4 GiB · CQLbase uses a benchmark adapter', 'ms'],
   cohort: ['Population', 'Prepared queries · 1 CPU · 3,584 MiB', 'ms'],
@@ -172,7 +172,7 @@ function start(data) {
     if (group === 'resources') {
       if (data.cohorts[size].workers[key]) return series(data, group, size, name, key, name);
     } else if (group === 'point') {
-      if (key === 'cqlbase' || key === 'rocks') return series(data, group, size, name, key === 'rocks' ? key : 'end');
+      if (key === 'cqlbase') return series(data, group, size, name, 'end');
     } else if (group === 'blaze') {
       if (key === 'blaze') return series(data, group, size, name, 'total_ms');
     } else {
@@ -248,7 +248,8 @@ function start(data) {
         if (results.size > 1) for (const [cell, value] of results) if (value === low) cell.className = 'best';
       }
     }
-    const limits = Object.entries(report.incomplete || {});
+    const limits = Object.entries(report.incomplete || {}).filter(([key]) => products.includes(key));
+    $('fastest').hidden = !table.querySelector('.best');
     $('limits').hidden = !limits.length;
     $('limits').textContent = limits.map(([key, run]) => names[key] +
       (run.outcome === 'oom' ? ' reached the 3,584 MiB memory limit.' : ' reached the 900 s worker deadline.') +
@@ -274,11 +275,11 @@ function start(data) {
     if (!cases.includes(scenario)) scenario = 'original';
     const query = report.queries[scenario];
     if (!cohort) metric = 'time';
-    const keys = cohort ? Object.keys(report.workers) : search ? ['cqlbase', 'blaze', 'aidbox'] :
-      blaze ? Object.keys(data.blaze.queries[scenario]) : ['end', 'start', 'rocks'];
+    const keys = cohort ? products.filter(key => report.workers[key]) : search ? ['cqlbase', 'blaze', 'aidbox'] :
+      blaze ? Object.keys(data.blaze.queries[scenario]) : ['end', 'start'];
     const versions = cohort ? Object.fromEntries(keys.map(k => [k, report.workers[k].version])) :
       search ? {...study.versions, cqlbase: 'Adapter · ' + study.versions.cqlbase} :
-      blaze ? {} : {end:'45b8672', start:'7c5da89', rocks:'8.9.1'};
+      blaze ? {} : {end:'45b8672', start:'7c5da89'};
     const unit = mode === 'point' ? 'µs' : 'ms';
     const resource = ['rss', 'disk'].includes(metric);
     $('scenario').replaceChildren(...cases.map(k => new Option(titles[k], k)));
@@ -320,7 +321,7 @@ function start(data) {
       {time:'Median of seven runs after two warmup passes. Colored lines show the range. Each reader uses one CPU and returns patient IDs.',
        first:'First call per query on one open database. The OS file cache was left in place.',
        rss:'Peak resident memory for the complete process across all eight queries, including the runtime.',
-       disk:'Logical size of the whole database. FHIR4DS retains full JSON. The other readers use projections.'}[metric];
+       disk:'Logical size of the whole database. FHIR4DS retains full JSON. CQLbase uses indexed event rows.'}[metric];
 
     history.replaceState(null, '', '?' + new URLSearchParams({size, mode, case:scenario, metric}));
     if (!$('inspect').open) $('inspect').showModal();

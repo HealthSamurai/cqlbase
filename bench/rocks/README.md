@@ -48,3 +48,25 @@ scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
 The [runner](run) requires a fresh output directory. Both copies are flushed, reopened and compared with all 5,000 counts and 210,023 patient runs across 248 groups. The [checker](check.py) verifies 216 cohort arrays against the two independent source manifests plus 186 point answers. Keep databases, generated ELM and patient-level output outside Git. Only the CSV files contain portable results.
 
 Workers ran sequentially in the order Snappy, file, uncompressed on CPUs 2 and 3 with a 4 GiB parent limit, no swap, uncontrolled file cache and no query result cache. This is one short run on synthetic data. No comparison of full FHIR import cost or large-scale write throughput was attempted.
+
+## Recovery after a writer exits abruptly
+
+The [recovery test](recover.py) uses a new private copy of the closed, unmodified Snappy database for each trial. The [writer](recover.lisp) issues the same [two-key batch](batch.lisp) as the latency probe. After the requested number of synchronous acknowledgements it sends SIGKILL to itself with the database still open. The parent checks the signal and completion marker. A fresh SBCL process opens the copy and compares it to the original v2 snapshot. This does not terminate any service.
+
+From revision `aa703ea`, after the runner above, execute the following command. Pass `rocks.db`, before synthetic additions. The runner's `disposable.db` already contains the updates.
+
+```bash
+scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
+  python3 bench/rocks/recover.py "$out/clinical.db" "$out/rocks/rocks.db" "$out/paired"
+```
+
+| Acknowledged batches before SIGKILL | Recovered new patients in the previously empty cohort | Matching patient counts | Original calcium cohort |
+| ---: | ---: | ---: | ---: |
+| 0 | 0 | 5,000 / 5,000 | 677 / 677 |
+| 1 | 1 | 5,000 / 5,000 | 677 / 677 |
+| 15 | 15 | 5,000 / 5,000 | 677 / 677 |
+| 31 | 31 | 5,000 / 5,000 | 677 / 677 |
+
+Both ID arrays matched exactly. Each inserted row matched its expected bytes after UTF-8 decoding. These trials cover a process crash after a successful sync write, plus an unwritten control. They do not simulate power loss, a torn write, failure during a batch, concurrent commits, or recovery of the regular CQLbase file.
+
+The [rerun at aa703ea](recheck/samples.csv) checked the original 433 observations again with the [new event evaluator](../resident/filters.md#reading-only-the-requested-event-fields). All result digests and point answers agreed. Its [worker totals](recheck/workers.csv) include a peak RSS of 84.13 MiB for the file and 125.49 MiB for Snappy. The median for all 31 sync writes was 0.314 ms. The file now reads bytes directly. This initial RocksDB adapter still decodes each run as text and converts each filtered row back to bytes, so this rerun also measures a conversion cost outside the storage engine.

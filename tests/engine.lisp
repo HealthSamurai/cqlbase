@@ -45,4 +45,38 @@
       (assert (equal (nreverse ids) (list "A" "AA" long-id))))
     (assert (handler-case (progn (map-posting-ids db 0 7 #'identity) nil)
               (error () t)))))
+;; Missing is unknown, zero is a value, and a comparator is unsupported.
+(flet ((test (predicate json)
+         (event-test predicate (format nil "A~Cr~C~C~A" #\Tab #\Tab #\Tab json))))
+  (assert (eq :null (test '(:at-least 0) "{\"value\":null}")))
+  (assert (eq :null (test '(:at-least 0) "{}")))
+  (assert (test '(:at-least 0) "{\"value\":0}"))
+  (assert (not (test '(:at-least 1) "{\"value\":0.99}")))
+  (assert (eq :null (test '(:and (:equal "code" "mg/dL") (:at-least 0)) "{\"value\":1}")))
+  (assert (null (test '(:and (:equal "code" "mg/dL") (:at-least 2)) "{\"value\":1}")))
+  (dolist (json '("{\"value\":true}" "{\"value\":\"10\"}" "{\"value\":10,\"comparator\":\"<\"}"))
+    (assert (handler-case (progn (test '(:at-least 1) json) nil)
+              (error (e) (search "unqualified numeric" (princ-to-string e)))))))
+
+;; The first two postings have an identical code and event ID. The next one
+;; has a longer ID and crosses two block boundaries in the middle of UTF-8.
+(let ((path (merge-pathnames "events" (uiop:ensure-directory-pathname (second sb-ext:*posix-argv*)))))
+  (with-open-file (out path :direction :output :external-format :utf-8)
+    (flet ((row (id event text)
+             (format out "~A~C~A~C~C{\"unit\":\"~A\",\"code\":\"µg\",\"value\":10}~%"
+                     id #\Tab event #\Tab #\Tab text)))
+      (row "A" "r" "µg")
+      (row "A" "r" "µg")
+      (row "A" "rr" (make-string 80000 :initial-element #\λ))
+      (row "AA" "t" "µg")
+      (row "B" "u" "next group")))
+  (with-open-file (db path :external-format :utf-8)
+    (flet ((read-ids (n per-event)
+             (let ((ids nil))
+               (map-events db 0 n '(:and (:equal "code" "µg") (:at-least 10)) per-event
+                           (lambda (id) (push id ids)))
+               (nreverse ids))))
+      (assert (equal (read-ids 4 nil) '("A" "AA")))
+      (assert (equal (read-ids 4 t) '("A" "A" "AA")))
+      (assert (handler-case (progn (read-ids 6 t) nil) (error () t))))))
 (write-line "ELM and snapshot tests passed")

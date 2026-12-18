@@ -237,7 +237,7 @@
                 (key (elm-string value "path" path)))
            (check-cast (elm-property value path key) path alias "value" "Quantity")
            (cond ((and (equal op "Equal") (member key '("system" "code") :test #'equal))
-                  (list :equal key (elm-literal right path "String")))
+                  (list :equal (coerce key 'simple-string) (elm-literal right path "String")))
                  ((and (equal op "GreaterOrEqual") (equal key "value"))
                   (list :at-least (decimal-value (elm-literal right path "Decimal"))))
                  (t (elm-fail node path "Unsupported quantity predicate on ~A" key)))))

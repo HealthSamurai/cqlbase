@@ -1,0 +1,47 @@
+{
+  "files": {
+    "Patient.ndjson": {
+      "rows": 1000,
+      "bytes": 3347418,
+      "sha256": "3d0b75d2d0cc44c17b734bf1a0109c7b411fcb6772b7dda985615b36a3962b65"
+    },
+    "Observation.ndjson": {
+      "rows": 347693,
+      "bytes": 361143966,
+      "sha256": "4067c46bc8221ddd5eb8abb705919454e8c75f00e8a8c7f7d68a7c2bc735833a"
+    }
+  },
+  "patients_sha256": "9abbab45a470b2be398cb5508e0071f01b286a77deb273c97750bcff1f08d9bd",
+  "queries": {
+    "rare": {
+      "system": "http://loinc.org",
+      "code": "14804-9",
+      "patients": 11,
+      "ids_sha256": "953a61263fe9deb5584aa293cde7ce7de509eb65ea7f4995306396fbfa98b4d3"
+    },
+    "frequent": {
+      "system": "http://loinc.org",
+      "code": "29463-7",
+      "patients": 1000,
+      "ids_sha256": "9abbab45a470b2be398cb5508e0071f01b286a77deb273c97750bcff1f08d9bd"
+    },
+    "absent": {
+      "system": "http://loinc.org",
+      "code": "absent-synthetic-control",
+      "patients": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "original": {
+      "system": "http://loinc.org",
+      "code": "17861-6",
+      "patients": 129,
+      "ids_sha256": "e1e4be8a50b5363d60c8377d1e56761efb634bc0b36a5cda1fc5a1d1ea2fc0ee"
+    },
+    "alternate": {
+      "system": "http://loinc.org",
+      "code": "718-7",
+      "patients": 1000,
+      "ids_sha256": "9abbab45a470b2be398cb5508e0071f01b286a77deb273c97750bcff1f08d9bd"
+    }
+  }
+}

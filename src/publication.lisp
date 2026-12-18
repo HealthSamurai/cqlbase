@@ -54,10 +54,12 @@
                  (= (sb-posix:stat-ino current) (sb-posix:stat-ino base)))
       (error 'stale-snapshot))))
 
-(defun publish-snapshot (target work inputs retain &optional basis)
+(defun publish-snapshot (target work inputs retain &optional basis prepare)
   (let ((counts (create-snapshot work inputs :retain retain))
         (temp (merge-pathnames "snapshot" work)))
     (sb-posix:chmod temp #o600)
+    ;; Validate dependent views on the complete candidate before making it visible.
+    (when prepare (funcall prepare temp))
     (call-with-publication-lock
      (uiop:pathname-directory-pathname target)
      (lambda ()

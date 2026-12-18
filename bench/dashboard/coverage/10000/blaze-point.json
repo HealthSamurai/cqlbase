@@ -1,0 +1,82 @@
+{
+  "version": "1.14.0",
+  "files": {
+    "Patient.ndjson": {
+      "rows": 10000,
+      "bytes": 33468260,
+      "sha256": "386b029afda52b6c9a87f52dde2765419e17478097db4a6ad12256496c2a6821"
+    },
+    "Observation.ndjson": {
+      "rows": 3899891,
+      "bytes": 4046327912,
+      "sha256": "b414ff9e6af2dc37bfbc0e8ec379b6c086ff94e19fc89dd43ad5ca490648004d"
+    }
+  },
+  "queries": {
+    "original": {
+      "samples_ns": [
+        1460331296,
+        228570403,
+        188523881
+      ],
+      "answer": false
+    },
+    "rare": {
+      "samples_ns": [
+        445097718,
+        249098881,
+        203098745
+      ],
+      "answer": false
+    },
+    "frequent": {
+      "samples_ns": [
+        374179497,
+        203423674,
+        189968013
+      ],
+      "answer": true
+    },
+    "absent": {
+      "samples_ns": [
+        302026079,
+        187943580,
+        170292959
+      ],
+      "answer": false
+    },
+    "calcium_date": {
+      "samples_ns": [
+        390951515,
+        219420036,
+        195154852
+      ],
+      "answer": false
+    },
+    "calcium_high": {
+      "samples_ns": [
+        368484416,
+        203034899,
+        180018963
+      ],
+      "answer": false
+    },
+    "weight_date": {
+      "samples_ns": [
+        332982465,
+        209316934,
+        193243117
+      ],
+      "answer": true
+    },
+    "weight_high": {
+      "samples_ns": [
+        314050680,
+        198977939,
+        194011292
+      ],
+      "answer": false
+    }
+  },
+  "peak_bytes": 1743368192
+}

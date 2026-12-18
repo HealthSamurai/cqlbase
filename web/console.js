@@ -62,3 +62,27 @@ for (const name of ['responseError', 'sendError', 'timeout'])
 if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector('kbd').textContent = 'Ctrl ↵';
 paint();
 source.parentNode.classList.add("enhanced");
+
+// Only load a named, published query. The sandbox has its own 1,000-patient snapshot.
+async function openBenchmark() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has('bench') || !params.has('case') || !$('editor')) return;
+  const original = source.value;
+  try {
+    const data = await (await fetch('/assets/benchmarks.json')).json();
+    const query = data.cohorts[params.get('bench')]?.queries?.[params.get('case')];
+    if (typeof query?.cql !== 'string' || $('editor').elements.dataset.value !== 'synthea') {
+      return toast('This benchmark is unavailable in this sandbox.');
+    }
+    if (source.value !== original) return;
+    source.defaultValue = source.value = query.cql.replace(/^library \w+ /, 'library Playground ')
+      .replace('define InInitialPopulation:', 'define Result:').trim();
+    document.querySelector('.filename').lastChild.textContent = 'Benchmark.cql';
+    document.querySelector('#sidebar [aria-current]')?.removeAttribute('aria-current');
+    paint();
+    $('editor').requestSubmit();
+  } catch {
+    toast('Could not load the benchmark query.');
+  }
+}
+window.addEventListener('DOMContentLoaded', openBenchmark);

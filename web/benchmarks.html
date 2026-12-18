@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmarks · CQLbase</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="benchmarks.css">
+  <script defer src="benchmarks.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="mark.svg" alt="" width="27" height="27">CQLbase</a>
+    <span class="slash">/</span><span>Benchmarks</span>
+    <a class="return" href="/"><svg><use href="icons.svg#arrow-left"/></svg>CQL console</a>
+  </header>
+  <main>
+    <div class="heading">
+      <div>
+        <h1>Query benchmarks</h1>
+        <p>Recorded on 18 Dec 2026 · Synthetic FHIR R4 data</p>
+      </div>
+      <div class="actions">
+        <button id="method"><svg><use href="icons.svg#book-open"/></svg>Methodology</button>
+        <a download="cqlbase-benchmarks.json" href="benchmarks.json"><svg><use href="icons.svg#download"/></svg>Raw data</a>
+      </div>
+    </div>
+    <p id="status" role="status">Loading verified samples…</p>
+    <div id="report" hidden>
+      <div class="modes" role="group" aria-label="Workload">
+        <button data-mode="cohort"><svg><use href="icons.svg#users"/></svg>Population</button>
+        <button data-mode="point"><svg><use href="icons.svg#user-round"/></svg>One patient</button>
+        <button data-mode="blaze"><svg><use href="icons.svg#activity"/></svg>Blaze HTTP</button>
+      </div>
+      <div class="filter">
+        <label class="picker"><svg><use href="icons.svg#database"/></svg>
+          <select id="dataset" aria-label="Benchmark dataset"></select>
+          <svg><use href="icons.svg#chevron-down"/></svg>
+        </label>
+        <span id="volume"></span>
+        <span class="verify"><svg><use href="icons.svg#circle-check"/></svg>Patient IDs verified</span>
+      </div>
+      <div class="grid">
+        <section class="plot">
+          <div class="controls">
+            <label class="picker">
+              <select id="scenario" aria-label="Scenario"></select>
+              <svg><use href="icons.svg#chevron-down"/></svg>
+            </label>
+            <label class="picker">
+              <select id="metric" aria-label="Metric">
+                <option value="time">Median time</option>
+                <option value="first">First pass</option>
+                <option value="rss">Peak RSS</option>
+                <option value="disk">Storage</option>
+              </select>
+              <svg><use href="icons.svg#chevron-down"/></svg>
+            </label>
+          </div>
+          <div id="chart" aria-live="polite"></div>
+          <p id="caption"></p>
+        </section>
+        <section class="query">
+          <div class="query-head">
+            <h2><svg><use href="icons.svg#file-code-2"/></svg>Query</h2>
+            <button id="copy"><svg><use href="icons.svg#copy"/></svg><span>Copy CQL</span></button>
+          </div>
+          <div id="result"></div>
+          <pre tabindex="0" aria-label="CQL source" id="cql"></pre>
+          <div class="try">
+            <a id="open" href="/"><svg><use href="icons.svg#play"/></svg>Try in console</a>
+            <span>1,000-patient sandbox</span>
+          </div>
+        </section>
+      </div>
+      <section class="matrix">
+        <div class="matrix-head"><h2 id="table-title">All scenarios</h2><span id="summary"></span></div>
+        <div class="scroll" tabindex="0" role="region" aria-label="All scenario timings">
+          <table><thead id="columns"></thead><tbody id="cases"></tbody></table>
+        </div>
+        <p id="note"></p>
+      </section>
+    </div>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><h2 id="guide-title">Methodology</h2><button aria-label="Close"><svg><use href="icons.svg#x"/></svg></button></form>
+    <div id="details"></div>
+  </dialog>
+</body>
+</html>

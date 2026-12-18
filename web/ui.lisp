@@ -31,6 +31,8 @@
                     (str (icon pic)) (esc title)))))
        (:button :type "button" :class "open-feed" :hx-get "/?replay=0" :hx-target "#replay-content"
         (str (icon "activity")) "Change feed" (:span "Demo"))
+       (:a :class "bench-link" :href "/assets/benchmarks.html"
+        (str (icon "chart-no-axes-column-increasing")) "Benchmarks" (str (icon "chevron-right")))
        (:div :class "dataset"
          (:div :class "section-title" "Dataset")
          (:div :class "metric" (str (icon "users")) "Patients"

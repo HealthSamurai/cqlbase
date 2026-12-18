@@ -1,12 +1,17 @@
 """Stage only static assets for Caddy. Run after npm ci in web/."""
+import json
 from pathlib import Path
 import shutil
+
+from benchmarks import bundle
 
 modules = Path("node_modules")
 public = Path("public")
 public.mkdir(exist_ok=True)
-for path in ("console.css", "console.js", "tokens.css", "mark.svg"):
+for path in ("console.css", "console.js", "tokens.css", "mark.svg",
+             "benchmarks.html", "benchmarks.css", "benchmarks.js"):
     shutil.copyfile(path, public / path)
+(public / "benchmarks.json").write_text(json.dumps(bundle(), separators=(",", ":")) + "\n")
 shutil.copyfile(modules / "htmx.org/dist/htmx.min.js", public / "htmx.min.js")
 libraries = ["htmx.org", "lucide-static"]
 for name in ["inter", "jetbrains-mono"]:

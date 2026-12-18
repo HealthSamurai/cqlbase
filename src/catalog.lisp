@@ -1,5 +1,22 @@
 (in-package #:cqlbase)
 
+;; Links from each patient to the base resources of one type. Rows of a type
+;; are contiguous in key order. HEADS holds a patient's last row and PREVIOUS
+;; chains to earlier ones. Both count from 1, so 0 ends a chain. Entries are
+;; complete before they are published and never change afterwards.
+(defstruct type-links
+  (first 0 :read-only t)
+  (heads (make-hash-table :test 'equal) :read-only t)
+  (previous (make-array 64 :element-type '(unsigned-byte 32) :adjustable t :fill-pointer 0)
+   :read-only t)
+  orphans)
+
+;; Handles copied from one another read the same immutable base but have
+;; separate locks, so the shared index needs its own.
+(defstruct patient-index
+  (lock (sb-thread:make-mutex :name "CQLbase patient index") :read-only t)
+  (types (make-hash-table :test 'equal) :read-only t))
+
 ;; The handle pins one file descriptor. Nothing in a prepared query belongs
 ;; to a particular snapshot, so the same plan can run against another handle.
 (defstruct (database (:constructor %make-database (stream counts path)))
@@ -9,6 +26,7 @@
   ;; Only the serialized point reader uses this scratch space.
   seek-buffer
   (lock (sb-thread:make-mutex :name "CQLbase snapshot"))
+  (patient-index (make-patient-index))
   (patients (make-hash-table :test 'equal))
   (groups (make-hash-table :test 'equal)))
 
@@ -17,6 +35,7 @@
 (defstruct overlay
   (records (make-hash-table :test 'equal))
   (patients (make-hash-table :test 'equal))
+  deleted-patients
   (groups (make-hash-table :test 'equal))
   (bytes 0))
 

@@ -9,7 +9,7 @@ modules = Path("node_modules")
 public = Path("public")
 public.mkdir(exist_ok=True)
 for path in ("console.css", "console.js", "tokens.css", "mark.svg", "live.css", "live.js",
-             "benchmarks.html", "benchmarks.css", "benchmarks.js"):
+             "measure.css", "benchmarks.html", "benchmarks.css", "benchmarks.js"):
     shutil.copyfile(path, public / path)
 (public / "benchmarks.json").write_text(json.dumps(bundle(), separators=(",", ":")) + "\n")
 shutil.copyfile(modules / "htmx.org/dist/htmx.min.js", public / "htmx.min.js")

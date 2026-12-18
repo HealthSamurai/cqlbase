@@ -25,7 +25,7 @@
 	}
 	@home {
 		method GET HEAD
-		path / /live
+		path / /live /cms130
 	}
 	@oversize {
 		header Content-Length *
@@ -33,7 +33,7 @@
 	}
 	@action {
 		method POST
-		path /query /rows /patient /export /live
+		path /query /rows /patient /export /live /cms130
 	}
 	route {
 		respond @oversize "Request too large" 413

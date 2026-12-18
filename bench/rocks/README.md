@@ -1,5 +1,7 @@
 # RocksDB as a storage experiment
 
+**Follow-up.** The [indexed file comparison](../resident/mixed.md) now measures both readers over a permutation of all 5,000 patients, with independent answers from NDJSON. Use it for point-read comparisons.
+
 **Keep the single file for bulk cohort reads.** Test a direct patient lookup in that file before attributing the point-read gain to RocksDB. Synchronous incremental writes are the strongest reason here to consider a mutable store. The [latest comparison](#shared-byte-evaluator) uses the same event evaluator on both paths. The original measurements below show how the adapter affected the results.
 
 This probe uses [revision 388f635](https://github.com/HealthSamurai/hackathon2026-cqlbase/commit/388f635) with the engine from `6722d5c`. It changes no CLI commands or production dependencies. Both readers start with the same v2 snapshot from the [5,000-patient Synthea export](../results/scale.md) and CQFramework ELM. The experiment retains the existing sorted code index, patient counts and event rows. The [adapter](store.lisp) copies each run of rows for one patient into a single value. Its key is the directory prefix (resource type, system, code), a tab and the patient ID. A separate P key holds each patient’s Observation count. The adapter uses the existing ELM resolver and same-event predicate evaluator. Only the eight measured Observation predicates are supported.

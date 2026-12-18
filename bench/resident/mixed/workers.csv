@@ -1,0 +1,4 @@
+backend,open_ns,open_lisp_bytes,after_lisp_bytes,max_rss_kib
+baseline,6570906,924784,941008,131540
+native,7254005,451936,690320,75988
+rocks,10083260,-20096,-23584,110392

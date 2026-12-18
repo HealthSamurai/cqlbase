@@ -106,6 +106,56 @@
         do (funcall callback (subseq row 0 tab)
                     (when tab (parse-integer row :start (1+ tab))))))
 
+;; Use the already open file descriptor. Reopening the pathname could switch
+;; snapshots during an atomic import, and the UTF-8 stream decodes whole events.
+(declaim (inline find-octet compare-octets))
+
+(sb-alien:define-alien-routine ("pread" read-block-at) sb-alien:long
+  (fd sb-alien:int) (buffer sb-sys:system-area-pointer)
+  (size sb-alien:unsigned-long) (offset sb-alien:long))
+
+(sb-alien:define-alien-routine ("memchr" find-octet) sb-sys:system-area-pointer
+  (bytes sb-sys:system-area-pointer) (byte sb-alien:int) (size sb-alien:unsigned-long))
+
+(sb-alien:define-alien-routine ("memcmp" compare-octets) sb-alien:int
+  (a sb-sys:system-area-pointer) (b sb-sys:system-area-pointer) (size sb-alien:unsigned-long))
+
+(defun map-posting-ids (db offset n callback)
+  "Read only the first field of each sorted posting, once per distinct ID."
+  (declare (optimize (speed 3)))
+  (let ((fd (sb-sys:fd-stream-fd db))
+        (block (make-array 65536 :element-type '(unsigned-byte 8)))
+        ;; check-id accepts up to 64 ASCII characters. Keep the tab too.
+        (previous (make-array 65 :element-type '(unsigned-byte 8)))
+        (width 0) (pos 0) (end 0))
+    (declare (type fixnum pos end width))
+    (sb-sys:with-pinned-objects (block previous)
+      (let ((base (sb-sys:vector-sap block)) (last-id (sb-sys:vector-sap previous)))
+        (flet ((find-byte (byte limit)
+                 (let ((found (find-octet (sb-sys:sap+ base pos) byte (- limit pos))))
+                   (unless (zerop (sb-sys:sap-int found)) (sb-sys:sap- found base))))
+               (refill ()
+                 (incf offset pos)
+                 (setf pos 0 end (read-block-at fd base (length block) offset))
+                 (unless (plusp end) (error "Cannot read posting at byte ~D" offset))))
+          (loop repeat n do
+            ;; Include the tab so that A and AA compare differently.
+            (when (< (- end pos) (length previous)) (refill))
+            (unless (and (plusp width) (<= width (- end pos))
+                         (zerop (compare-octets last-id (sb-sys:sap+ base pos) width)))
+              (let ((tab (find-byte 9 (min end (+ pos (length previous))))))
+                (unless (and tab (> tab pos)) (error "Invalid patient ID in posting"))
+                (setf width (- (1+ tab) pos))
+                (replace previous block :start2 pos :end2 (1+ tab))
+                (let ((id (make-string (1- width) :element-type 'base-char)))
+                  (dotimes (i (length id))
+                    (setf (schar id i) (code-char (aref previous i))))
+                  (funcall callback id))))
+            ;; An event payload may span any number of blocks.
+            (loop for newline = (find-byte 10 end)
+                  when newline do (setf pos (1+ newline)) (return)
+                  do (setf pos end) (refill))))))))
+
 (defun map-postings (db plan callback)
   (multiple-value-bind (offset counts) (read-header db)
     (when (and (eq (getf plan :operation) :exists-condition)
@@ -115,13 +165,14 @@
       (error "Reimport for event filters. Version 1 lacks effective dates and quantities."))
     (multiple-value-bind (start n) (locate-group db offset plan (totals-version counts))
       (when start
+        (unless (getf plan :where)
+          (return-from map-postings (map-posting-ids db start n callback)))
         (file-position db start)
         (loop with previous = nil repeat n
               for row = (read-line db)
               for id = (subseq row 0 (position #\Tab row))
               when (and (not (equal id previous))
-                        (or (not (getf plan :where))
-                            (eq t (event-test (getf plan :where) row))))
+                        (eq t (event-test (getf plan :where) row)))
                 do (setf previous id)
                    (funcall callback id))))))
 

@@ -56,22 +56,24 @@
 (defun read-elm (path)
   (parse-document (uiop:read-file-string (native-path path) :external-format :utf-8)))
 
-(defstruct (prepared-query (:constructor %prepare (plan)))
-  (plan nil :read-only t))
+(defstruct (prepared-query (:constructor %prepare (expression)))
+  (expression nil :read-only t))
+
+(defun prepared-query-plan (query)
+  (expression-plan (prepared-query-expression query)))
 
 (defun query-result-type (query)
   "The result type for one patient, independent of how a cohort is returned."
-  (if (eq (getf (prepared-query-plan query) :operation) :observation-count)
-      :integer :boolean))
+  (expression-type (prepared-query-expression query)))
 
 (defun prepare-query-json (text definition)
   "Prepare a named expression from ELM JSON without reading a file."
-  (%prepare (resolve-plan (parse-document text) definition)))
+  (%prepare (lower-elm (parse-document text) definition)))
 
 (defun prepare-cql (source definition)
   "Prepare CQL text and return its ELM document as a second value."
   (let ((elm (compile-cql source)))
-    (values (%prepare (resolve-plan elm definition)) elm)))
+    (values (%prepare (lower-elm elm definition)) elm)))
 
 (defun read-source (path)
   (with-open-file (in (native-path path) :external-format :utf-8)
@@ -84,7 +86,7 @@
   "Read CQL or ELM once. The result can be used after removing the file."
   (let ((type (pathname-type (native-path path))))
     (cond ((equal type "cql") (values (prepare-cql (read-source path) definition)))
-          ((equal type "json") (%prepare (resolve-plan (read-elm path) definition)))
+          ((equal type "json") (%prepare (lower-elm (read-elm path) definition)))
           (t (error "Expected a .cql or .json library")))))
 
 (defun patient-hits (db plan patient count-p)
@@ -111,38 +113,3 @@
                           (incf matches))
                         :patient patient :end-offset end :block block)))))
     (if count-p matches nil)))
-
-(defun patient-value (db plan patient)
-  (multiple-value-bind (total present) (gethash patient (database-patients db))
-    (unless present (error 'unknown-patient :id patient))
-    (labels ((value (node)
-               (ecase (getf node :operation)
-                 ((:exists-observation :exists-condition) (patient-hits db node patient nil))
-                 (:observation-count
-                  (unless total (error "Reimport for per-patient observation counts"))
-                  (let ((source (getf node :source)))
-                    (if source (patient-hits db source patient t) total)))
-                 (:count-at-least (>= (value (getf node :count)) (getf node :minimum)))
-                 (:not (not (value (getf node :operand))))
-                 ;; Validate both sides even when the first is false. Missing
-                 ;; Condition coverage must never become a valid negative result.
-                 (:and (let ((a (value (getf node :left))) (b (value (getf node :right))))
-                         (and a b))))))
-      (value plan))))
-
-(defun population-value (source query count)
-  (let ((plan (prepared-query-plan query)))
-    (cond ((eq :integer (query-result-type query))
-           (when count (error "Count returns an integer per patient. --count requires a Boolean expression."))
-           (observation-counts source nil plan))
-          (count (cohort-count source plan))
-          (t (cohort source plan)))))
-
-(defun execute-query (db query &key (patient nil patient-p) count)
-  "Execute a prepared expression. PATIENT is a bare ID. COUNT counts Boolean matches."
-  (when (and patient-p count) (error "Choose either a patient or a cohort count"))
-  (call-with-reader
-   db (lambda (reader)
-        (if patient-p
-            (patient-value reader (prepared-query-plan query) (check-id patient))
-            (population-value reader query count)))))

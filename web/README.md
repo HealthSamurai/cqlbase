@@ -9,7 +9,7 @@ The [temporary public console](https://cqlbase.5-222-102-166.sslip.io/) runs on 
 3. Choose **Diabetes care gap**. It switches to **Clinical cases**, the dataset with diagnoses. B, C, G and H match. Test the numeric and date predicates on one Observation with **High calcium**.
 4. Search by patient ID or name. **Export CSV** includes all filtered rows across pages. The **ELM** tab shows the last successfully translated library. Selecting a dataset or example replaces edits.
 
-The editor expects the supplied three-line header, Patient context and a final definition named `Result`. It supports the [engine subset](../README.md#supported-subset). Use the examples as starting points. The clock measures the engine read and evaluation, excluding translation, networking, label lookup and HTML rendering. It is an interactive indicator, not a benchmark.
+The editor expects the supplied three-line header, Patient context and a final definition named `Result`. It supports the [engine subset](../README.md#supported-subset). Use the examples as starting points. Try `define Result: null or Count([Observation]) > 1` on Five patients. Only A matches. Select All patients to see the other four nulls. The table, patient detail and CSV distinguish null, false and zero. The clock measures the engine read and evaluation, excluding translation, networking, label lookup and HTML rendering. It is an interactive indicator, not a benchmark.
 
 ## Architecture
 

@@ -136,10 +136,10 @@
       (fails "function" statement "type" "FunctionDef"
              "unsupported ELM node FunctionDef")
       (fails "unsupported unary operator" statement "expression"
-             (elm-test-object "type" "IsNull" "locator" "7:3-7:10"
+             (elm-test-object "type" "IsFalse" "locator" "7:3-7:10"
                               "operand" (apply #'elm-test-get original-json
                                                exists))
-             "unsupported ELM node IsNull" ".expression" "CQL 7:3-7:10")
+             "unsupported ELM node IsFalse" ".expression" "CQL 7:3-7:10")
       (fails "query" exists "operand" (elm-test-object "type" "Query")
              "unsupported ELM node Query" ".expression.operand")
       (fails "value set" retrieve "codes"

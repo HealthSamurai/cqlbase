@@ -104,17 +104,17 @@
      (:p "Keep the first three lines and name the expression " (:code "Result") ". Use up to four definitions. Press Ctrl or ⌘ + Enter to run.")
      (:h3 "Supported expressions")
      (:p "Use " (:code "exists") " with an Observation or Condition code, "
-         (:code "not") ", " (:code "and") ", or " (:code "Count([Observation])")
+         (:code "not") ", " (:code "and") ", " (:code "or") ", " (:code "is null") " and "  (:code "Count([Observation])")
          ". Count also accepts an Observation code and the clinical date and quantity filters. "
          "Use " (:code "Count([Observation]) >= 2") " to select patients with repeated observations.")
      (:h3 "Choose a dataset")
      (:p "Synthea contains 1,000 synthetic patients. Five patients covers repeated and missing observations. Clinical cases includes diagnoses and 2026 measurements for 12 patients. A dash means the field is unavailable.")
      (:h3 "Read the results")
-     (:p "Boolean queries start with matches. Select All patients to see false values. Counts include zero. Click a patient for the individual result. CSV includes every filtered row. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
+     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. CSV includes every filtered row. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
 
 (defun result-value (value)
   (markup
-   (:span :class (case value ((t) "value true") ((nil) "value false") (otherwise "number"))
+   (:span :class (case value ((t) "value true") ((nil) "value false") (:null "value unknown") (otherwise "number"))
      (when (eq value t) (htm (str (icon "check"))))
      (esc (display-value value)))))
 
@@ -188,7 +188,7 @@
                                (str (icon pic)))))))))))
 
 (defun render-results (result)
-  (let* ((numbers (answer-integer-p result))
+  (let* ((show-all (answer-show-all-p result))
          (rows (visible-rows result nil "")))
     (markup
      (:section :id "results"
@@ -211,7 +211,7 @@
                    :placeholder "Search by name or ID" :autocomplete "off" :maxlength "100"
                    :hx-post "/rows" :hx-trigger "input changed delay:250ms, search"
                    :hx-include "#filters" :hx-target "#rows" :hx-swap "outerHTML"))
-          (unless numbers
+          (unless show-all
             (htm (:label :class "picker"
               (:select :name "scope" :aria-label "Patient filter" :hx-post "/rows"
                        :hx-target "#rows" :hx-swap "outerHTML" :hx-include "#filters"

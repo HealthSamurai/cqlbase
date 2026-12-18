@@ -1,0 +1,38 @@
+;; Launched only by recover.py on its temporary copy. Terminate this process
+;; while the DB is still open, immediately after the final acknowledged batch.
+(require :sb-posix)
+(load "src/load.lisp")
+(load "bench/rocks/store.lisp")
+(load "bench/rocks/batch.lisp")
+(in-package #:cqlbase)
+
+(destructuring-bind (snapshot path original absent count action) (cdr sb-ext:*posix-argv*)
+  (let ((hit (resolve-plan (read-elm original) "InInitialPopulation"))
+        (miss (resolve-plan (read-elm absent) "InInitialPopulation"))
+        (n (parse-integer count)))
+    (assert (and (<= 0 n 31) (equal (getf miss :code) "absent-synthetic-control")))
+    (with-open-file (source snapshot :external-format :utf-8)
+      (let ((ids (subseq (cohort source hit) 0 n)))
+        (assert (zerop (cohort-count source miss)))
+        (with-rocks path nil
+          (lambda (db reader writer)
+            (when (equal action "write")
+              (assert (zerop (length (rock-cohort db reader miss))))
+              (cffi:foreign-funcall "rocksdb_writeoptions_set_sync" :pointer writer :uint8 1 :void)
+              (loop for id across ids do (append-test db reader writer miss id))
+              (write-line "SYNC-COMPLETE")
+              (finish-output)
+              (sb-posix:kill (sb-posix:getpid) sb-posix:sigkill))
+            (assert (equal action "verify"))
+            (assert (equalp ids (rock-cohort db reader miss)))
+            (assert (equalp (cohort source hit) (rock-cohort db reader hit)))
+            (let ((expected (observation-counts source)))
+              (loop for id across ids do
+                (incf (gethash id expected))
+                (assert (equal (rock-get db reader (concatenate 'string (rock-prefix miss) id))
+                               (format nil "~A~Cprobe-~A~%" id #\Tab id))))
+              (maphash (lambda (id total)
+                         (assert (= total (parse-integer (rock-get db reader (concatenate 'string "P" id))))))
+                       expected)
+              (format t "~D synced batches, ~D counts and both cohorts verified~%"
+                      n (hash-table-count expected)))))))))

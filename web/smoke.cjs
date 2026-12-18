@@ -15,75 +15,102 @@ async function checkBenchmarks(page) {
   const scenario = page.getByLabel('Scenario', {exact:true});
   const dataset = page.getByLabel('Benchmark dataset');
   const chart = page.locator('#chart');
+  const columns = ['cqlbase', 'blaze', 'aidbox', 'duckdb', 'fhir4ds', 'rocks'];
+  assert.deepEqual(await page.locator('#columns th').allTextContents(),
+    ['Test', 'Matches', 'CQLbase', 'Blaze', 'Aidbox', 'DuckDB SQL', 'FHIR4DS', 'RocksDB adapter']);
+  assert.equal(await dataset.inputValue(), '100000');
+  assert.equal(await page.locator('#inspect').isVisible(), false);
+  assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
+  const open = (group, name) => page.locator('#' + group + ' [data-case="' + name + '"] button').click();
+  const close = () => page.getByRole('button', {name:'Close test'}).click();
+  function near(value, expected, label) {
+    const shown = parseFloat(value.replaceAll(',', ''));
+    assert.ok(Math.abs(shown - expected) <= Math.max(0.000051, expected * 0.005), label);
+  }
   for (const [size, report] of Object.entries(data.cohorts)) {
     await dataset.selectOption(size);
-    assert.equal(await chart.locator('circle').count(), Object.keys(report.workers).length);
     assert.equal(await page.locator('#limits').isVisible(), Boolean(report.incomplete));
-    assert.equal(await page.locator('#cases tr').count(), 8);
-    for (const [name, query] of Object.entries(report.queries)) {
-      await scenario.selectOption(name);
-      assert.equal(await page.locator('#cql').textContent(), query.cql.trim());
-      assert.equal(await page.locator('#result b').textContent(), query.patients.toLocaleString('en-US'));
-      for (const [reader, samples] of Object.entries(query.samples_ns)) {
-        const median = samples.slice(2).sort((a,b) => a-b)[3] / 1e6;
-        const row = chart.locator('svg.' + reader + ' + strong');
-        const shown = parseFloat((await row.textContent()).replaceAll(',', ''));
-        assert.ok(Math.abs(shown - median) <= Math.max(0.000051, median * 0.005), size + ' ' + reader + ' ' + name);
+    assert.equal(await page.locator('#search [data-case]').count(), data.searches[size] ? 4 : 0);
+    assert.equal(await page.locator('#cohort [data-case]').count(), 8);
+    for (const [group, study] of [['cohort', report], ['search', data.searches[size]]]) {
+      if (!study) continue;
+      await open(group, 'original');
+      assert.equal(await metric.isVisible(), group === 'cohort');
+      for (const [name, query] of Object.entries(study.queries)) {
+        await scenario.selectOption(name);
+        const source = await page.locator('#cql').textContent();
+        if (group === 'search') assert.equal(source.replace(/\n +/g, ''), 'GET /fhir' + decodeURIComponent(query.path));
+        else assert.equal(source, query.cql.trim());
+        assert.equal(await page.locator('#result b').textContent(), query.patients.toLocaleString('en-US'));
+        const row = page.locator('#' + group + ' [data-case="' + name + '"]');
+        const [count, ...values] = await row.locator('td').allTextContents();
+        assert.equal(count, query.patients.toLocaleString('en-US'));
+        const times = [];
+        for (const [index, reader] of columns.entries()) {
+          const samples = query.samples_ns[reader];
+          if (!samples) {
+            assert.equal(values[index], study.incomplete?.[reader] ? 'Incomplete' : '—');
+            continue;
+          }
+          const median = samples.slice(2).sort((a,b) => a-b)[3] / 1e6;
+          times.push(median);
+          const label = [group, size, reader, name].join(' ');
+          near(values[index], median, 'table ' + label);
+          near(await chart.locator('svg.' + reader + ' + strong').textContent(), median, 'chart ' + label);
+        }
+        near(await row.locator('.best').first().textContent(), Math.min(...times), group + ' fastest');
       }
+      await close();
+    }
+    const resourceRows = page.locator('#resources tr:not(.band)');
+    for (const [i, key] of columns.entries()) {
+      if (!report.workers[key]) continue;
+      const worker = report.workers[key];
+      near(await resourceRows.nth(0).locator('td').nth(i+1).textContent(), worker.max_rss_kib / 1024, key + ' RSS');
+      near(await resourceRows.nth(1).locator('td').nth(i+1).textContent(), worker.database_bytes / 1048576, key + ' size');
     }
   }
   await dataset.selectOption('100000');
-  await scenario.selectOption('weight_high');
+  await open('cohort', 'weight_high');
   await metric.selectOption('rss');
   assert.equal(await chart.locator('rect').count(), 4);
   assert.match(await page.locator('#caption').textContent(), /complete process/);
   await metric.selectOption('disk');
   assert.match(await page.locator('#caption').textContent(), /whole database/);
   await metric.selectOption('first');
-  assert.match(await page.locator('#summary').textContent(), /First pass/);
-  await page.getByRole('button', {name:'Methodology'}).click();
+  assert.match(await page.locator('#caption').textContent(), /First call/);
+  await page.locator('#test-method').click();
   assert.ok((await page.locator('#guide').textContent()).includes(data.cohorts[100000].queries.weight_high.ids_sha256));
   await page.keyboard.press('Escape');
-  await page.getByRole('button', {name:'One patient'}).click();
-  assert.equal(await dataset.inputValue(), '5000');
+  await close();
+  await dataset.selectOption('5000');
+  await open('point', 'weight_high');
   assert.match(await chart.textContent(), /10.52 µs/);
-  await page.getByRole('button', {name:'Aidbox & Blaze'}).click();
-  assert.equal(await dataset.inputValue(), '1000');
-  assert.equal(await page.locator('#cases tr').count(), 4);
-  assert.equal(await metric.isVisible(), false);
-  for (const [size, study] of Object.entries(data.searches)) {
-    await dataset.selectOption(size);
-    for (const [name, query] of Object.entries(study.queries)) {
-      await scenario.selectOption(name);
-      const request = (await page.locator('#cql').textContent()).replace(/\n +/g, '');
-      assert.equal(request, 'GET /fhir' + decodeURIComponent(query.path));
-      assert.equal(await page.locator('#result b').textContent(), query.patients.toLocaleString('en-US'));
-      for (const [key, runs] of Object.entries(query.samples_ns)) {
-        const expected = runs.slice(2).sort((a,b) => a-b)[3] / 1e6;
-        const value = await chart.locator('svg.' + key + ' + strong').textContent();
-        const shown = parseFloat(value.replaceAll(',', ''));
-        assert.ok(Math.abs(shown - expected) < Math.max(0.000051, expected * 0.005), key + ' HTTP ' + name);
-      }
-    }
-  }
-  await scenario.selectOption('frequent');
+  assert.equal(await page.locator('#point [data-case=weight_high] td').nth(1).textContent(), '10.52');
+  await close();
+  await dataset.selectOption('100000');
+  await open('search', 'frequent');
   await page.reload();
-  await page.locator('#report').waitFor();
+  await page.locator('#inspect[open]').waitFor();
   assert.equal(await dataset.inputValue(), '100000');
   assert.match(await page.locator('#caption').textContent(), /10 pages/);
   assert.match(await chart.textContent(), /Blaze.+Aidbox/);
+  await close();
   await page.setViewportSize({width:375,height:820});
-  assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth <= el.clientWidth));
-  await scenario.selectOption('original');
-  await page.getByRole('button', {name:'Blaze CQL'}).click();
-  assert.equal(await dataset.inputValue(), '1000');
-  assert.equal(await page.locator('#cases tr').count(), 4);
-  assert.equal(await page.locator('.best').count(), 0);
-  assert.match(await chart.textContent(), /128.7 ms/);
-  await page.setViewportSize({width:1280,height:840});
-  await page.getByRole('button', {name:'Population',exact:true}).click();
+  const scroll = page.locator('.scroll');
+  const label = page.locator('#search [data-case=original] th');
+  const left = (await label.boundingBox()).x;
+  assert.ok((await page.locator('#columns th').nth(4).boundingBox()).x < 315);
+  await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  assert.equal((await label.boundingBox()).x, left);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await dataset.selectOption('1000');
-  await page.getByRole('button', {name:'Calcium ≥ 10 mg/dL in 2025'}).click();
+  await open('blaze', 'original');
+  assert.equal(await page.locator('#blaze .best').count(), 0);
+  assert.equal(await page.locator('#blaze [data-case=original] td').nth(2).textContent(), '128.7');
+  assert.match(await chart.textContent(), /128.7 ms/);
+  await close();
+  await open('cohort', 'calcium_high');
   await page.reload();
   await page.locator('#report').waitFor();
   assert.equal(await scenario.inputValue(), 'calcium_high');

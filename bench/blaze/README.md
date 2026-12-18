@@ -1,6 +1,6 @@
 # Blaze population query check for #29
 
-This runs the repository's CQL on [Blaze](https://blaze-server.org) 1.14.0 and measures the population count and the subject list separately. Both the five-patient fixture and the 1,000-patient Synthea snapshot were checked.
+This runs the repository's CQL on [Blaze](https://blaze-server.org) 1.14.0 and measures the population count and the subject list separately. The checked inputs include the five-patient fixture, 1,000 Synthea patients and 100,000 short synthetic histories.
 
 ## Reproduce
 
@@ -91,6 +91,28 @@ The [1,000-patient run](1000.json) used the same two input files as the CLI comp
 All ten modes passed. True and false partitioned every patient with no nulls or duplicates. The table shows medians of seven warm requests after the first request and two warmups. Each mode used a new server, with startup between 13.00 and 24.08 s and peak process RSS between 1,203 and 1,533 MiB. The Java heap limit was 2 GiB and CPU affinity was 2 and 3. No mode crossed the contention threshold.
 
 For 17861-6, median server compilation took 78.95 ms for a count and 94.47 ms for a subject list. Server evaluation took 11.20 and 13.36 ms respectively. The list needed another 3.85 ms for retrieval and 0.12 ms for client parsing and ID mapping. The first requests took 941 ms and 1,033 ms.
+
+## 100,000-patient stress test
+
+The [wide export](../dashboard/results/100000.json) contains 100,000 patients and 891,768 Observations. Loading it took 168.78 s. [Raw measurements](100000.json) include the first request, two warmups and seven timed requests for each mode. Every check matched the expected patient set, with no duplicates or nulls. The table shows warm medians. Peak RSS covers the entire subject-list server process for each query, including JVM startup.
+
+| Query | Matched patients | Count ms | Subject list ms | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Calcium | 20,000 | 470.66 | 625.74 | 1,446.89 |
+| Rare code | 1,000 | 433.44 | 430.47 | 1,370.35 |
+| Weight | 100,000 | 392.01 | 1,913.92 | 1,823.46 |
+| Absent code | 0 | 165.24 | 212.09 | 1,326.45 |
+
+The [matrix](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?size=100000&mode=blaze&case=original) shows the subject-list requests. Blaze compiled and evaluated the measure and the client fetched the stored List. FHIR search uses a different operation and host. The short-history export has a different distribution from Synthea, so the two sizes cannot establish a scaling factor.
+
+Use the same 5 GiB systemd limit and CPU pair as the 1,000-patient run, with swap disabled. The run used revision `9225587`. The published report replaces local paths with placeholders and ID lists with the verified sorted-ID digests.
+
+```bash
+python3 bench/dashboard/wide.py data/wide-100000
+python3 -B bench/blaze/run.py build/blaze-1.14.0 results/blaze/100000 \
+  --snapshot data/wide-100000 --port 19654 --heap 2g --cpus 2,3 \
+  --only original --only rare --only frequent --only absent
+```
 
 ## Limitations
 

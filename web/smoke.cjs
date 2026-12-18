@@ -13,8 +13,8 @@ async function checkBenchmarks(page) {
   const data = await (await page.request.get('/assets/benchmarks.json')).json();
   const metric = page.getByLabel('Metric', {exact:true});
   const scenario = page.getByLabel('Scenario', {exact:true});
-  const view = page.getByLabel('Compare', {exact:true});
-  const stat = page.getByLabel('Timing', {exact:true});
+  const stat = page.getByLabel('Compare', {exact:true});
+  assert.deepEqual(await stat.locator('option').allTextContents(), ['Warm time', 'Cold time', 'Peak memory']);
   const sizeButton = n => page.locator('#sizes button[value="' + n + '"]');
   const currentSize = () => page.locator('#sizes [aria-pressed=true]').getAttribute('value');
   const selectSize = n => sizeButton(n).click();
@@ -54,7 +54,7 @@ async function checkBenchmarks(page) {
         for (const [index, reader] of columns.entries()) {
           const samples = query.samples_ns[reader];
           if (!samples) {
-            assert.equal(values[index], study.incomplete?.[reader] ? 'Incomplete' : '—');
+            assert.equal(values[index], study.incomplete?.[reader] ? 'Incomplete' : 'N/A');
             continue;
           }
           const median = samples.slice(2).sort((a,b) => a-b)[3] / 1e6;
@@ -69,24 +69,47 @@ async function checkBenchmarks(page) {
       }
       await close();
     }
-    const resourceRows = page.locator('#resources tr:not(.band)');
-    for (const [i, key] of columns.entries()) {
-      if (!report.workers[key]) continue;
-      const worker = report.workers[key];
-      near(await resourceRows.nth(0).locator('td').nth(i+1).textContent(), worker.max_rss_kib / 1024, key + ' RSS');
-      near(await resourceRows.nth(1).locator('td').nth(i+1).textContent(), worker.database_bytes / 1048576, key + ' size');
+    const tests = () => page.locator('tbody [data-case] th').allTextContents();
+    const names = await tests();
+    for (const timing of ['first', 'rss', 'time']) {
+      await stat.selectOption(timing);
+      assert.deepEqual(await tests(), names);
+      assert.equal(await currentSize(), size);
+      assert.equal(await page.locator('#sizes button:enabled').count(), Object.keys(data.cohorts).length);
+      if (timing !== 'rss') continue;
+      assert.equal(await page.locator('.best').count(), 0);
+      assert.equal(await page.locator('#search td:not(:nth-child(2)):not(.missing)').count(), 0);
+      if (data.searches[size]) assert.deepEqual(
+        (await page.locator('#search [data-case=original] td').allTextContents()).slice(1), ['—','—','—','N/A']);
+      for (const [i, key] of columns.entries()) {
+        if (!report.workers[key]) continue;
+        const peak = page.locator('#cohort [data-case=original] td').nth(i+1);
+        assert.equal(await peak.getAttribute('rowspan'), '8');
+        near(await peak.textContent(), report.workers[key].max_rss_kib / 1024, key + ' RSS');
+      }
+      if (data.measures[size]) {
+        for (const [name, bytes] of Object.entries(data.measures[size].peak_rss_bytes)) {
+          near(await page.locator('#blaze [data-case="' + name + '"] td').nth(2).textContent(),
+               bytes / 1048576, size + ' Blaze RSS ' + name);
+        }
+        await open('blaze', 'original');
+        assert.equal(await metric.inputValue(), 'rss');
+        assert.equal(await chart.locator('rect').count(), 1);
+        await close();
+        await open('search', 'original');
+        assert.match(await chart.textContent(), /not recorded/);
+        await close();
+      }
+      if (size === '5000') {
+        near(await page.locator('#point td[rowspan]').textContent(), data.point_peak_kib.end / 1024, 'lookup RSS');
+      }
     }
   }
-  await selectSize('1000000');
-  await view.selectOption('search');
-  assert.equal(await currentSize(), '100000');
-  assert.equal(await sizeButton('1000000').isDisabled(), true);
-  assert.equal(await page.locator('tbody').count(), 1);
-  assert.equal(await page.locator('#search [data-case]').count(), 4);
+  await selectSize('100000');
   await stat.selectOption('first');
   near(await page.locator('#search [data-case=original] td').nth(2).textContent(),
     data.searches[100000].queries.original.samples_ns.blaze[0] / 1e6, 'first Blaze search');
-  await view.selectOption('blaze');
+  assert.deepEqual(Object.keys(data.measures), ['1000', '100000']);
   for (const [size, study] of Object.entries(data.measures)) {
     await selectSize(size);
     for (const timing of ['first', 'time']) {
@@ -101,17 +124,10 @@ async function checkBenchmarks(page) {
     await page.reload();
     await page.locator('#inspect[open]').waitFor();
     assert.equal(await currentSize(), size);
-    assert.equal(await view.inputValue(), 'blaze');
+    assert.equal(await stat.inputValue(), 'time');
     assert.equal(await chart.locator('circle').count(), 4);
     await close();
   }
-  await view.selectOption('resources');
-  assert.equal(await stat.isVisible(), false);
-  assert.equal(await page.locator('#resources tr:not(.band)').count(), 2);
-  await view.selectOption('point');
-  assert.equal(await currentSize(), '5000');
-  assert.equal(await page.locator('#sizes button:enabled').count(), 1);
-  await view.selectOption('cohort');
   await selectSize('100000');
   await stat.selectOption('first');
   await open('cohort', 'weight_high');
@@ -129,7 +145,6 @@ async function checkBenchmarks(page) {
   assert.ok((await page.locator('#guide').textContent()).includes(data.cohorts[100000].queries.weight_high.ids_sha256));
   await page.keyboard.press('Escape');
   await close();
-  await view.selectOption('all');
   await stat.selectOption('time');
   await selectSize('5000');
   await open('point', 'weight_high');

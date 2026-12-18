@@ -31,7 +31,7 @@
   (fd sb-alien:int) (operation sb-alien:int))
 
 (defun call-with-publication-lock (directory function)
-  "Serialize only the final check and rename. Readers take no directory lock."
+  "Serialize publication and recovery using a directory descriptor."
   (let ((fd (sb-posix:open directory (logior sb-posix:o-rdonly sb-posix:o-directory))))
     (unwind-protect
          (progn
@@ -54,12 +54,16 @@
                  (= (sb-posix:stat-ino current) (sb-posix:stat-ino base)))
       (error 'stale-snapshot))))
 
-(defun publish-snapshot (target work inputs retain &optional basis prepare)
+(defun build-snapshot (work inputs retain prepare)
   (let ((counts (create-snapshot work inputs :retain retain))
         (temp (merge-pathnames "snapshot" work)))
     (sb-posix:chmod temp #o600)
     ;; Validate dependent views on the complete candidate before making it visible.
     (when prepare (funcall prepare temp))
+    (values temp counts)))
+
+(defun publish-snapshot (target work inputs retain &optional basis prepare)
+  (multiple-value-bind (temp counts) (build-snapshot work inputs retain prepare)
     (call-with-publication-lock
      (uiop:pathname-directory-pathname target)
      (lambda ()

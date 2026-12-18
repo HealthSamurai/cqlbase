@@ -1,4 +1,4 @@
-;; Kill the writer without stack unwinding, stream cleanup or Lisp exit hooks.
+;; Pause a compactor for a concurrent writer, or die without stack unwinding.
 (load "src/load.lisp")
 (in-package #:cqlbase)
 
@@ -10,6 +10,15 @@
              (when (string= name boundary :start2 (if compact 8 0))
                (sb-posix:kill (sb-posix:getpid) sb-posix:sigkill)))))
     (cond
+      ((equal boundary "PAUSE-MERGE")
+       (let ((*store-boundary-hook*
+               (lambda (phase)
+                 (when (eq phase :segments-synced)
+                   (write-line "ready")
+                   (finish-output)
+                   (assert (equal (read-line) "publish"))))))
+         (compact-segments path)
+         (sb-ext:exit)))
       (compact (compact-store path))
       ((search "SEGMENTS-" boundary) (compact-segments path))
       ((search "VIEWS-" boundary)

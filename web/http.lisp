@@ -37,6 +37,11 @@
   (handler-case
       (let ((path (ht:script-name*)) (method (ht:request-method*)))
         (cond
+          ((and (member method '(:get :head)) (equal path "/") (ht:get-parameter "replay"))
+           (let ((step (ht:get-parameter "replay")))
+             (if (cl-ppcre:scan "\\A[0-4]\\z" step)
+                 (aref *replay* (parse-integer step))
+                 (progn (setf (ht:return-code*) 404) "Unknown replay step"))))
           ((and (member method '(:get :head)) (equal path "/"))
            (let* ((example (find-example (ht:get-parameter "example")))
                   (dataset (find-dataset (or (ht:get-parameter "dataset")

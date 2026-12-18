@@ -1,5 +1,7 @@
 # First paired run · 1,000 synthetic patients
 
+See also the [5,000-patient comparison and capacity assessment](scale.md), [memory limits and code frequency](limits.md), and [negation and clinical filters](clinical.md).
+
 For the specific question “which patients have an Observation with LOINC 17861-6?”, the CQLbase CLI returned the verified list in 1.877 s versus 4.121 s for FHIR4DS when both started from CQL. Import plus the first query took **longer** with CQLbase (30.93 s versus 26.63 s). Saving the translated artifacts made the largest difference for repeated fresh-process queries.
 
 ## What was measured

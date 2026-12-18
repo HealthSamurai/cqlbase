@@ -1,8 +1,8 @@
 # CMS130 reference for the original measure
 
-This directory translates the unmodified CMS130 library, reconciles the 64 pinned test cases and evaluates them with two independent CQL engines. The [SBCL experiment](../qi/README.md) runs the original four group definitions using these inputs. The general CLI does not load this measure.
+This directory translates the unmodified CMS130 library, reconciles the 64 pinned test cases and evaluates them with two independent CQL engines. The [embedded API and CLI](#run-the-embedded-engine) run the original primary CQL library on a full snapshot, using the same offline terminology and libraries across queries.
 
-All data is synthetic. The sources and everything derived from them stay in `work/`, which Git ignores.
+All data is synthetic. Downloaded inputs and reference outputs stay in the ignored `work/` directory. The native check writes under `build/embedded/` in the repository root.
 
 ## Reproduce
 
@@ -23,6 +23,41 @@ It needs the same tools as the reference setup plus Python 3.12. The first run d
 | `reference.cjs`, `Reference.java` | Evaluate every definition with cql-execution 3.3.2 and with the CQFramework Java engine 3.29.0 |
 | `variants.py` | Change one thing at a time in the 2026 reference patient |
 | `compare.py` | Compare any evaluator with the expected reports, by patient and group |
+
+## Run the embedded engine
+
+After the reference setup above, run these commands from the repository root on Linux with SBCL, cl-yason and jq installed.
+
+```bash
+./scripts/build
+bench/cms130/check-embedded
+```
+
+[The runner](embedded.lisp) verifies the pinned primary CQL file via the [check script](check-embedded), imports the clinical NDJSON with `:retain t`, and calls `prepare-library`, `prepare-definition` and `execute-query`. The SBCL compiler reads the [original CQL source](https://github.com/cqframework/dqm-content-qicore-2025/blob/c0d733412bcc868feaba91d0f87b2e6e607e57a7/input/cql/CMS130FHIRColorectalCancerScrn.cql). It uses nine local helper ELM documents produced during reference preparation and 31 complete ValueSet expansions from the pinned Aidbox bundle. The helper loader restores the missing QI-Core version only after checking the matching source. No reference answers enter the engine.
+
+Run a single definition from Bash after the check.
+
+```bash
+work=bench/cms130/work
+source="$work/source/cqframework/input/cql/CMS130FHIRColorectalCancerScrn.cql"
+args=()
+for lib in build/embedded/libraries/*.json; do args+=(--library "$lib"); done
+args+=(--value-set "$work/source/aidbox/data/cms130-valuesets.json")
+./build/engine query build/embedded/cqframework.db "$source" 'Initial Population' "${args[@]}" --count
+# 57
+```
+
+The check compares 22 definitions per patient, including raw nulls and ordered lists of resource identifiers. It separately scores the four groups with `compare.py`.
+
+| Input | Definition values matched | Reference engines | Scored group values matched |
+| --- | ---: | --- | ---: |
+| 64 CQFramework cases | 1,408 | Java and JavaScript | 256 |
+| 16 edge cases | 352 | Java and JavaScript | 64 |
+| Aidbox copy of the same 64 cases | 1,408 | JavaScript | 256 |
+
+A durable view checks the whole write path. Cancelling one qualifying Encounter changes the cohort from 57 to 56. The view matches a fresh query. After closing and reopening the store, restoring the Encounter brings the cohort back to 57. Reading the original cursor yields two changes for exactly that patient.
+
+The native compiler handles the primary library and a bounded subset of QI-Core expressions. It cannot compile all helper sources. Version-specific functions in [the interpreter](../../src/interpret.lisp) implement only the input shapes used here. Parameter support covers the default measurement period. These checks cover no general profile validation, arbitrary time zones, stratifier reporting or MeasureReport generation.
 
 ## Results
 
@@ -79,7 +114,7 @@ Expected totals: initial population 57, denominator 57, denominator exclusion 20
 | Denominator exclusion | 58 | 23 | 30 | 15 | 15 |
 | Numerator | 39 | 14 | 6 | 5 | 1 |
 
-The general CLI stores a projection for code and event queries. CMS130 needs birth dates, Encounters, additional resource types, included libraries and terminology. The [research evaluator](../qi/README.md) reads those fields from a separate input bundle. It checks QI-Core 6.0.0 against the pinned source because the translator omits the model version in ELM.
+Use a full snapshot for the original resources, including birth dates and Encounters. The [earlier SBCL experiment](../qi/README.md) remains available to reproduce its historical measurements.
 
 ### Compare CQLbase
 

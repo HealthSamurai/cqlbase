@@ -1,7 +1,7 @@
 (in-package #:cqlbase)
 
-(defun segment-test-event (patient)
-  (format nil "{\"resourceType\":\"Observation\",\"id\":\"d1\",\"subject\":{\"reference\":\"Patient/~A\"},\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"},{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"}]}}" patient))
+(defun segment-test-event (patient &optional (id "d1"))
+  (format nil "{\"resourceType\":\"Observation\",\"id\":\"~A\",\"subject\":{\"reference\":\"Patient/~A\"},\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"},{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"}]}}" id patient))
 
 (defun segment-test-toggle (i)
   (list (if (evenp i) (insert-resource "{\"resourceType\":\"Patient\",\"id\":\"F\"}")
@@ -212,7 +212,41 @@
           (sb-ext:process-close process))))
     t))
 
+(defun test-segment-isolation (work)
+  ;; Fill every partition, then change just one key. Moving it between B and
+  ;; C must move both of its duplicate coding rows without doubling the count.
+  (let* ((root (create-store (merge-pathnames "partitions/" work) '("tests/data")))
+         (count (prepare-query "tests/clinical/Counts.cql" "CalciumCount"))
+         (target (segment-number "Observation/probe-0")))
+    (with-live-database (writer root :durable t)
+      (apply-batch writer
+                   (loop for i below 1024 collect
+                     (insert-resource (segment-test-event "B" (format nil "probe-~D" i)))))
+      (compact-segments root)
+      (let* ((before (segment-index-files (current-index root)))
+             (inodes (loop for item across before for i from 0
+                           collect (sb-posix:stat-ino (sb-posix:stat (segment-file root i item))))))
+        (with-store (pinned root)
+          (dotimes (i 64)
+            (apply-batch writer
+                         (list (replace-resource "Observation/probe-0"
+                                                 (segment-test-event (if (evenp i) "A" "C") "probe-0")))))
+          (wait-for-compaction root)
+          (let ((after (segment-index-files (current-index root))))
+            (loop for item across after for inode in inodes for i from 0 do
+              (if (= i target)
+                  (assert (not (probe-file (segment-file root i (aref before i)))))
+                  (assert (= inode (sb-posix:stat-ino (sb-posix:stat (segment-file root i item))))))))
+          (assert (= 1024 (execute-query pinned count :patient "B")))
+          (assert (zerop (execute-query pinned count :patient "C"))))))
+    (with-store (fresh root)
+      (assert (= 1034 (verify-database fresh)))
+      (assert (= 1023 (execute-query fresh count :patient "B")))
+      (assert (= 1 (execute-query fresh count :patient "C")))
+      (assert (= 2 (execute-query fresh count :patient "A"))))))
+
 (defun test-segments (work)
+  (test-segment-isolation work)
   (test-process-compaction (merge-pathnames "process-merge/" work) nil)
   (test-process-compaction (merge-pathnames "process-killed/" work) t)
   (test-full-compaction-race work)

@@ -9,7 +9,7 @@
     (multiple-value-bind (offset counts) (read-header db)
       (assert (= 5 (totals-patients counts) (totals-observations counts)))
       (assert (= 7 (totals-codings counts)))
-      (assert (equal (loop repeat 5 collect (read-line db)) '("A" "B" "C" "D" "E")))
+      (assert (equal (loop repeat 5 collect (first (uiop:split-string (read-line db) :separator '(#\Tab)))) '("A" "B" "C" "D" "E")))
       (flet ((rows (system code)
                (multiple-value-bind (start n)
                    (locate-group db offset (list :system system :code code))

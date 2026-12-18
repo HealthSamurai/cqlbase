@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Needs build/engine and build/Cohort.json, and pyarrow in CQLBASE_PYTHON.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+python=${CQLBASE_PYTHON:-python3}
+"$python" -B tests/sources/test_sources.py "$@"
+"$python" -B tests/sources/compare.py

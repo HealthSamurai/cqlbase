@@ -1,0 +1,320 @@
+{
+  "files": {
+    "cqframework": {
+      "Condition.ndjson": {
+        "rows": 21,
+        "bytes": 14819,
+        "sha256": "72f2ca776376501f4bb5ea24fe5dc7f79cff0134861d5547b5eb9b75e74a22a9"
+      },
+      "Coverage.ndjson": {
+        "rows": 2,
+        "bytes": 1826,
+        "sha256": "d75dcddf7ec860668eb67929ee69130d61dfac7636494700ad7a94eb70ab6964"
+      },
+      "DeviceRequest.ndjson": {
+        "rows": 8,
+        "bytes": 4839,
+        "sha256": "2db801a47a9c6767419440ca466633116f422b51b09f453914195288821030a8"
+      },
+      "Encounter.ndjson": {
+        "rows": 70,
+        "bytes": 42386,
+        "sha256": "077076ba0b7883cc6b06fa9b09b62a3be8a0ef50f96d107fc77b47c978f3cb5a"
+      },
+      "MedicationRequest.ndjson": {
+        "rows": 9,
+        "bytes": 5994,
+        "sha256": "ea9eaec37df805c8418aec39edf8b846878efa65e0fb9aa375651676c038e439"
+      },
+      "Observation.ndjson": {
+        "rows": 15,
+        "bytes": 11102,
+        "sha256": "4b408ea00b8371bf322caf92ad82ad3bfc31ffcc766ccaad497a173c1ee4b06b"
+      },
+      "Patient.ndjson": {
+        "rows": 64,
+        "bytes": 55158,
+        "sha256": "c813e7d01d42a499951919195e7a3550ff109afc44c306fd8c57212c3b7b1ec6"
+      },
+      "Procedure.ndjson": {
+        "rows": 10,
+        "bytes": 6387,
+        "sha256": "31d3d3d2e1d44e0700f23a88c89686ce93cf588362a095cf2926366e6293e21b"
+      },
+      "ServiceRequest.ndjson": {
+        "rows": 1,
+        "bytes": 706,
+        "sha256": "21eae9a7c4bc907a2ac1c3af085aec85e2dad3c43be63880e6e82414b1203015"
+      }
+    },
+    "aidbox": {
+      "Condition.ndjson": {
+        "rows": 21,
+        "bytes": 14819,
+        "sha256": "72f2ca776376501f4bb5ea24fe5dc7f79cff0134861d5547b5eb9b75e74a22a9"
+      },
+      "Coverage.ndjson": {
+        "rows": 2,
+        "bytes": 1826,
+        "sha256": "d75dcddf7ec860668eb67929ee69130d61dfac7636494700ad7a94eb70ab6964"
+      },
+      "DeviceRequest.ndjson": {
+        "rows": 8,
+        "bytes": 4839,
+        "sha256": "2db801a47a9c6767419440ca466633116f422b51b09f453914195288821030a8"
+      },
+      "Encounter.ndjson": {
+        "rows": 70,
+        "bytes": 42386,
+        "sha256": "077076ba0b7883cc6b06fa9b09b62a3be8a0ef50f96d107fc77b47c978f3cb5a"
+      },
+      "MedicationRequest.ndjson": {
+        "rows": 9,
+        "bytes": 8514,
+        "sha256": "21e351b25724375305017f883dc8834b79d941468358842c0460d5b859de40f7"
+      },
+      "Observation.ndjson": {
+        "rows": 15,
+        "bytes": 11102,
+        "sha256": "f981fcbeec9d8039bedd6591e8f000a416ff9f903307282df08994539c424722"
+      },
+      "Patient.ndjson": {
+        "rows": 64,
+        "bytes": 55158,
+        "sha256": "c813e7d01d42a499951919195e7a3550ff109afc44c306fd8c57212c3b7b1ec6"
+      },
+      "Practitioner.ndjson": {
+        "rows": 1,
+        "bytes": 47,
+        "sha256": "8f4e4094b886666512250556eeab393d680ecb664ff3f8e5b6a115c2aba05e6b"
+      },
+      "Procedure.ndjson": {
+        "rows": 10,
+        "bytes": 6387,
+        "sha256": "31d3d3d2e1d44e0700f23a88c89686ce93cf588362a095cf2926366e6293e21b"
+      },
+      "ServiceRequest.ndjson": {
+        "rows": 1,
+        "bytes": 706,
+        "sha256": "21eae9a7c4bc907a2ac1c3af085aec85e2dad3c43be63880e6e82414b1203015"
+      }
+    }
+  },
+  "expectedSha256": "fd8230f52e3f8c97cadf48e62f92712814cd94d22289c62687170c3407f460fa",
+  "reconciliation": {
+    "patients": 64,
+    "samePatientIds": true,
+    "idMapping": "identity",
+    "onlyCqframework": [],
+    "onlyAidbox": [
+      "Practitioner/example"
+    ],
+    "identicalResources": 190,
+    "differences": {
+      "MedicationRequest.dispenseRequest.validityPeriod added in Aidbox": [
+        "MedicationRequest/02fce72a-53e5-44fc-8064-5f29c22c1261",
+        "MedicationRequest/0699d56f-171f-4d46-b876-0819e93e35af",
+        "MedicationRequest/08af2ab8-ab8c-42ff-8e8c-d1be528bd70e",
+        "MedicationRequest/1a50f6cf-001c-485c-b21d-668933bbf2b6",
+        "MedicationRequest/3a0f2d6c-7c17-4831-b937-ec239ccf1d1b",
+        "MedicationRequest/4180001c-8cab-4103-9262-e5102fefcfe6",
+        "MedicationRequest/63e545f5-e021-4376-bcf7-72a9ba492047",
+        "MedicationRequest/68194b85-bba4-4e4a-92ab-17403c29cb6c",
+        "MedicationRequest/b0351080-58f2-45c3-b6cc-447fd77bacf0"
+      ],
+      "MedicationRequest.dosageInstruction added in Aidbox": [
+        "MedicationRequest/02fce72a-53e5-44fc-8064-5f29c22c1261",
+        "MedicationRequest/0699d56f-171f-4d46-b876-0819e93e35af",
+        "MedicationRequest/08af2ab8-ab8c-42ff-8e8c-d1be528bd70e",
+        "MedicationRequest/1a50f6cf-001c-485c-b21d-668933bbf2b6",
+        "MedicationRequest/3a0f2d6c-7c17-4831-b937-ec239ccf1d1b",
+        "MedicationRequest/4180001c-8cab-4103-9262-e5102fefcfe6",
+        "MedicationRequest/63e545f5-e021-4376-bcf7-72a9ba492047",
+        "MedicationRequest/68194b85-bba4-4e4a-92ab-17403c29cb6c",
+        "MedicationRequest/b0351080-58f2-45c3-b6cc-447fd77bacf0"
+      ],
+      "Observation.meta.profile[0] changed in Aidbox": [
+        "Observation/eb799385-7912-44a1-875f-6eadb890b348"
+      ]
+    },
+    "danglingReferences": {
+      "cqframework": {
+        "MedicationRequest.requester -> Practitioner/example": 9
+      },
+      "aidbox": {}
+    },
+    "casesWithoutFiles": [],
+    "reportsCitingMissingResources": {},
+    "periods": {
+      "2026-01-01/2026-12-31": 64
+    },
+    "expectedTotals": {
+      "initial-population": 57,
+      "denominator": 57,
+      "denominator-exclusion": 20,
+      "numerator": 8
+    },
+    "expectedPatterns": {
+      "0000": 7,
+      "1100": 29,
+      "1101": 8,
+      "1110": 20
+    },
+    "referencePatient": {
+      "id": "007ec5f1-08cf-474a-a472-f6a92cca4b79",
+      "case": "DENEXPass PalliativeCareSurveyOverlapsAfterMP",
+      "report": "1f790f7a-6451-49d4-8749-218958c2ae80",
+      "measure": "https://madie.cms.gov/Measure/CMS130FHIRColorectalCancerScrn",
+      "period": {
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      },
+      "groups": {
+        "initial-population": 1,
+        "denominator": 1,
+        "denominator-exclusion": 1,
+        "numerator": 0
+      },
+      "missingEvaluated": []
+    }
+  },
+  "valuesets": {
+    "cqframework": 31,
+    "aidbox": 31,
+    "onlyCqframework": [],
+    "onlyAidbox": [],
+    "differentVersion": [],
+    "differentExpansion": [
+      "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113883.3.464.1003.110.12.1082"
+    ],
+    "incompleteExpansion": [
+      "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113883.3.464.1003.110.12.1082"
+    ],
+    "versions": {
+      "2.16.840.1.113762.1.4.1021.121": {
+        "version": "20250228",
+        "codes": 2
+      },
+      "2.16.840.1.113883.3.464.1003.1003": {
+        "version": "20210820",
+        "codes": 26
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1001": {
+        "version": "20180310",
+        "codes": 14
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1016": {
+        "version": "20240110",
+        "codes": 19
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1023": {
+        "version": "20170504",
+        "codes": 3
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1025": {
+        "version": "20170504",
+        "codes": 3
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1080": {
+        "version": "20250205",
+        "codes": 16
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1088": {
+        "version": "20210224",
+        "codes": 23
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1089": {
+        "version": "20210224",
+        "codes": 15
+      },
+      "2.16.840.1.113883.3.464.1003.101.12.1090": {
+        "version": "20210224",
+        "codes": 8
+      },
+      "2.16.840.1.113883.3.464.1003.108.12.1001": {
+        "version": "20240112",
+        "codes": 133
+      },
+      "2.16.840.1.113883.3.464.1003.108.12.1020": {
+        "version": "20171219",
+        "codes": 60
+      },
+      "2.16.840.1.113883.3.464.1003.108.12.1038": {
+        "version": "20190315",
+        "codes": 6
+      },
+      "2.16.840.1.113883.3.464.1003.108.12.1039": {
+        "version": "20171219",
+        "codes": 2
+      },
+      "2.16.840.1.113883.3.464.1003.110.12.1082": {
+        "version": "20190315",
+        "codes": 1000
+      },
+      "2.16.840.1.113883.3.464.1003.113.12.1074": {
+        "version": "20190315",
+        "codes": 338
+      },
+      "2.16.840.1.113883.3.464.1003.113.12.1075": {
+        "version": "20190315",
+        "codes": 119
+      },
+      "2.16.840.1.113883.3.464.1003.1165": {
+        "version": "20220818",
+        "codes": 3
+      },
+      "2.16.840.1.113883.3.464.1003.1167": {
+        "version": "20220820",
+        "codes": 4
+      },
+      "2.16.840.1.113883.3.464.1003.118.12.1300": {
+        "version": "20200310",
+        "codes": 121
+      },
+      "2.16.840.1.113883.3.464.1003.196.12.1510": {
+        "version": "20190315",
+        "codes": 33
+      },
+      "2.16.840.1.113883.3.464.1003.198.12.1010": {
+        "version": "20171219",
+        "codes": 19
+      },
+      "2.16.840.1.113883.3.464.1003.198.12.1011": {
+        "version": "20171219",
+        "codes": 16
+      },
+      "2.16.840.1.113883.3.464.1003.198.12.1019": {
+        "version": "20240112",
+        "codes": 30
+      },
+      "2.16.840.1.113883.3.464.1003.198.12.1135": {
+        "version": "20210224",
+        "codes": 9
+      },
+      "2.16.840.1.113883.3.526.3.1240": {
+        "version": "20190315",
+        "codes": 8
+      },
+      "2.16.840.1.113883.3.526.3.1584": {
+        "version": "20210825",
+        "codes": 6
+      },
+      "2.16.840.1.113883.3.666.5.307": {
+        "version": "20200307",
+        "codes": 3
+      },
+      "2.16.840.1.114222.4.11.3591": {
+        "version": "20250419",
+        "codes": 125
+      },
+      "2.16.840.1.114222.4.11.836": {
+        "version": "20121025",
+        "codes": 6
+      },
+      "2.16.840.1.114222.4.11.837": {
+        "version": "20121025",
+        "codes": 2
+      }
+    }
+  }
+}

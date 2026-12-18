@@ -18,9 +18,9 @@ Open the [temporary CQLbase playground](https://cqlbase.5-222-102-166.sslip.io/)
 
 ## Native CQL in Common Lisp
 
-Run `./scripts/build` and use the [CLI](#run-cqlbase) or [ASDF system](#embed-in-sbcl). The CLI, embedded engine and web console compile supported CQL entirely in SBCL. Java, Maven and Node are only needed for independent checks and research tools. The [kernel roadmap](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/58) tracks remaining work.
+Run `./scripts/build` and use the [CLI](#run-cqlbase) or [ASDF system](#embed-in-sbcl). The CLI, embedded engine and web console compile supported CQL entirely in SBCL. The [CMS130 check](bench/cms130/README.md#run-the-embedded-engine) uses local helper ELM generated during reference preparation. Query execution requires no JVM. See the [kernel roadmap](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/58).
 
-The lexer and parser read a library, check aliases, definition types and references, then emit ELM in memory. The same resolver handles imported ELM JSON. The native compiler validates **all** definitions. A single unsupported expression rejects the library with a line and column. The supported grammar is intentionally narrow. Use the [clinical](tests/clinical/Clinical.cql) and [count](tests/clinical/Counts.cql) libraries as examples. Unsupported forms include general lists, functions, ValueSets and arbitrary includes. The maximum source length is 65,536 characters, with at most 4,096 tokens, 128 definitions, 64 levels of nesting and 1,024 expanded nodes per expression.
+The lexer and parser read a library, check aliases, definition types and references, then emit ELM in memory. The same resolver handles imported ELM JSON. The native compiler validates **all** definitions. A single unsupported expression rejects the library with a line and column. The supported grammar is intentionally narrow. Use the [clinical](tests/clinical/Clinical.cql) and [count](tests/clinical/Counts.cql) libraries as examples. For [collections](tests/collections/Collections.cql), local expansions and versioned includes, use [full snapshots](#collections-and-local-libraries). User-defined functions, arbitrary FHIR paths and general CQL syntax remain outside the compiler subset. The maximum source length is 65,536 characters, with at most 4,096 tokens, 128 definitions, 64 levels of nesting and 1,024 expanded nodes per expression.
 
 ## Run the reference test
 
@@ -133,9 +133,35 @@ Build a snapshot and access the original JSON directly from Lisp with the same A
 
 `prepare-query` accepts either a `.cql` or `.json` file. `prepare-cql` accepts CQL text and returns a prepared query plus the ELM document as a second value. `compile-cql` returns just the ELM document. `prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
 
-Opening a database indexes the patient IDs, Observation totals and coding group offsets. A point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The CLI opens an indexed handle for point queries, explanations and top-level conjunctions in cohort or count mode. Other population queries stream the snapshot.
+Opening a database indexes the patient IDs, Observation totals and coding group offsets. An indexed point query uses a byte-range binary search within each relevant group and evaluates only that patient's events. Unsupported dates in unrelated patients do not affect a point lookup. A cohort scan still checks the entire group. The CLI opens an indexed handle for point queries, explanations and top-level conjunctions in cohort or count mode. Other indexed population queries stream the snapshot.
 
 Each handle keeps its file open across atomic replacements. Calls on one handle serialize access to the stream. Use independent handles for concurrent work. Outside `with-database`, pair `open-database` with `close-database`. Closing twice is safe. Subsequent execution signals `cqlbase:database-closed`.
+
+### Collections and local libraries
+
+Use `import-full` or `:retain t` for resource lists, projections and included expressions. A compact snapshot has only the indexed fields. For example, from the repository root, run
+
+```sh
+./build/engine import-full archive.db tests/data
+./build/engine query archive.db tests/collections/Collections.cql ObservationIds --patient Patient/A
+# ["a1","a2"]
+./build/engine query archive.db tests/collections/Collections.cql AllObservations --patient Patient/C
+# []
+```
+
+Resources come back in byte order of the stored key. `return all` preserves duplicates and nulls. Plain `return` and `return distinct` keep the first occurrence of each value, including at most one null. A population query returns a map of patient IDs to vectors. A patient with no matches gets an empty vector. A missing patient is an error. Only a Boolean expression can produce a cohort count.
+
+```lisp
+(let* ((set (cqlbase:prepare-library "tests/collections/Collections.cql"))
+       (query (cqlbase:prepare-definition set "ObservationIds")))
+  (cqlbase:with-database (db "archive.db")
+    (cqlbase:execute-query-parallel db query :workers 3 :memory-budget (* 256 1024 1024))))
+```
+
+- `prepare-library` accepts a CQL or ELM file or a parsed ELM document. Bind additional libraries with `:libraries` and FHIR ValueSets or Bundles with `:value-sets`. Both arguments are lists of local files or parsed documents. `prepare-definition` selects a definition in the root or an included library by `:library` and optional `:version`. The same dependency arguments work with `prepare-cql`, `prepare-query`, `prepare-query-json` and `materialize-cql`. On the CLI repeat `--library FILE` and `--value-set FILE` for `query` or `explain`.
+- The [binder](src/libraries.lisp) checks model and library versions, cycles and missing or ambiguous dependencies. ValueSets need a flat, complete expansion with a matching total. Coding membership requires both system and code. A primitive string code must be unambiguous across systems. No remote downloads occur during binding.
+- The [resource evaluator](src/collections.lisp) scans the retained section, including on point lookups. Each supported patient-scoped type uses a specific field with a relative `Patient/id` reference. Unsupported links, including Appointment participants, fail explicitly. Medication is a shared resource used in joins. A full snapshot can answer only for the resource types actually imported. There is no completeness metadata for omitted types.
+- [Parallel execution](bench/resident/parallel.md) requires an explicit worker count and an estimated memory budget in bytes. Budget exhaustion signals `memory-budget-exceeded`. Temporary evaluator allocations and garbage can exceed this estimate. Single-thread execution remains the default. In the 10,000-patient test only two of seven workloads benefited from extra workers.
 
 ### Explain a query
 
@@ -246,7 +272,7 @@ Keep a named query in memory on a full snapshot. This example starts from five p
 - `materialize-query` evaluates a prepared expression once per patient. It returns the population size. Each view holds one scalar value per patient plus a running count of true results.
 - `view-result` reads a stored value with `:patient "C"`, a Boolean cohort size with `:count t`, or a copy of the complete map without options.
 - `apply-batch` on this handle returns the submitted batch size, a list of changes and the sorted IDs affected. Each changed cell reports its previous and new values. `:absent` denotes a patient inserted or removed, `:null` denotes unknown, NIL is false and zero is a value.
-- A batch evaluates each affected patient once per view, including both subjects of a moved event. The current patient-local expressions depend on Patient, Observation and Condition. Candidate validation and view evaluation precede publication. A failed batch leaves the previous views intact. A reader on the same live handle waits for a batch to complete.
+- A batch evaluates each affected patient once per view, including both subjects of a moved event. Retained-resource views also track changes to the other supported patient-linked records, such as Encounter. A shared Medication change invalidates all patients for a view that depends on Medication. Each affected retained-resource lookup still scans the snapshot. Candidate validation and view evaluation precede publication. A failed batch leaves the previous views intact. A reader on the same live handle waits for a batch to complete.
 
 **Scope and cost.** View maintenance is incremental. See the [earlier durable write comparison on 1,000 synthetic patients](bench/resident/incremental.md) for insert, correction, reopen and compaction costs. To reproduce it, run `sbcl --script bench/resident/incremental.lisp archive.db` on Linux. It measures the entire durable commit, including two views and their feed, and verifies byte-identical compacted results. Run `sbcl --script bench/resident/views.lisp archive.db` on a synthetic v3 database with at least one patient without a calcium result to measure the two costs separately. It writes a private copy and checks both views against fresh queries.
 
@@ -273,11 +299,11 @@ Registration saves the CQL, definition, dependency versions, store identity, com
 
 Each successful batch updates in-memory views. Checkpoint explicitly to reduce restart work. Opening a durable live handle recompiles the saved CQL, then uses its stored rows only when the generation, snapshot checksum and dependency versions agree. If data has advanced, including through an independent writer, the engine recomputes all values once against the newest snapshot and saves a fresh checkpoint. It counts true values from those rows. Corrupt catalogs, a different store identity, an earlier source generation or expressions that can no longer run cause an error. Plain `open-store` still reads the underlying data independently.
 
-The entire catalog must fit in 64 MiB of UTF-8 JSON. Only patient-local scalar CQL is supported. Time-dependent functions and mutable terminology are unsupported. The [dependency identifier](src/view-store.lisp) must change with the accepted semantics, FHIR model or terminology implementation. The change feed below uses the same identity.
+The catalog includes copies of the bound helper libraries and ValueSets. Recovery uses these documents without reopening the original dependency files. After an engine semantics upgrade, subscribe again with a fresh cursor. The entire catalog must fit in 64 MiB of UTF-8 JSON. Only patient-local scalar CQL is supported. Time-dependent functions and mutable terminology are unsupported. The [dependency identifier](src/view-store.lisp) must change with the accepted semantics, FHIR model or terminology implementation. The change feed below uses the same identity.
 
 ### Subscribe to CQL changes
 
-The embedded API supports pull-based subscriptions to persistent views. Open **Change feed** in the [playground](https://cqlbase.5-222-102-166.sslip.io/) for a read-only replay of a small example. For a live subscription, continue the `views.store` example after removing D’s test.
+The embedded API supports pull-based subscriptions to persistent views. The [Change feed dashboard](https://cqlbase.5-222-102-166.sslip.io/?replay=3) opens at a correction that moves an Observation from C to B. The cohort stays at two. At service startup the [recorder](web/replay.lisp) creates a temporary store, subscribes, commits four synthetic changes and checks the feed against the live view. It then discards the store. Playback and event selection only read the recorded results. For a live subscription, continue the `views.store` example after removing D’s test.
 
 ```lisp
 (cqlbase:with-live-database (live "views.store" :durable t)
@@ -300,9 +326,9 @@ The embedded API supports pull-based subscriptions to persistent views. Open **C
 
 ### Supported subset
 
-- Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID, a relative `Patient/id` subject and a nonempty `code.coding` array with a system and code in every entry. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped by the projection. Full FHIR profile validation is outside the importer.
+- Import accepts directories (immediate `.ndjson` and `.ndjson.gz` children) and explicit files in any order. Each UTF-8 line must contain one JSON resource. A Patient needs an ID. An Observation or Condition needs an ID and a relative `Patient/id` subject. Compact import requires a nonempty `code.coding` array with a system and code in every entry. Full import retains uncoded resources and incomplete Codings. Only complete pairs create index postings. Explicit empty coding arrays are rejected. IDs use the FHIR character set and length limit. System and code values must be nonempty and contain no control characters. Other resource types are counted and skipped by the projection. Full FHIR profile validation is outside the importer.
 - Duplicate IDs within a resource type, unresolved patients, an empty population, invalid JSON, broken gzip streams and unsupported shapes in the supported types abort the import. A successful import replaces the entire database by renaming a complete file in the same directory. Allow space beside the database for temporary sort files and the new snapshot. Input is streamed one resource at a time. The [Common Lisp sorter](src/sort.lisp) uses a 16 MiB buffer budget and merges sorted runs on disk. A single input line can exceed this budget during parsing. The new file has mode 0600. See [atomic changes](#atomic-changes-from-lisp) for writer behavior.
-- The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. Version 2 also records distinct Observation counts and the effective date and quantity for each supported event. Version 1 remains readable for simple Observation code queries. Reimport to run event filters, counts per patient or Condition queries. Condition queries fail unless the input includes Condition resources.
+- The snapshot retains every patient and stores sorted patient/Observation ID pairs grouped by system and code. Its directory lists byte offsets and row counts. The engine reads the matching group and visits each matching patient once. An individual query also checks the population, including patients with no observations. Version 2 also records distinct Observation counts and the effective date and quantity for each supported event. Version 1 remains readable for simple Observation code queries. Reimport to run event filters, counts per patient or Condition queries. Indexed Condition queries fail unless the input includes Condition resources.
 - The resolver accepts a tested subset of CQFramework 3.29.0 ELM for FHIR 4.0.1. This includes named code retrievals, Boolean existence, negation, conjunction, local definition references, date and quantity predicates and `Count([Observation])`. Unsupported expressions fail. The engine does not expand ValueSets or convert units.
 
 ### Patient predicates and missing values
@@ -368,7 +394,7 @@ In the [clinical benchmark on 5,000 patients](bench/resident/filters.md#reading-
 
 The [open-database benchmark](bench/resident/scan.md#directory-lookup-follow-up) checks prepared queries against FHIR4DS and direct DuckDB SQL. Reading only the relevant fields for unfiltered code lookups reduced the median time for 677 matching IDs from 14.13 ms to 0.73 ms on 5,000 patients. These measurements exclude startup and translation.
 
-The indexed CLI handles the [clinical query subset](#clinical-queries). The [separate CMS130 experiment](bench/qi/README.md) runs four original group definitions in SBCL on pinned inputs. It matched 256 of 256 group values on 64 synthetic cases, plus 64 values on 16 edge cases. The regular CLI does not execute this measure.
+The [embedded API and CLI](bench/cms130/README.md#run-the-embedded-engine) compile the original CMS130 primary CQL library. On 64 synthetic cases, all 1,408 intermediate and group definition values matched both reference engines. Another 352 matched on 16 variations. The four scored groups matched all 256 and 64 expected values respectively. This covers the pinned helper versions, data shapes and measurement period. It does not establish general QI-Core conformance.
 
 - [Clinical reference checks](bench/cms130/README.md), [PostgreSQL](bench/cms130-sql/README.md) and [live Aidbox](bench/aidbox/README.md) document the comparisons. The live example needed a dependency fix. The SQL was unchanged.
 - [FHIR search and Parquet](scripts/sources/README.md) produced the same database bytes as plain and gzipped NDJSON on the fixture. The [import profile](bench/import/README.md) explains the speed and memory trade-off of the new reader.
@@ -377,6 +403,8 @@ The indexed CLI handles the [clinical query subset](#clinical-queries). The [sep
 
 ## Reproduce the checks
 
-On Ubuntu 24.04 x86-64 with SBCL 2.2.9, cl-yason 0.7.6, libjansson 2.14, GNU coreutils 9.4, gzip 1.12, JDK 21, Maven 3.8.7 and Node 24.24.0, `./scripts/test-engine` reported `ELM and snapshot tests passed` and `Offline regression passed`. The test deletes the imported copies, disables Java and Maven on PATH, and compares each answer to the fixture and to one Bundle per patient in the reference executor. It also checks failed imports against a byte-for-byte copy of the previous snapshot.
+On Ubuntu 24.04 x86-64 with SBCL 2.2.9, cl-yason 0.7.6, GNU coreutils 9.4, gzip 1.12, JDK 21, Maven 3.8.7 and Node 24.24.0, `./scripts/test-engine` reported `ELM and snapshot tests passed` and `Offline regression passed`. The test deletes the imported copies, disables Java and Maven on PATH, and compares each answer to the fixture and to one Bundle per patient in the reference executor. It also checks failed imports against a byte-for-byte copy of the previous snapshot.
+
+After `./scripts/test-engine`, run `node tests/collections/check.cjs` to compare CQL and ELM against both reference engines. The check needs Maven to prepare the Java classpath and compares complete resources and projections after removing the input files.
 
 See [the contributor guide](AGENTS.md) and [the Synthea recipe](bench/synthea/README.md) for the shared comparison inputs.

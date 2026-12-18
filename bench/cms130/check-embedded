@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Requires the independent reference preparation in bench/cms130/check.sh.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+work=bench/cms130/work
+test -s "$work/results/java.json"
+echo "3de16db0695f28a30d18e52175ea3c0a1f1b936779349fdd7d98976727e90481  $work/source/cqframework/input/cql/CMS130FHIRColorectalCancerScrn.cql" | sha256sum -c -
+sbcl --script bench/cms130/embedded.lisp
+args=()
+for lib in build/embedded/libraries/*.json; do args+=(--library "$lib"); done
+test "${#args[@]}" -eq 18
+args+=(--value-set "$work/source/aidbox/data/cms130-valuesets.json")
+db=build/embedded/cqframework.db
+source="$work/source/cqframework/input/cql/CMS130FHIRColorectalCancerScrn.cql"
+test "$(./build/engine query "$db" "$source" 'Initial Population' "${args[@]}" --count)" = 57
+./build/engine query "$db" "$source" 'Denominator Exclusions' "${args[@]}" --values > build/embedded/cli.json
+jq -e --slurpfile cli build/embedded/cli.json '
+  (.values | map_values(.["CMS130FHIRColorectalCancerScrn.Denominator Exclusions"])) == $cli[0]
+' build/embedded/cqframework.json >/dev/null
+# Compare after the evaluator has exited. Preserve raw nulls, false and
+# resource lists, including their order. Never score missing cells as zero.
+for source in cqframework variants aidbox; do
+    case "$source" in
+        cqframework) expected=reports; size=64; refs=(js java);;
+        variants) expected=variants; size=16; refs=(js-variants java-variants);;
+        aidbox) expected=reports; size=64; refs=(js-aidbox);;
+    esac
+    file=build/embedded/$source.json
+    jq -e --argjson size "$size" '(.values | length) == $size and all(.values[]; length == 22)' "$file" >/dev/null
+    for ref in "${refs[@]}"; do
+        diff -u <(jq -S '.values' "$work/results/$ref.json") <(jq -S '.values' "$file")
+        echo "$source vs $ref: $((size * 22)) definition values matched"
+    done
+    python3 bench/cms130/compare.py "$file" --expected "$work/expected/$expected.json" --csv "build/embedded/$source.csv"
+done

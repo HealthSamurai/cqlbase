@@ -106,6 +106,8 @@
     (error "Choose one result mode: patient, count or values"))
   (call-with-reader
    db (lambda (reader)
-        (if patient-p
-            (patient-value reader (prepared-query-expression query) (check-id patient))
-            (population-value reader query count all-values)))))
+        (let ((expr (prepared-query-expression query)))
+          (cond ((eq :resources (expression-op expr))
+                 (collection-result reader expr (and patient-p (check-id patient)) count all-values))
+                (patient-p (patient-value reader expr (check-id patient)))
+                (t (population-value reader query count all-values)))))))

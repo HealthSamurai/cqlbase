@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Build the offline CMS130 demo inputs in build/demo/cms130.
+# Run bench/cms130/check.sh, scripts/build and bench/cms130/check-embedded first.
+set -euo pipefail
+[[ $# == 0 ]] || { echo "usage: web/prepare-measure" >&2; exit 2; }
+cd "$(dirname "$0")/.."
+study=bench/cms130
+work=$study/work
+output=build/demo/cms130
+cql=cqframework/input/cql/CMS130FHIRColorectalCancerScrn.cql
+terminology=aidbox/data/cms130-valuesets.json
+libraries=(AdultOutpatientEncounters AdvancedIllnessandFrailty CumulativeMedicationDuration
+           FHIRHelpers Hospice PalliativeCare QICoreCommon Status SupplementalDataElements)
+# Clinical resources only. Expected reports are never read.
+resources=(Patient Encounter Condition Observation Procedure MedicationRequest
+           ServiceRequest DeviceRequest Coverage)
+
+fail() { echo "prepare-measure: $*" >&2; exit 1; }
+verify() {
+    [[ -s $1 ]] || fail "missing $1"
+    [[ -n $2 && $(sha256sum <"$1" | cut -d' ' -f1) == "$2" ]] || fail "checksum mismatch: $1"
+}
+
+mkdir -p build/demo
+stage=$(mktemp -d build/demo/.cms130.XXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+mkdir "$stage/new" "$stage/new/libraries"
+
+for pair in "$cql:measure.cql" "$terminology:valuesets.json"; do
+    from=${pair%%:*}
+    cp "$work/source/$from" "$stage/new/${pair##*:}"
+    verify "$stage/new/${pair##*:}" "$(awk -v path="$from" '$2 == path { print $1 }' $study/sources.sha256)"
+done
+
+# check-embedded restores the QI-Core version that the translator omits.
+for name in "${libraries[@]}"; do
+    from=build/embedded/libraries/$name.json
+    [[ -s $from ]] || fail "missing $from"
+    jq -e --arg name "$name" '.library.identifier.id == $name and
+        all(.library.usings.def[]; .localIdentifier != "QICore" or .version == "6.0.0")' \
+        "$from" >/dev/null || fail "unexpected library: $from"
+    cp "$from" "$stage/new/libraries/"
+done
+
+for name in "${resources[@]}"; do
+    from=$work/input/cqframework/$name.ndjson
+    verify "$from" "$(jq -r --arg name "$name.ndjson" '.files.cqframework[$name].sha256 // ""' $study/manifest.json)"
+    cat "$from" >>"$stage/new/input.ndjson"
+done
+
+# This eligible synthetic patient's only colonoscopy ended on 2016-12-31, one
+# day before the lookback starts. A new one in 2026 adds them to the numerator.
+# One line without a final newline, as insert-resource requires.
+printf %s '{"resourceType":"Procedure","id":"demo-colonoscopy","meta":{"profile":["http://hl7.org/fhir/us/qicore/StructureDefinition/qicore-procedure"]},"status":"completed","code":{"coding":[{"system":"http://snomed.info/sct","code":"1209098000","display":"Fiberoptic colonoscopy with biopsy of lesion of colon (procedure)"}]},"subject":{"reference":"Patient/dc337be7-7328-4fce-8f6f-71ee2cb75752"},"performedPeriod":{"start":"2026-06-15T09:00:00.000+00:00","end":"2026-06-15T09:30:00.000+00:00"}}' \
+    >"$stage/new/procedure.json"
+
+find "$stage/new" -type f -exec chmod 444 {} +
+chmod 755 "$stage/new" "$stage/new/libraries"
+# Replace an earlier build only after everything above has succeeded.
+if [[ -e $output ]]; then mv "$output" "$stage/old"; fi
+mv "$stage/new" "$output"
+echo "Prepared $output"

@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+# Save the JSON encoder's first-call dispatch work in the CLI image.
 sbcl --noinform --no-sysinit --no-userinit --non-interactive \
     --load src/load.lisp \
+    --eval '(with-output-to-string (*standard-output*)
+              (dolist (sample (list t nil :null 0 #("A") (make-hash-table)))
+                (cqlbase::write-result sample)))' \
     --eval '(sb-ext:save-lisp-and-die "build/engine" :executable t :toplevel (function cqlbase::main) :save-runtime-options t)'

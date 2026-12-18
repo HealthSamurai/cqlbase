@@ -1,5 +1,7 @@
 # Paired CLI comparison · 5,000 patients
 
+For repeated execution after translation and database opening, see the [resident benchmark](../resident/README.md).
+
 Starting from source CQL on saved databases, the CQLbase CLI took **1.876 s** versus **5.220 s** for FHIR4DS. Median cgroup peaks were **169 MiB** and **1,064 MiB**. Import took longer on this CQLbase build, 162 s versus 121 s. These results cover a single indexed Observation lookup, including CLI startup and producing the matching IDs.
 
 ## Input and verification

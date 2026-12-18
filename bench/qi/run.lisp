@@ -1,7 +1,11 @@
 ;;; Experimental evaluator for the pinned QI-Core measure. Clinical inputs,
 ;;; translated libraries and terminology only. Reports are compared afterwards.
 (load "src/load.lisp")
-(in-package #:cqlbase)
+;; Keep the historical benchmark isolated from the general embedded evaluator.
+(defpackage #:qi-experiment
+  (:use #:cl)
+  (:import-from #:cqlbase #:parse-instant #:elm-array-p #:elm-date #:instant-ms #:read-elm))
+(in-package #:qi-experiment)
 
 (defparameter *main-library* "CMS130FHIRColorectalCancerScrn")
 (defvar *libraries*)

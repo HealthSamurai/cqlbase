@@ -36,7 +36,9 @@ context Patient
 
 (defun cql-test-error (label source position &rest fragments)
   "Require a CQL-ERROR at POSITION, such as \"7:11\", whose report has FRAGMENTS."
-  (let ((report (handler-case (progn (compile-cql source) nil)
+  ;; These diagnostics belong to the narrower posting-index compiler.
+  ;; The full compiler accepts additional forms on retained databases.
+  (let ((report (handler-case (progn (compile-indexed-cql source) nil)
                   (cql-error (condition) (princ-to-string condition)))))
     (assert report () "~A: expected a CQL error" label)
     (when position

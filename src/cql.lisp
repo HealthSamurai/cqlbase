@@ -921,7 +921,7 @@
                                            "expression" (cql-definition-elm definition))))))
     (cql-object "library" elm)))
 
-(defun compile-cql (source)
+(defun compile-indexed-cql (source)
   "Translate a CQL library in the string SOURCE to an ELM document.
 The result suits RESOLVE-PLAN and YASON:ENCODE. Signal CQL-ERROR for source that
 is invalid, too large or outside the supported subset."

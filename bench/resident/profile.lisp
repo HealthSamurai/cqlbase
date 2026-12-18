@@ -2,9 +2,9 @@
 (load "src/load.lisp")
 (in-package #:cqlbase)
 
-(destructuring-bind (build database directory) (cdr sb-ext:*posix-argv*)
+(destructuring-bind (build database directory &rest names) (cdr sb-ext:*posix-argv*)
   (with-open-file (db database :external-format :utf-8)
-    (dolist (name '("original" "rare" "frequent" "absent"))
+    (dolist (name (or names '("original" "rare" "frequent" "absent")))
       (let* ((elm (read-elm (format nil "~A/~A.json" directory name)))
              (plan (resolve-plan elm "InInitialPopulation"))
              (expected (cohort db plan))

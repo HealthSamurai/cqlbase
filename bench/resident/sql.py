@@ -6,6 +6,7 @@ import sys
 from time import perf_counter_ns
 
 import duckdb
+import filters
 
 bench = Path(__file__).resolve().parents[1]
 engine, database, rounds, *sources = sys.argv[1:]
@@ -27,6 +28,10 @@ with connection as conn:
         for i, path in enumerate(sources):
             sql = translate(conn, Path(path))
             conn.execute(f"PREPARE cohort{i} AS " + sql)
+            commands.append(f"EXECUTE cohort{i}")
+    elif sources == list(filters.CASES):
+        for i, name in enumerate(sources):
+            conn.execute(f"PREPARE cohort{i} AS " + filters.sql(name))
             commands.append(f"EXECUTE cohort{i}")
     else:
         conn.execute("PREPARE cohort AS " + MATCH_SQL)

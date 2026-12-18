@@ -2,7 +2,7 @@
 
 See the [subsequent patient lookup benchmark](lookup.md) for updated point timings after the reader began reusing the search buffer for filters and counts.
 
-The [reader](../../src/events.lisp) parses the timestamp in place. It checks the calendar by decoding the encoded date only for days 29–31, when a day can roll over into another month. A plain ASCII quantity goes straight into the strict JSON parser's character buffer. Multibyte content still uses UTF-8. A double can be compared directly to an exactly representable nonnegative integer threshold. Fractional thresholds retain the rational comparison. Nothing is cached by value, patient or query result. No reimport is needed.
+The [reader](../../src/events.lisp) parses the timestamp in place. It checks the calendar by decoding the encoded date only for days 29–31, when a day can roll over into another month. A plain ASCII quantity goes straight into the strict JSON parser's character buffer. Multibyte content still uses UTF-8. A double can be compared directly to an exactly representable nonnegative integer threshold. Fractional thresholds retain the rational comparison. The original experiment below used no value cache. No reimport is needed.
 
 ## Results on 5,000 patients
 
@@ -51,3 +51,22 @@ done
 ```
 
 [Boundary tests](../../tests/events.lisp) cover leap days, invalid dates and zones, inclusive endpoints, subsecond precision, escaped and multibyte units, duplicate keys and numeric boundaries. Run `./scripts/test-engine`, `node tests/clinical/check.cjs` and `python3 -B bench/resident/counts.py "$d/input" "$db"` for the engine, JS reference and independent per-patient counts.
+
+## Reusing repeated quantities in one scan
+
+In a filtered population scan of at least 1,024 postings, the reader keeps up to 1,024 decoded quantities. It reuses a value only when the entire serialized quantity matches, including its length. It copies at most 256 bytes per key because the input buffer is refilled in place. Longer quantities and individual lookups take the regular parser path. A collision replaces one entry. No patient IDs or answers are cached. The table goes away when the scan ends.
+
+The [raw results](predicates/quantity.json) compare `8f9b54d` with `4a067e2` in both execution orders. Each cell gives two warm medians in milliseconds, one for each order. All 576 returned cohorts passed the count, duplicate and sorted ID digest checks.
+
+| Input | Query | Before (ms) | With reuse (ms) |
+| --- | --- | ---: | ---: |
+| 10k Synthea | Calcium threshold | 9.06 / 8.91 | 7.87 / 8.32 |
+| 10k Synthea | Weight threshold | 38.58 / 37.53 | 33.73 / 35.89 |
+| 1M short histories | Calcium threshold | 309 / 346 | 175 / 176 |
+| 1M short histories | Weight threshold | 2,355 / 2,322 | 1,247 / 1,263 |
+| 1M short histories | Calcium date only | 95.6 / 104.9 | 128.8 / 127.9 |
+| 1M short histories | Weight date only | 691 / 720 | 713 / 708 |
+
+The wide generator repeats just 41 weight values. Expect smaller gains on high-cardinality data. **Calcium date-only regressed in both mixed runs** even though it never decodes a quantity. These runs do not establish the cause. Peak RSS across all eight queries at 1M fell from 330 / 329 MiB to 312 / 311 MiB. In a separate Linux arm64 allocation check, the median bytes allocated by one 1M weight threshold call fell from 1,055,241,008 to 35,052,944 for patient IDs and from 1,020,678,016 to 309,872 for counts. Allocated bytes are cumulative traffic within the call.
+
+To reproduce, use the [dashboard inputs](../dashboard/README.md#reproduce-a-population-run) and the same v2 snapshot for both revisions. Build the [file worker](../dashboard/worker.lisp) with each revision, then use the dashboard driver with one CPU (3), a 3,584 MiB limit, no swap and uncontrolled file caches. Run all eight CQL files in dashboard order for nine passes. Discard the first two for warm medians. Repeat in reverse build order. For the allocation check use SBCL's `get-bytes-consed` before and after each prepared `execute-query` call on the same open database, one warmup and three measured calls per output mode.

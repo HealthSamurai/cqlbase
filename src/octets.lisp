@@ -7,21 +7,34 @@
   (fd sb-alien:int) (buffer sb-sys:system-area-pointer)
   (size sb-alien:unsigned-long) (offset sb-alien:long))
 
+(defun read-into (fd bytes offset size &optional (start 0))
+  "Read up to SIZE octets at OFFSET into BYTES starting at START."
+  (declare (type octets bytes) (type fixnum start size))
+  (assert (<= 0 start (+ start size) (length bytes)))
+  (sb-sys:with-pinned-objects (bytes)
+    (flet ((fetch () (read-block-at fd (sb-sys:sap+ (sb-sys:vector-sap bytes) start)
+                                   size offset)))
+      (let ((n (fetch)))
+        ;; Pinning prevents movement, but SBCL on ARM64 can write-protect
+        ;; the buffer after GC. A Lisp store trips the write barrier that
+        ;; a kernel copy cannot. Retry once, preserving any earlier bytes.
+        (if (and (minusp n) (= (sb-alien:get-errno) sb-posix:efault))
+            (progn (fill bytes 0 :start start :end (+ start size)) (fetch))
+            n)))))
+
 (defun read-exactly (fd bytes offset size)
   "Fill the first SIZE octets without moving the stream position."
   (declare (type octets bytes) (type fixnum offset size))
   (assert (<= 0 size (length bytes)))
   (let ((done 0))
     (declare (type fixnum done))
-    (sb-sys:with-pinned-objects (bytes)
-      (loop while (< done size) do
-        (let ((n (read-block-at fd (sb-sys:sap+ (sb-sys:vector-sap bytes) done)
-                                (- size done) (+ offset done))))
-          (cond ((plusp n) (incf done n))
-                ((zerop n) (error "Truncated snapshot at byte ~D" (+ offset done)))
-                ((/= (sb-alien:get-errno) sb-unix:eintr)
-                 (error "Cannot read snapshot at byte ~D: ~A" (+ offset done)
-                        (sb-int:strerror (sb-alien:get-errno))))))))))
+    (loop while (< done size) do
+      (let ((n (read-into fd bytes (+ offset done) (- size done) done)))
+        (cond ((plusp n) (incf done n))
+              ((zerop n) (error "Truncated snapshot at byte ~D" (+ offset done)))
+              ((/= (sb-alien:get-errno) sb-unix:eintr)
+               (error "Cannot read snapshot at byte ~D: ~A" (+ offset done)
+                      (sb-int:strerror (sb-alien:get-errno)))))))))
 
 (defun read-octets (stream offset size)
   (let ((bytes (make-array size :element-type '(unsigned-byte 8))))

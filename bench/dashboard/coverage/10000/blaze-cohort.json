@@ -1,0 +1,82 @@
+{
+  "version": "1.14.0",
+  "files": {
+    "Patient.ndjson": {
+      "rows": 10000,
+      "bytes": 33468260,
+      "sha256": "386b029afda52b6c9a87f52dde2765419e17478097db4a6ad12256496c2a6821"
+    },
+    "Observation.ndjson": {
+      "rows": 3899891,
+      "bytes": 4046327912,
+      "sha256": "b414ff9e6af2dc37bfbc0e8ec379b6c086ff94e19fc89dd43ad5ca490648004d"
+    }
+  },
+  "queries": {
+    "original": {
+      "samples_ns": [
+        6786426340,
+        753112267,
+        501910985
+      ],
+      "ids_sha256": "acee9a1325d5e3730fa0d7afd9fd977db5e997033d00a78dac9ed9df4fdb9c7f"
+    },
+    "rare": {
+      "samples_ns": [
+        1918029188,
+        557769260,
+        459251465
+      ],
+      "ids_sha256": "f6fb86a34f008e7f6bcb437a48593c374582fc8668cc5d0761f5b1083644ea36"
+    },
+    "frequent": {
+      "samples_ns": [
+        2331637158,
+        729960529,
+        612533526
+      ],
+      "ids_sha256": "637b17321bd935b2d3127df36b90201865d8630df599f21ae0416c86fa465dbf"
+    },
+    "absent": {
+      "samples_ns": [
+        336909704,
+        163061862,
+        113318885
+      ],
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "calcium_date": {
+      "samples_ns": [
+        6339165716,
+        637527670,
+        662211889
+      ],
+      "ids_sha256": "68201c6032e97e29c96f95822d7360c7c1a811b900e6ce851ecebbc8beabbb15"
+    },
+    "calcium_high": {
+      "samples_ns": [
+        3247677643,
+        1708372972,
+        699369217
+      ],
+      "ids_sha256": "99351a12b1b13eb58b8036a3f650e158322ed9eb42d8b395dfb5e2156f308179"
+    },
+    "weight_date": {
+      "samples_ns": [
+        11432452509,
+        1030046802,
+        838103044
+      ],
+      "ids_sha256": "a1dca870f686070cb576d2c6160e33272757055898c4946ed328e4ed080d12e1"
+    },
+    "weight_high": {
+      "samples_ns": [
+        7132771239,
+        1829748677,
+        1049780315
+      ],
+      "ids_sha256": "4e90d37fa5857cd42ce1300a1a0ca968e062fd5079473c7c32d228263989f99b"
+    }
+  },
+  "peak_bytes": 2618503168
+}

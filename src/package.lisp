@@ -1,6 +1,6 @@
 (defpackage #:cqlbase
   (:use #:cl)
-  (:export #:import-database #:get-resource #:export-resources #:verify-database
+  (:export #:import-database #:get-resource #:verify-database
            #:insert-resource #:replace-resource #:delete-resource #:apply-batch #:stale-snapshot
            #:open-live-database #:close-live-database #:with-live-database #:materialize-query #:view-result
            #:materialize-cql #:checkpoint-views #:subscribe-view #:view-changes #:cursor-gap

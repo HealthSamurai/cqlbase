@@ -57,7 +57,7 @@
 
 (defun usage ()
   (error "Usage: cqlbase import|import-full DB FILE_OR_DIR...
-       cqlbase inspect|verify|export DB
+       cqlbase inspect|verify DB
        cqlbase get DB TYPE/ID
        cqlbase translate LIBRARY.cql
        cqlbase query|explain DB LIBRARY.cql|ELM.json DEFINITION [--library FILE]... [--value-set FILE]...
@@ -79,8 +79,6 @@
      (with-database (db (first args))
        (write-line (or (get-resource db (second args))
                        (error "Unknown resource ~A" (second args))))))
-    ((and (equal command "export") (= 1 (length args)))
-     (with-database (db (first args)) (export-resources db *standard-output*)))
     ((and (equal command "verify") (= 1 (length args)))
      (with-database (db (first args))
        (format t "{\"verifiedResources\":~D}~%" (verify-database db))))

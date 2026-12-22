@@ -144,9 +144,9 @@ async function main() {
   assert.deepEqual(JSON.parse(native("query", full, cohort, original.definition)), ["A", "D"]);
   assert.deepEqual(JSON.parse(native("verify", full)), {verifiedResources: 10});
   assert.equal(native("get", full, "Observation/a1"), observationData.toString().split("\n")[0] + "\n");
-  assert.equal(native("export", full), Buffer.concat([observationData, patientData]).toString());
+  fail(["export", full], /Usage: cqlbase/);
   fail(["get", full, "Observation/absent"], /Unknown resource/);
-  for (const cmd of [["get", "Patient/A"], ["export"], ["verify"]])
+  for (const cmd of [["get", "Patient/A"], ["verify"]])
     fail([cmd[0], databases[0], ...cmd.slice(1)], /import-full/);
   checkAnswers(full, original);
   for (const db of databases)

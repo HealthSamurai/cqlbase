@@ -89,7 +89,7 @@
              (unknown-patient () :unknown)
              (error (cause) (list :error (princ-to-string cause))))))
     (append
-     (let* ((count nil) (text (with-output-to-string (out) (setf count (export-resources db out)))))
+     (let* ((count nil) (text (with-output-to-string (out) (setf count (write-originals db out)))))
        (list (cons "export" (cons count (butlast (uiop:split-string text :separator '(#\Newline)))))))
      (loop for key in keys collect (cons key (get-resource db key)))
      (loop for (name shape query) in prepared

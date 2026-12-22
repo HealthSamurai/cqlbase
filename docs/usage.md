@@ -50,14 +50,11 @@ By default, `import` writes a compact version 2 snapshot. Choose `import-full` f
 ./build/engine query archive.db examples/Cohort.cql InInitialPopulation
 ./build/engine verify archive.db
 # {"verifiedResources":10}
-./build/engine export archive.db >export.ndjson &&
-  ./build/engine import-full restored.db export.ndjson &&
-  cmp archive.db restored.db
 ```
 
-Every retained resource needs a unique `resourceType/id` pair. Type names start with an uppercase ASCII letter and contain up to 64 ASCII letters or digits. `skippedOtherTypes` counts resources outside the CQL projection, even when retained. Original lines keep their whitespace, Unicode, escapes and decimal spelling. Export orders them by key and appends LF to each one. The order of input files and compression do not affect the database bytes.
+Every retained resource needs a unique `resourceType/id` pair. Type names start with an uppercase ASCII letter and contain up to 64 ASCII letters or digits. `skippedOtherTypes` counts resources outside the CQL projection, even when retained. Original lines keep their whitespace, Unicode, escapes and decimal spelling. The order of input files and compression do not affect the database bytes.
 
-A [32-byte index entry](../src/resource-index.lisp) per resource records the offset, lengths and CRC-32 checksums. `get` uses binary search and validates the visited index entries, keys and selected JSON. An absent key produces a CLI error. Use `verify` to check the entire snapshot, including order and coverage. It exports to private scratch space, rebuilds every projection and compares all bytes with the pinned file. Allow room in the temporary directory for the export, sort files and rebuilt snapshot. CRC-32 detects accidental damage and provides no authentication. A failed export can leave partial output. Check its exit status before using that output. Versions 1 and 2 require a fresh import from the original inputs to use these three commands.
+A [32-byte index entry](../src/resource-index.lisp) per resource records the offset, lengths and CRC-32 checksums. `get` uses binary search and validates the visited index entries, keys and selected JSON. An absent key produces a CLI error. Use `verify` to check the entire snapshot, including order and coverage. It rebuilds every projection in private scratch space and compares all bytes with the pinned file. Allow room for temporary NDJSON, sort files and the rebuilt snapshot. CRC-32 detects accidental damage and provides no authentication. To use `get` or `verify` with data from a version 1 or 2 snapshot, run `import-full` on the original inputs.
 
 ### Embed in SBCL
 
@@ -85,7 +82,7 @@ Build a snapshot and access the original JSON directly from Lisp with the same A
   (cqlbase:get-resource db "Patient/A"))
 ```
 
-`get-resource` returns the original JSON string or NIL for an absent valid key. `export-resources` takes a handle and a character output stream and returns the number of records written. `verify-database` accepts a `:scratch` directory. Omit `:retain t` for compact imports.
+`get-resource` returns the original JSON string or NIL for an absent valid key. `verify-database` accepts a `:scratch` directory. Omit `:retain t` for compact imports.
 
 `prepare-query` accepts either a `.cql` or `.json` file. `prepare-cql` accepts CQL text and returns a prepared query plus the ELM document as a second value. `compile-cql` returns just the ELM document. `prepare-query-json` accepts ELM text in memory. Prepared expressions can be reused across handles. Integer expressions return an equal-tested hash table of IDs to counts or a single integer. A missing ID signals `cqlbase:unknown-patient`. The Lisp API takes a bare ID, while the CLI takes `Patient/id`.
 
@@ -159,7 +156,7 @@ Run this example once against a fresh full snapshot of `tests/data`. The two del
 
 A handle always reads its original generation. Use a fresh handle after committing. Writers prepare snapshots independently, then serialize the last generation check and rename under a short Linux `flock` on the parent directory. Two batches based on the same snapshot cannot both commit. Handle `cqlbase:stale-snapshot` by reopening the database and reassessing the changes. A full import deliberately replaces the file regardless of its prior generation.
 
-A standalone file rewrites every resource and index for each batch. New durable directories use [incremental writes](#incremental-writes-and-compaction) by default. Budget scratch space for the NDJSON export, external sort and new snapshot. Use a local Linux filesystem and let CQLbase own the files. External in-place edits bypass this protocol. Standalone snapshots provide atomic visibility. For recovery across interruptions, use a durable directory. The web console remains read-only.
+A standalone file rewrites every resource and index for each batch. New durable directories use [incremental writes](#incremental-writes-and-compaction) by default. Budget scratch space for temporary NDJSON, external sort and new snapshot. Use a local Linux filesystem and let CQLbase own the files. External in-place edits bypass this protocol. Standalone snapshots provide atomic visibility. For recovery across interruptions, use a durable directory. The web console remains read-only.
 
 ### Durable directories
 
@@ -188,7 +185,7 @@ New stores keep an immutable v3 base. Each batch adds a journal file with the ch
 - If the pending journal has already reached 256 layers or 64 MiB, the next batch signals `cqlbase:compaction-backlog` **before committing**. A single batch can cross the byte threshold. Wait for the worker, address any error such as a full disk and run `compact-segments` before retrying. Other writers can still make a reader stale. One worker per store per process can be active, and a Linux file lock serializes compactors across processes.
 - Reopening verifies the full base and reconstructs the changed records, postings and patient totals from the segments and journal. `verify-database` compares the merged result with a fresh import. Memory and reopen cost grow with the number and size of distinct changed records. The journal thresholds do not cap total memory. Querying the underlying base file directly misses later commits.
 
-**Full rebuild and compatibility.** Use `(cqlbase:compact-store "study.store")` only when you want a new full base or a legacy format upgrade. Allow space for an NDJSON export, external sort, replacement file and data held by old readers. A concurrent commit cancels that full replacement with `stale-snapshot`. On success, reopen writers and live handles. Pinned readers can finish on the old base. An automatic segment merge never invokes this full rebuild.
+**Full rebuild and compatibility.** Use `(cqlbase:compact-store "study.store")` only when you want a new full base or a legacy format upgrade. Allow space for temporary NDJSON, external sort, replacement file and data held by old readers. A concurrent commit cancels that full replacement with `stale-snapshot`. On success, reopen writers and live handles. Pinned readers can finish on the old base. An automatic segment merge never invokes this full rebuild.
 
 Standalone v1–v3 files are unchanged. `CQL1` directories keep their full-write protocol until an explicit full rebuild. Use `:incremental nil` with `create-store` for that older mode. The first incremental write to a new or existing `CQL2` directory publishes a `CQL3` journal, retaining any earlier layers until the first segment merge. Upgrade all writers before this transition. Older engines cannot read `CQL3`.
 
@@ -202,7 +199,7 @@ Standalone v1–v3 files are unchanged. `CQL1` directories keep their full-write
 
 The checksummed `segments.bin` records the base frame, the last frame covered by segments, the cumulative number of covered bytes and the generation, length and checksum for each partition. Recovery validates the journal chain back to that exact frame, reconstructs all segment changes as one batch for cross-partition references and replays newer batches in order. A subsequent open can resume interrupted maintenance. CRC-32 detects accidental damage. Treat the directory as trusted.
 
-Run `./scripts/test-engine` to exercise [forced process exits](../tests/store.lisp) during publication, recovery and reclamation, [layer damage](../tests/delta.lisp), [overlapping writers, segment corruption and interrupted merges](../tests/segments.lisp), every truncated second frame and corruption of every frame byte. The [differential test](../tests/incremental-oracle.lisp) compares ordered exports and CQL results with raw records and fresh imports. These tests use SIGKILL and synthetic files. They do not simulate device failure or physical power loss. An interrupted initial creation can leave an incomplete directory. Keep the original inputs and retry initialization in a fresh directory.
+Run `./scripts/test-engine` to exercise [forced process exits](../tests/store.lisp) during publication, recovery and reclamation, [layer damage](../tests/delta.lisp), [overlapping writers, segment corruption and interrupted merges](../tests/segments.lisp), every truncated second frame and corruption of every frame byte. The [differential test](../tests/incremental-oracle.lisp) compares ordered resource records and CQL results with raw records and fresh imports. These tests use SIGKILL and synthetic files. They do not simulate device failure or physical power loss. An interrupted initial creation can leave an incomplete directory. Keep the original inputs and retry initialization in a fresh directory.
 
 ### Materialized CQL views
 

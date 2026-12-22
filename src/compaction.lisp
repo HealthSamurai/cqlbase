@@ -145,7 +145,7 @@
     (with-maintenance-lock root (lambda () (merge-prefix root t)))))
 
 (defun compact-store (path)
-  "Explicit full export or legacy upgrade. A concurrent commit cancels publication."
+  "Explicit full rebuild or legacy upgrade. A concurrent commit cancels publication."
   (let ((root (existing-store-root path)))
     (with-maintenance-lock
      root
@@ -158,7 +158,7 @@
            (unwind-protect
                 (let ((input (merge-pathnames "export.ndjson" work)))
                   (with-open-file (out input :direction :output :external-format :utf-8)
-                    (export-resources reader out))
+                    (write-originals reader out))
                   (let* ((temp (build-snapshot work (list (sb-ext:native-namestring input)) t nil))
                          (frame (store-frame temp (frame-generation old) (frame-identity old)
                                              :slot (- 1 (frame-slot old)))))

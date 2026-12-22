@@ -49,7 +49,7 @@
                    (lambda (emit) (map-base-originals reader emit)) function)
       (map-base-originals reader function)))
 
-(defun export-resources (db out)
+(defun write-originals (db out)
   "Write verified records in increasing key order. Returns the record count."
   (call-with-reader
    db (lambda (reader)
@@ -117,7 +117,7 @@
    (lambda (work)
      (let* ((input (merge-pathnames "export.ndjson" work))
             (count (with-open-file (out input :direction :output :external-format :utf-8)
-                     (export-resources db out))))
+                     (write-originals db out))))
        (create-snapshot work (list (sb-ext:native-namestring input)) :retain t)
        (call-with-reader db (lambda (reader)
                               (compare-snapshot reader (merge-pathnames "snapshot" work))))

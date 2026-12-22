@@ -30,7 +30,7 @@
           (assert (equalp #("A" "D") (execute-query db query)))
           (assert (execute-query db query :patient "D"))
           (with-open-file (out restored :direction :output :external-format :utf-8)
-            (assert (= 12 (export-resources db out))))
+            (assert (= 12 (write-originals db out))))
           (assert (equal (list one two) (subseq (staged-rows restored) 0 2)))
           (import-database path (list restored) :retain t)
           (assert (equalp bytes (contents path)))

@@ -17,7 +17,7 @@ The write timings start on an open live handle and include `apply-batch`, view m
 
 ## Reproduce
 
-From the repository root on Linux, follow the [build instructions](../../README.md#run-cqlbase) and the [pinned Synthea recipe](../synthea/README.md). The [input manifest](../synthea/1000.json) covers 1,000 Patients and 347,693 Observations. Use a fresh directory with several GiB free for scratch files.
+From the repository root on Linux, follow the [build instructions](../../README.md#quickstart) and the [pinned Synthea recipe](../synthea/README.md). The [input manifest](../synthea/1000.json) covers 1,000 Patients and 347,693 Observations. Use a fresh directory with several GiB free for scratch files.
 
 ```sh
 ./scripts/build

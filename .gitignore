@@ -5,3 +5,8 @@
 /results/
 *.db
 *.fasl
+__pycache__/
+*.store/
+.env
+.env.*
+!.env.example

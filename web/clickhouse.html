@@ -65,7 +65,7 @@
         <summary>How we measured</summary>
         <p>Both engines ran one at a time on the same VM with a 3,584 MiB limit each. Each ran three rounds in two fresh processes. We took the median of rounds two and three across both processes. Data was already loaded and OS file caches were uncontrolled.</p>
         <p>We timed the full list of patient IDs, including decoding the ClickHouse result in Python. The console displays a count. Its timer covers a different operation. We rejected duplicate IDs and checked the sorted lists against the same independent SHA-256 digest.</p>
-        <a href="https://github.com/HealthSamurai/hackathon2026-cqlbase/tree/main/bench/dashboard/weight">Source code and raw timings<svg><use href="icons.svg#arrow-up-right"/></svg></a>
+        <a href="https://github.com/HealthSamurai/cqlbase/tree/main/bench/dashboard/weight">Source code and raw timings<svg><use href="icons.svg#arrow-up-right"/></svg></a>
       </details>
     </div>
   </main>

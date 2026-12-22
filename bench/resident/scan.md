@@ -19,7 +19,7 @@ The SBCL reader now uses bounded 64 KiB reads from the open snapshot descriptor.
 | 29463-7 | 5,000 | 46.793 | 2.472 (2.433–2.745) | 18.93× | 4.188 | 1,070.67 |
 | Absent | 0 | 0.267 | 0.320 (0.315–0.338) | 0.83× | 1.591 | 901.82 |
 
-The absent lookup was 0.053 ms slower in this run. It never entered either posting reader and allocated the same number of bytes in both profiles. [Directory lookup](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/52) remains a separate cost. Do not extrapolate these ratios to filtered queries, imports or source CQL through a fresh CLI.
+The absent lookup was 0.053 ms slower in this run. It never entered either posting reader and allocated the same number of bytes in both profiles. [Directory lookup](https://github.com/HealthSamurai/cqlbase/issues/52) remains a separate cost. Do not extrapolate these ratios to filtered queries, imports or source CQL through a fresh CLI.
 
 [Whole-worker peaks](scan-workers.csv) were 17.30 MiB cgroup / 42.13 MiB RSS for CQLbase, 45.81 / 91.06 MiB for typed SQL and 1,081.42 / 1,134.96 MiB for FHIR4DS. The previous CQLbase worker reached 75.62 / 87.59 MiB. File-cache charges can vary between runs. The following separate [SBCL allocation profile](profile.csv) measures bytes allocated per call more directly.
 

@@ -20,7 +20,7 @@ The old engine replaced the original base file on write 65. The new engine kept 
 - [SBCL harness](compaction.lisp), one open durable handle, materialized calcium membership and count, and a persisted change feed. The monotonic timer covers each `apply-batch`, including validation, both view updates, feed publication and data synchronization. It excludes assembling the request, querying the feed, checking answers and reading the index for the layer count.
 - After every commit the script checks the affected patient, both changed values and the membership count. It checks every generation in both feeds, retains the final cursor across the wait and compares both complete result maps before and after reopening with direct queries.
 - One run per engine on the same shared Linux x86-64 VM with SBCL 2.2.9. Both runs used `taskset -c 0`, including the background thread. The synchronous run came first. We did not clear the OS page cache or reserve a dedicated disk. The runs used separate timing slots on 2026-12-18. Host activity differed between runs, including synthetic data preparation during the earlier run. These are individual observations on a shared machine.
-- This is a repeated hot-key workload. It exercises cancellation of intermediate states in one segment. It does not predict the cost of rewriting many different keys or prove sustained throughput with a growing working set. Opening the database still verifies the full base. See [the operating limits](../../README.md#incremental-writes-and-compaction).
+- This is a repeated hot-key workload. It exercises cancellation of intermediate states in one segment. It does not predict the cost of rewriting many different keys or prove sustained throughput with a growing working set. Opening the database still verifies the full base. See [the operating limits](../../docs/usage.md#incremental-writes-and-compaction).
 
 ## Partition isolation
 
@@ -28,7 +28,7 @@ The [segment tests](../../tests/segments.lisp) also create 1,024 Observations wi
 
 ## Reproduce
 
-From the repository root on Linux, [build the engine](../../README.md#run-cqlbase) and prepare the [pinned Synthea input](../synthea/README.md). Use a temporary directory on a local disk with several GiB free for scratch files. The two runs use the same harness. The old checkout needs a copy of it.
+From the repository root on Linux, [build the engine](../../README.md#quickstart) and prepare the [pinned Synthea input](../synthea/README.md). Use a temporary directory on a local disk with several GiB free for scratch files. The two runs use the same harness. The old checkout needs a copy of it.
 
 ```bash
 set -euo pipefail

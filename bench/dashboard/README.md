@@ -1,6 +1,34 @@
-# Playground benchmarks
+# CQLbase benchmarks
 
-Open [Benchmarks](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html) or [build the web application](../../web/README.md#build). **Patients** chooses one of five exports. **Compare** changes the metric for all 16 rows. Select a row to inspect the query, versions and timings. **Try in console** opens the expression in the 1,000-patient sandbox. Click **Run query** to execute it.
+Open **Benchmarks** in the [local playground](../../web/README.md#build). **Patients** chooses one of five exports. **Compare** changes the metric for all 16 rows. Select a row to inspect the query, versions and timings. **Try in console** opens the expression in the 1,000-patient sandbox. Click **Run query** to execute it.
+
+## One million synthetic patients
+
+These warm times are in **milliseconds**. The December 18, 2026 run used 8,910,746 observations with short synthetic histories. CQLbase and FHIR4DS ran prepared queries in process. Blaze used HTTP with CQL and Aidbox used HTTP with SQL. The [measured versions and timing boundaries](#four-products-on-one-vm) matter when comparing columns.
+
+| Population | Answer | CQLbase | Blaze | Aidbox | FHIR4DS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calcium test | 200,000 | 46.29 | 16,221.48 | 7,667.42 | 5,950.41 |
+| Rare code | 10,000 | 0.9735 | 10,978.30 | 201.93 | 3,813.60 |
+| Weight recorded | 1,000,000 | 377.56 | OOM | 14,277.24 | 27,535.40 |
+| Absent code | 0 | 0.0156 | 1,938.95 | 67.15 | 4,385.42 |
+| Calcium in 2025 | 132,648 | 118.58 | 33,109.41 | 7,610.39 | 10,808.31 |
+| Calcium ≥ 10 mg/dL in 2025 | 86,724 | 205.63 | 26,776.22 | 7,713.43 | 18,134.82 |
+| Weight in 2025 | 831,153 | 718.03 | 169,038.07 | 14,835.73 | 65,137.50 |
+| Weight ≥ 90 kg in 2025 | 620,260 | 1,295.88 | 219,208.24 | 16,536.80 | 132,434.68 |
+
+| First patient | Answer | CQLbase | Blaze | Aidbox | FHIR4DS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calcium test | true | 0.0053 | 194.79 | 15.22 | 4.98 |
+| Rare code | false | 0.0028 | 210.60 | 8.81 | 4.70 |
+| Weight recorded | true | 0.0078 | 195.08 | 17.22 | 4.91 |
+| Absent code | false | 0.0003 | 177.43 | 10.84 | 4.50 |
+| Calcium in 2025 | false | 0.0054 | 207.36 | 7.87 | 5.18 |
+| Calcium ≥ 10 mg/dL in 2025 | false | 0.0054 | 193.27 | 7.14 | 6.04 |
+| Weight in 2025 | true | 0.0087 | 206.75 | 25.51 | 5.47 |
+| Weight ≥ 90 kg in 2025 | true | 0.0115 | 192.41 | 13.97 | 6.76 |
+
+OOM means the workload exceeded the memory budget. [Raw measurements](coverage/1000000/) include the samples for each group. The [query definitions](results/1000000.json) include the expected population counts and patient ID digests.
 
 ## Four products on one VM
 
@@ -34,7 +62,7 @@ For the 90 kg query, see the [separate comparison with handwritten ClickHouse SQ
 The population runs use the engine at `e2f7efe` on the [shared Linux host](../results/README.md#reproduce). The [driver](run.py) is from `170e08c` for populations up to 100,000 and `278b025` for one million. It runs four processes sequentially, each pinned to CPU 3 under its own 3,584 MiB cgroup with swap off. Synthetic data generation on another CPU and OS file caches can affect timings. There is one process per reader and dataset. Do not interpret small differences as a stable ranking.
 
 - CQLbase prepares source CQL and executes it through one open v2 snapshot.
-- The RocksDB 8.9.1 control prepares the same CQL, scans the [Snappy projection](../rocks/README.md#shared-byte-evaluator) and uses the CQLbase event evaluator. It measures this storage adapter.
+- The RocksDB 8.9.1 control prepares the same CQL, scans the [Snappy projection](../../research/rocks/README.md#shared-byte-evaluator) and uses the CQLbase event evaluator. It measures this storage adapter.
 - Direct DuckDB SQL uses one typed table ordered by system, code and patient reference. It implements the same selection in SQL without parsing CQL.
 - FHIR4DS translates the same CQL over full resource JSON. Both native extensions must load. Both DuckDB connections use one thread.
 
@@ -68,7 +96,7 @@ These older runs use separate timing boundaries. The main comparison excludes th
 
 ## Reproduce a population run
 
-Use the [Linux scope](../README.md#linux-setup), the [pinned Python environment](../fhir4ds/README.md#reproduce), SBCL with cl-yason and [RocksDB dependencies](../rocks/README.md#reproduce). To reproduce the engine revision, create a clean tree at `e2f7efe` and copy in `bench/dashboard`, `bench/resident/compare.py` and `bench/resident/sql.py` from the driver revision above. The 10k manifest is available from `8571f37`. Keep source exports and ID-level outputs outside Git. Set `PROJECT_USER` and the RocksDB path for your machine. Use one of the following inputs.
+Use the [Linux scope](../README.md#linux-setup), the [pinned Python environment](../fhir4ds/README.md#reproduce), SBCL with cl-yason and [RocksDB dependencies](../../research/rocks/README.md#reproduce). To reproduce the engine revision, create a clean tree at `e2f7efe` and copy in `bench/dashboard`, `bench/resident/compare.py` and `bench/resident/sql.py` from the driver revision above. The 10k manifest is available from `8571f37`. Keep source exports and ID-level outputs outside Git. Set `PROJECT_USER` and the RocksDB path for your machine. Use one of the following inputs.
 
 ```bash
 set -e
@@ -94,7 +122,7 @@ mkdir "$out"
 mkdir -m 700 "$out/tmp"
 lib="$PWD/deps/usr/lib/x86_64-linux-gnu"
 scope env TMPDIR="$out/tmp" ./cqlbase import "$out/study.db" "$d/input"
-scope env LD_LIBRARY_PATH="$lib" sbcl --script bench/rocks/load.lisp "$out/study.db" "$out/kv"
+scope env LD_LIBRARY_PATH="$lib" sbcl --script research/rocks/load.lisp "$out/study.db" "$out/kv"
 scope .venv/bin/python -B bench/resident/filters.py "$d/input" "$out/typed.db" > "$out/filters.json"
 scope env TMPDIR="$out/tmp" .venv/bin/python -B bench/fhir4ds/persistent.py import "$out/fhir.db" "$d/input"
 scope env TMPDIR="$out/tmp" LD_LIBRARY_PATH="$lib" taskset -c 3 .venv/bin/python -B \
@@ -120,7 +148,7 @@ mkdir -p "$dest"
 for product in cqlbase fhir4ds; do
   if [ "$product" = cqlbase ]; then
     db="$out/study.db"
-    version=e95e609
+    version=$(git rev-parse --short HEAD)
   else
     db="$out/fhir.db"
     version=0.0.30

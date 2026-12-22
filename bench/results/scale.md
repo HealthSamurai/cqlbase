@@ -25,14 +25,14 @@ For [Cohort 1.0.0](../../examples/Cohort.cql), LOINC 17861-6 matched 677 patient
 
 - Repeated source runs ranged from 1,788–1,912 ms (164–175 MiB) for CQLbase and 4,988–5,450 ms (1,021–1,131 MiB) for FHIR4DS. Saved artifacts ranged from 40.67–51.98 ms (15.42–15.55 MiB) and 4,676–5,400 ms (1,049–1,108 MiB), respectively.
 - Median maximum process RSS for source was 192.59 vs 1,144.41 MiB (5.94×). For saved artifacts it was 42.50 vs 1,154.74 MiB (27.17×). The [measurement definitions](../README.md#measurement-boundaries) explain how this differs from cgroup peak.
-- The largest ratio includes different storage and startup work. The indexed ELM path skips the JVM. The FHIR4DS adapter starts Python, opens DuckDB, registers extensions, executes SQL and projects Boolean rows to IDs. Median SQL execution and fetch inside that process took 1.404 s. The CLI ratio cannot isolate evaluator speed. See the [direct SQL control on 1,000 patients](../duckdb/README.md).
+- The largest ratio includes different storage and startup work. The indexed ELM path skips the JVM. The FHIR4DS adapter starts Python, opens DuckDB, registers extensions, executes SQL and projects Boolean rows to IDs. Median SQL execution and fetch inside that process took 1.404 s. The CLI ratio cannot isolate evaluator speed. See the [direct SQL control on 1,000 patients](../../research/duckdb/README.md).
 - CQLbase used more peak memory during standalone translation and took 41.25 s longer to import. Its database occupied 146,890,689 bytes versus 954,478,592 for DuckDB. Only the original engine revision is measured here. Results do not cover the newer clinical projection, a resident server or import plus query in a single measurement.
 
 ## Follow-up on the newer clinical build
 
-The [newer engine](https://github.com/HealthSamurai/hackathon2026-cqlbase/commit/caeb4a6) imported the same 5,000 patients and 1,963,721 Observations in **61.15 s** in [one additional run](5000-clinical-import.jsonl). That is 2.65× faster than the original 162.18 s. Cgroup peak rose from 1,065.66 to 1,514.34 MiB. Maximum process RSS was 95.79 MiB. The expanded database occupied 338,984,816 bytes. The build changes both the reader and the clinical projection. This is a separate import observation, with no change to the paired query timings above.
+The [newer engine](https://github.com/HealthSamurai/cqlbase/commit/caeb4a6) imported the same 5,000 patients and 1,963,721 Observations in **61.15 s** in [one additional run](5000-clinical-import.jsonl). That is 2.65× faster than the original 162.18 s. Cgroup peak rose from 1,065.66 to 1,514.34 MiB. Maximum process RSS was 95.79 MiB. The expanded database occupied 338,984,816 bytes. The build changes both the reader and the clinical projection. This is a separate import observation, with no change to the paired query timings above.
 
-All five code lookups matched the independent ID files. The full `Count([Observation])` result contained the correct integer for **every one of the 5,000 patients**. Counts ranged from 21 to 13,195 and summed to 1,963,721. A separate [five-patient check](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/45) covers the zero case.
+All five code lookups matched the independent ID files. The full `Count([Observation])` result contained the correct integer for **every one of the 5,000 patients**. Counts ranged from 21 to 13,195 and summed to 1,963,721. A separate [five-patient check](https://github.com/HealthSamurai/cqlbase/issues/45) covers the zero case.
 
 Use the [clinical checkout](clinical.md#reproduce) for this follow-up. Set `d` to the absolute path of the 5,000-patient snapshot directory. The import uses the original CPU, timeout and memory limits. Verification is outside the timer.
 
@@ -68,7 +68,7 @@ PY
 
 ## Reproduce the 5,000-patient run
 
-Use the [same host setup, pinned engine and dependencies](README.md#reproduce). Keep engine `44bebcb` and extract the [updated benchmark files](https://github.com/HealthSamurai/hackathon2026-cqlbase/commit/54ea7a5) with `git archive 54ea7a5 bench | tar xf - -C "$work"` before changing directory. Run the following in that prepared tree with the [scope function](../README.md#linux-setup).
+Use the [same host setup, pinned engine and dependencies](README.md#reproduce). Keep engine `44bebcb` and extract the [updated benchmark files](https://github.com/HealthSamurai/cqlbase/commit/54ea7a5) with `git archive 54ea7a5 bench | tar xf - -C "$work"` before changing directory. Run the following in that prepared tree with the [scope function](../README.md#linux-setup).
 
 ```bash
 mkdir -p data results

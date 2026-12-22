@@ -1,5 +1,6 @@
 (asdf:defsystem "cqlbase"
   :description "Embedded FHIR snapshots and prepared CQL queries for SBCL"
+  :license "Apache-2.0"
   :depends-on ("yason" "sb-posix")
   :serial t
   :pathname "src"

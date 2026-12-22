@@ -29,11 +29,11 @@ One [recorded run](samples.jsonl) per build on 1,000 Patients and 347,693 Observ
 | 446cd14 | v1 | 9.631 | 88,352 | 422,932,480 | 26,005,505 |
 | caeb4a6 | v2 | 10.872 | 89,444 | 312,750,080 | 60,298,649 |
 
-Only the first two rows isolate the reader change. The clinical projection adds event dates, quantities and counts. A [separate 5,000-patient run](https://github.com/HealthSamurai/hackathon2026-cqlbase/blob/d607d58/bench/results/scale.md) found 61.15 seconds for the clinical build versus 162.18 seconds for the baseline. The original paired query measurements still describe the earlier build.
+Only the first two rows isolate the reader change. The clinical projection adds event dates, quantities and counts. A [separate 5,000-patient run](https://github.com/HealthSamurai/cqlbase/blob/d607d58/bench/results/scale.md) found 61.15 seconds for the clinical build versus 162.18 seconds for the baseline. The original paired query measurements still describe the earlier build.
 
 ## Reproduce
 
-Run from the repository root with the [synthetic input](../synthea/README.md) prepared. Set `input` to the absolute directory containing Patient.ndjson and Observation.ndjson. Use GNU time and the [benchmark scope function](https://github.com/HealthSamurai/hackathon2026-cqlbase/blob/d607d58/bench/README.md#linux-setup) with CPUs 2 and 3, 4 GiB outer limit and swap off. The shell should run as the project user with sudo for the transient unit.
+Run from the repository root with the [synthetic input](../synthea/README.md) prepared. Set `input` to the absolute directory containing Patient.ndjson and Observation.ndjson. Use GNU time and the [benchmark scope function](https://github.com/HealthSamurai/cqlbase/blob/d607d58/bench/README.md#linux-setup) with CPUs 2 and 3, 4 GiB outer limit and swap off. The shell should run as the project user with sudo for the transient unit.
 
 ```bash
 taskset -c 2 bench/import/sample.sh "$input"

@@ -1,6 +1,6 @@
 ;; Outside the timers, compare every point result to the verified file cohorts.
 (load "src/load.lisp")
-(load "bench/rocks/store.lisp")
+(load "research/rocks/store.lisp")
 (in-package #:cqlbase)
 
 (destructuring-bind (snapshot path &rest sources) (cdr sb-ext:*posix-argv*)

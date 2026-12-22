@@ -11,7 +11,7 @@ for acknowledged in (0, 1, 15, 31):
     with tempfile.TemporaryDirectory() as work:
         copy = Path(work, "copy")
         shutil.copytree(rocks, copy)
-        command = ["sbcl", "--script", "bench/rocks/recover.lisp", snapshot, copy,
+        command = ["sbcl", "--script", "research/rocks/recover.lisp", snapshot, copy,
                    plans / "original.json", plans / "absent.json", str(acknowledged)]
         writer = subprocess.run([*command, "write"], timeout=60, stdout=subprocess.PIPE)
         if writer.returncode != -signal.SIGKILL or writer.stdout.splitlines()[-1:] != [b"SYNC-COMPLETE"]:

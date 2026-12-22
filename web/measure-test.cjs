@@ -1,7 +1,7 @@
 // Black-box check of the live CMS130 measure at /cms130. Synthetic data only.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const base = new URL(process.env.CQLBASE_URL || 'https://cqlbase.5-222-102-166.sslip.io');
+const base = new URL(process.env.CQLBASE_URL || 'http://127.0.0.1:8080');
 const tiles = page => page.locator('#patient-grid button');
 const states = page => tiles(page).evaluateAll(all => all.map(b => b.dataset.state));
 const selected = page => tiles(page).evaluateAll(all => all.findIndex(b => b.getAttribute('aria-pressed') === 'true'));

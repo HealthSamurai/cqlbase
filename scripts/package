@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Build on Ubuntu 24.04 and verify the exact CLI shipped in the archive.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./scripts/build
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+dest="$work/cqlbase"
+mkdir -p "$dest/licenses" "$dest/examples" "$dest/tests/data"
+cp build/engine "$dest/cqlbase"
+cp LICENSE "$dest/"
+cp examples/Cohort.cql "$dest/examples/"
+cp tests/data/{Patient,Observation}.ndjson "$dest/tests/data/"
+for package in sbcl cl-yason cl-alexandria cl-trivial-gray-streams; do
+  cp "/usr/share/doc/$package/copyright" "$dest/licenses/$package.txt"
+done
+archive="cqlbase-linux-$(uname -m).tar.gz"
+tar -C "$work" -czf "build/$archive" cqlbase
+mkdir "$work/test"
+tar -C "$work/test" -xzf "build/$archive"
+(
+  cd "$work/test/cqlbase"
+  export PATH=/nonexistent
+  ./cqlbase import study.db tests/data
+  query=(./cqlbase query study.db examples/Cohort.cql InInitialPopulation)
+  test "$("${query[@]}")" = '["A","D"]'
+  test "$("${query[@]}" --count)" = 2
+  test "$("${query[@]}" --patient Patient/B)" = false
+)
+(cd build && sha256sum "$archive" > "$archive.sha256")

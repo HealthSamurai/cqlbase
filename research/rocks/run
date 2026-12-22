@@ -7,10 +7,10 @@ filters=$3
 out=$4
 mkdir "$out"
 sources=("$plans"/{original,rare,frequent,absent}.json "$filters"/{calcium_date,calcium_high,weight_date,weight_high}.json)
-sbcl --script bench/rocks/worker.lisp "$out/file-worker"
-sbcl --script bench/rocks/worker.lisp "$out/kv-worker" rocks
-sbcl --script bench/rocks/load.lisp "$db" "$out/rocks.db"
-sbcl --script bench/rocks/load.lisp "$db" "$out/raw.db" raw
+sbcl --script research/rocks/worker.lisp "$out/file-worker"
+sbcl --script research/rocks/worker.lisp "$out/kv-worker" rocks
+sbcl --script research/rocks/load.lisp "$db" "$out/rocks.db"
+sbcl --script research/rocks/load.lisp "$db" "$out/raw.db" raw
 echo 'backend,bytes,sst_bytes,wall_seconds,max_rss_kib' > "$out/workers.csv"
 for engine in rocks native raw; do
     path=$db
@@ -26,5 +26,5 @@ for engine in rocks native raw; do
         "$program" "$path" "${sources[@]}" > "$out/$engine.out"
 done
 cp -R "$out/rocks.db" "$out/disposable.db"
-sbcl --script bench/rocks/update.lisp "$out/disposable.db" "$plans/absent.json" > "$out/updates.out"
-python3 bench/rocks/check.py "$out"
+sbcl --script research/rocks/update.lisp "$out/disposable.db" "$plans/absent.json" > "$out/updates.out"
+python3 research/rocks/check.py "$out"

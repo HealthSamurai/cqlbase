@@ -6,7 +6,7 @@ All data is synthetic. Downloaded inputs and reference outputs stay in the ignor
 
 ## Reproduce
 
-Run the [reference setup](../../README.md) first (`npm ci --ignore-scripts --no-audit --no-fund`, `./scripts/translate`, `npm test`). Then, from the repository root:
+Run the [reference setup](../../docs/testing.md) first (`npm ci --ignore-scripts --no-audit --no-fund`, `./scripts/translate`, `npm test`). Then, from the repository root:
 
 ```sh
 bench/cms130/check.sh

@@ -1,5 +1,5 @@
 (load "src/load.lisp")
-(load "bench/rocks/store.lisp")
+(load "research/rocks/store.lisp")
 (in-package #:cqlbase)
 (destructuring-bind (input path &optional compression) (cdr sb-ext:*posix-argv*)
   (when compression (assert (equal compression "raw")))

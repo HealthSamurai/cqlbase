@@ -1,10 +1,10 @@
 ;; Append one synthetic posting and increment its patient's count atomically.
 ;; The caller supplies a private disposable copy of the experiment database.
 (load "src/load.lisp")
-(load "bench/rocks/store.lisp")
+(load "research/rocks/store.lisp")
 (in-package #:cqlbase)
 
-(load "bench/rocks/batch.lisp")
+(load "research/rocks/batch.lisp")
 
 (defun now-ns ()
   (multiple-value-bind (sec ns) (sb-unix::clock-gettime 1) (+ (* sec 1000000000) ns)))

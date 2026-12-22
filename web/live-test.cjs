@@ -1,7 +1,7 @@
 // Black-box check of the live store at /live, through Caddy with TLS verification. Synthetic data only.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const base = new URL(process.env.CQLBASE_URL || 'https://cqlbase.5-222-102-166.sslip.io');
+const base = new URL(process.env.CQLBASE_URL || 'http://127.0.0.1:8080');
 
 const button = (page, name) => page.getByRole('button', {name, exact:true});
 const editor = page => page.locator('textarea#resource-json');

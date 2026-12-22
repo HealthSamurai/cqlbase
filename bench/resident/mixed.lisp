@@ -1,7 +1,7 @@
 ;; Build a separate executable per backend. Only the optional control needs CFFI.
 (load "src/load.lisp")
 (in-package #:cqlbase)
-(when (third sb-ext:*posix-argv*) (load "bench/rocks/store.lisp"))
+(when (third sb-ext:*posix-argv*) (load "research/rocks/store.lisp"))
 
 (defun clock-ns ()
   (multiple-value-bind (sec ns) (sb-unix::clock-gettime 1) (+ (* sec 1000000000) ns)))

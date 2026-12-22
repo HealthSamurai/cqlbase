@@ -2,7 +2,7 @@
 
 The [follow-up comparison](lookup.md) repeats this workload after changes to the event predicates and the search buffer. It includes a separate count of read requests.
 
-The [original experiment](../rocks/README.md) compared a population scan with two RocksDB Gets on one patient. Here both file readers use a binary search. We visit **all 5,000 patients** in a permuted order, including patients with no matching events. On the common unfiltered codes the new reader is close to the RocksDB adapter. RocksDB still wins on the weight filters. The single-file engine keeps its existing import, query API, pinned snapshots and dependencies.
+The [original experiment](../../research/rocks/README.md) compared a population scan with two RocksDB Gets on one patient. Here both file readers use a binary search. We visit **all 5,000 patients** in a permuted order, including patients with no matching events. On the common unfiltered codes the new reader is close to the RocksDB adapter. RocksDB still wins on the weight filters. The single-file engine keeps its existing import, query API, pinned snapshots and dependencies.
 
 ## Measurements
 
@@ -38,7 +38,7 @@ The input contains 1,963,721 Observations. Each worker ran separately on CPUs 2 
 
 ## Reproduce
 
-Use the [5k input](../results/scale.md#reproduce-the-5000-patient-run), an existing v2 snapshot from that input, SBCL and Python 3.12. The adapter also requires the [RocksDB dependencies](../rocks/README.md#reproduce). Run from revision `bd17fb7` with absolute `db` and `d` paths to the snapshot and input directory, respectively. Set `LD_LIBRARY_PATH` for RocksDB if needed. Use the same CPU and memory limits for every worker. The original run reused a verified Snappy projection from the previous experiment.
+Use the [5k input](../results/scale.md#reproduce-the-5000-patient-run), an existing v2 snapshot from that input, SBCL and Python 3.12. The adapter also requires the [RocksDB dependencies](../../research/rocks/README.md#reproduce). Run from revision `bd17fb7` with absolute `db` and `d` paths to the snapshot and input directory, respectively. Set `LD_LIBRARY_PATH` for RocksDB if needed. Use the same CPU and memory limits for every worker. The original run reused a verified Snappy projection from the previous experiment.
 
 ```bash
 set -e
@@ -46,7 +46,7 @@ out=$(mktemp -d)
 mkdir "$out/old"
 git archive 7c5da89 | tar xf - -C "$out/old"
 python3 -B bench/resident/mixed.py "$d/input" "$out/cases"
-sbcl --script bench/rocks/load.lisp "$db" "$out/kv"
+sbcl --script research/rocks/load.lisp "$db" "$out/kv"
 (cd "$out/old" && sbcl --script bench/resident/mixed.lisp "$out/baseline")
 sbcl --script bench/resident/mixed.lisp "$out/native"
 sbcl --script bench/resident/mixed.lisp "$out/rocks" rocks

@@ -1,5 +1,7 @@
 ;; One measured point per prepared test on a single open snapshot.
-(load "src/load.lisp")
+;; A fresh ASDF cache can emit compiler notes. Keep stdout valid JSON Lines.
+(let ((*standard-output* *error-output*))
+  (load "src/load.lisp"))
 (in-package #:cqlbase)
 
 (defun point-clock ()

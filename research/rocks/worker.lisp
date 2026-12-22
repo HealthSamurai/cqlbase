@@ -33,7 +33,7 @@
        (samples plans (lambda (plan) (cohort db plan))
                 (lambda (plan id) (evaluate-patient db plan id)))))))
 
-(when (third sb-ext:*posix-argv*) (load "bench/rocks/store.lisp"))
+(when (third sb-ext:*posix-argv*) (load "research/rocks/store.lisp"))
 (defun rocks-worker ()
   (run-queries
    (lambda (path plans)

@@ -2,8 +2,8 @@
 ;; while the DB is still open, immediately after the final acknowledged batch.
 (require :sb-posix)
 (load "src/load.lisp")
-(load "bench/rocks/store.lisp")
-(load "bench/rocks/batch.lisp")
+(load "research/rocks/store.lisp")
+(load "research/rocks/batch.lisp")
 (in-package #:cqlbase)
 
 (destructuring-bind (snapshot path original absent count action) (cdr sb-ext:*posix-argv*)

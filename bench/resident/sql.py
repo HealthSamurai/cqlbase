@@ -20,7 +20,7 @@ if engine == "fhir4ds":
     from run import check_runtime, translate
     connection = fhir4ds.create_connection(database=database, threads=threads)
 else:
-    sys.path.insert(0, str(bench / "duckdb"))
+    sys.path.insert(0, str(bench.parent / "research" / "duckdb"))
     from control import MATCH_SQL
     connection = duckdb.connect(database, read_only=True, config={"threads": threads})
 

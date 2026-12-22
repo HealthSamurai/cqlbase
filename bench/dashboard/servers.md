@@ -1,6 +1,6 @@
 # Matching patients over HTTP
 
-[Open Aidbox & Blaze](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?mode=search&size=100000&case=original&metric=time). On 18 December 2026 we ran four reverse-chain FHIR R4 searches on two exports. Each request asks for Patient IDs and sets `_count` to the input population. For example, the decoded calcium request for the smaller dataset is
+On 18 December 2026 we ran four reverse-chain FHIR R4 searches on two exports. Each request asks for Patient IDs and sets `_count` to the input population. For example, the decoded calcium request for the smaller dataset is
 
 ```http
 GET /fhir/Patient?_has:Observation:subject:code=http://loinc.org|17861-6&_elements=id&_count=1000

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-bench = Path(__file__).resolve().parents[1]
+bench = Path(__file__).resolve().parents[2] / "bench"
 sys.path.insert(0, str(bench))
 from verify_samples import check_ids
 

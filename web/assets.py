@@ -22,6 +22,7 @@ for name in ["inter", "jetbrains-mono"]:
     shutil.copyfile(modules / package / f"files/{name}-latin-wght-normal.woff2",
                     public / f"{name}.woff2")
 with (public / "licenses.txt").open("w") as out:
+    out.write("Aidbox UI design tokens\n" + Path("tokens.LICENSE").read_text() + "\n")
     for lib in libraries:
         out.write(lib + "\n" + (modules / lib / "LICENSE").read_text() + "\n")
 

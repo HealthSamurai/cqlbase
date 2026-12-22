@@ -4,7 +4,7 @@ This runs the repository's CQL on [Blaze](https://blaze-server.org) 1.14.0 and m
 
 ## Reproduce
 
-Requires Linux x86-64, Python 3.12, curl and about 1.5 GiB of free memory. Follow the [reference setup](../../README.md) first, then run from the repository root. Docker is not needed.
+Requires Linux x86-64, Python 3.12, curl and about 1.5 GiB of free memory. Follow the [reference setup](../../docs/testing.md) first, then run from the repository root. Docker is not needed.
 
 ```sh
 bash bench/blaze/fetch.sh build/blaze-1.14.0      # new directory, 381 MB
@@ -103,7 +103,7 @@ The [wide export](../dashboard/results/100000.json) contains 100,000 patients an
 | Weight | 100,000 | 392.01 | 1,913.92 | 1,823.46 |
 | Absent code | 0 | 165.24 | 212.09 | 1,326.45 |
 
-The [matrix](https://cqlbase.5-222-102-166.sslip.io/assets/benchmarks.html?size=100000&mode=blaze&case=original) shows the subject-list requests. Blaze compiled and evaluated the measure and the client fetched the stored List. FHIR search uses a different operation and host. The short-history export has a different distribution from Synthea, so the two sizes cannot establish a scaling factor.
+The [matrix](../dashboard/README.md) shows the subject-list requests. Blaze compiled and evaluated the measure and the client fetched the stored List. FHIR search uses a different operation and host. The short-history export has a different distribution from Synthea, so the two sizes cannot establish a scaling factor.
 
 Use the same 5 GiB systemd limit and CPU pair as the 1,000-patient run, with swap disabled. The run used revision `9225587`. The published report replaces local paths with placeholders and ID lists with the verified sorted-ID digests.
 

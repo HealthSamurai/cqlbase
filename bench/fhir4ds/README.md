@@ -1,6 +1,6 @@
 # Independent FHIR4DS cohort check
 
-Run from the repository root with synthetic data only. Follow the [reference setup](../../README.md) first (`npm ci --ignore-scripts --no-audit --no-fund`, `./scripts/translate`, `npm test`). The reference test and this check share the CQL and input files. FHIR4DS translates the CQL itself and never reads the reference ELM or expected answers to compute a result.
+Run from the repository root with synthetic data only. Follow the [reference setup](../../docs/testing.md) first (`npm ci --ignore-scripts --no-audit --no-fund`, `./scripts/translate`, `npm test`). The reference test and this check share the CQL and input files. FHIR4DS translates the CQL itself and never reads the reference ELM or expected answers to compute a result.
 
 ## Reproduce
 

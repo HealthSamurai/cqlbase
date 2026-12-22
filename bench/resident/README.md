@@ -6,7 +6,7 @@ The [clinical comparison](filters.md) measures four queries on the same input wi
 
 The [new posting reader](scan.md) addresses the two dense lookups identified below. The [directory comparison](scan.md#directory-lookup-follow-up) includes the latest measured results for all four queries. The original measurements remain here as the baseline.
 
-On 5,000 patients, the original code lookup took **14.13 ms** with the clinical CQLbase build, **1,037.75 ms** with FHIR4DS and **2.96 ms** with handwritten SQL against typed DuckDB columns. The indexed engine beat FHIR4DS on each tested code. **Typed SQL was faster than CQLbase on both dense lookups.** Returning 677 matches involved reading 17,502 postings. Returning 5,000 involved 59,904. This prompted the [posting reader follow-up](https://github.com/HealthSamurai/hackathon2026-cqlbase/issues/51).
+On 5,000 patients, the original code lookup took **14.13 ms** with the clinical CQLbase build, **1,037.75 ms** with FHIR4DS and **2.96 ms** with handwritten SQL against typed DuckDB columns. The indexed engine beat FHIR4DS on each tested code. **Typed SQL was faster than CQLbase on both dense lookups.** Returning 677 matches involved reading 17,502 postings. Returning 5,000 involved 59,904. This prompted the [posting reader follow-up](https://github.com/HealthSamurai/cqlbase/issues/51).
 
 ## Execution through materialized IDs
 
@@ -23,7 +23,7 @@ First execution of 17861-6 after preparation took 27.58, 1,522.33 and 7.54 ms, r
 
 - [CQLbase](worker.lisp) resolves CQFramework ELM once per query, opens the version 2 file once and times `cohort` through the returned vector. This includes reading the code directory and scanning the selected group on every call.
 - [FHIR4DS](sql.py) translates the same source CQL and prepares four SQL statements once. Each timed call executes one statement, fetches the patient rows and projects the Boolean results into an ID list. The persistent database retains full JSON. Both native extensions loaded.
-- The [direct SQL control](../duckdb/control.py) uses a prepared parameterized join and DISTINCT on an ordered projection containing one row per coding. It includes ORDER BY and fetching the IDs. It implements no CQL. The projection deliberately skips import validation performed by CQLbase.
+- The [direct SQL control](../../research/duckdb/control.py) uses a prepared parameterized join and DISTINCT on an ordered projection containing one row per coding. It includes ORDER BY and fetching the IDs. It implements no CQL. The projection deliberately skips import validation performed by CQLbase.
 - No worker caches results. Timers exclude connection setup, translation, preparation, JSON encoding and writing the output. The different storage layouts, algorithms and language bindings remain part of the comparison. The very large ratios on sparse queries do not predict performance on new expressions or unindexed data.
 
 ## Memory over a complete worker
@@ -50,7 +50,7 @@ export TMPDIR="$PWD/$out/tmp"
 diff -u bench/synthea/5000.json "$d/manifest.json"
 scope ./cqlbase import "$out/clinical.db" "$d/input"
 scope env TMPDIR="$TMPDIR" .venv/bin/python bench/fhir4ds/persistent.py import "$out/fhir4ds.db" "$d/input"
-scope .venv/bin/python bench/duckdb/control.py import "$out/typed.db" "$d/input"
+scope .venv/bin/python research/duckdb/control.py import "$out/typed.db" "$d/input"
 scope env TMPDIR="$TMPDIR" /usr/bin/python3 bench/resident/compare.py "$d" \
   "$out/clinical.db" "$out/fhir4ds.db" "$out/typed.db" "$out/paired" --build caeb4a6+f6cf567
 ```

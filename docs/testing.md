@@ -9,7 +9,7 @@ node tests/clinical/check.cjs
 node tests/collections/check.cjs
 ```
 
-The first command includes the reference test below. For the playground, see [building and testing the console](../web/README.md#build).
+The first command includes the reference test below. CI also runs the [source adapter comparison](../scripts/sources/README.md#tests-and-comparison) and the [playground checks](../web/README.md#build).
 
 ## Run the reference test
 

@@ -27,7 +27,7 @@ jobs:
       - name: Install Lisp dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y sbcl cl-yason cl-hunchentoot cl-who cl-ppcre
+          sudo apt-get install -y sbcl cl-yason cl-alexandria cl-trivial-gray-streams cl-hunchentoot cl-who cl-ppcre
       - name: Check snapshots and reference answers
         run: ./scripts/test-engine
       - name: Compare native CQL with CQFramework
@@ -36,6 +36,11 @@ jobs:
         run: |
           node tests/clinical/check.cjs
           node tests/collections/check.cjs
+      - name: Compare local FHIR search, Parquet, NDJSON and gzip imports
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r scripts/sources/requirements.txt
+          CQLBASE_PYTHON="$PWD/.venv/bin/python" ./tests/sources/run
       - name: Check playground and benchmark data
         run: |
           npm ci --prefix web --ignore-scripts --no-audit --no-fund
@@ -58,7 +63,7 @@ jobs:
       - name: Build and verify the Linux CLI
         run: |
           sudo apt-get update
-          sudo apt-get install -y sbcl cl-yason
+          sudo apt-get install -y sbcl cl-yason cl-alexandria cl-trivial-gray-streams
           ./scripts/package
       - name: Publish experimental build
         env:

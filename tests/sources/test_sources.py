@@ -80,7 +80,8 @@ class FhirTest(SourceTest):
         db = self.dbs / "fhir.db"
         with Endpoint() as server:
             counts = self.succeed("import-fhir", db, server.base + "/", "--page-size", 2,
-                                  authorization=AUTHORIZATION)
+                                  authorization=AUTHORIZATION,
+                                  environment={"XDG_CACHE_HOME": str(self.tmp / "fresh-cache")})
         self.assertIn("Patient: 5 resources in 3 pages", self.messages)
         self.assertIn("Observation: 5 resources in 3 pages", self.messages)
         self.assertEqual(len(server.requests), 6)

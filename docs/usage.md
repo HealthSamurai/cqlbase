@@ -10,7 +10,7 @@ The lexer and parser read a library, check aliases, definition types and referen
 
 ## Run CQLbase
 
-Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, install `sudo apt-get install sbcl cl-yason` and run `./scripts/build`. The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Common Lisp [source adapters](#other-input-sources).
+Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, install `sudo apt-get install sbcl cl-yason cl-alexandria cl-trivial-gray-streams` and run `./scripts/build`. The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Common Lisp [source adapters](#other-input-sources).
 
 With the [reference tools](testing.md) and gzip installed, run the integration and compiler comparison tests from the repository root. Tests use gzip to produce independent compressed inputs. The offline test runs the executable with no programs on its search path.
 

@@ -4,7 +4,9 @@
 
 (require :asdf)
 (require :sb-posix)
-(asdf:load-system :yason)
+;; A first import may compile dependencies. Keep stdout for the CLI's JSON.
+(let ((*standard-output* *error-output*))
+  (asdf:load-system :yason))
 ;; Only the strict JSON reader is needed. Compiling all of src/ would take seconds.
 (dolist (file '("package" "json"))
   (load (merge-pathnames (format nil "../../src/~A.lisp" file) *load-truename*)))

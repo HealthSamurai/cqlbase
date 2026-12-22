@@ -7,7 +7,7 @@ CQLbase is an experimental, embeddable database for FHIR R4. Run Clinical Qualit
 From the repository root on Ubuntu 24.04, build the CLI and import five synthetic patients and their observations.
 
 ```sh
-sudo apt-get install sbcl cl-yason
+sudo apt-get install sbcl cl-yason cl-alexandria cl-trivial-gray-streams
 ./scripts/build
 ./cqlbase import study.db tests/data
 ```

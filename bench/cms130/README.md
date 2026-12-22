@@ -4,6 +4,8 @@ This directory translates the unmodified CMS130 library, reconciles the 64 pinne
 
 All data is synthetic. Downloaded inputs and reference outputs stay in the ignored `work/` directory. The native check writes under `build/embedded/` in the repository root.
 
+The [pinned measure sources](fetch.py) and clinical terminology have their own terms. See the [CQFramework license](https://github.com/cqframework/dqm-content-qicore-2025/blob/c0d733412bcc868feaba91d0f87b2e6e607e57a7/LICENSE), [LOINC notice](../../LOINC_short_license.txt) and [SNOMED CT licensing information](https://www.snomed.org/get-snomed). The CLI archive excludes the CMS130 bundle, helper libraries and value sets.
+
 ## Reproduce
 
 Run the [reference setup](../../docs/testing.md) first (`npm ci --ignore-scripts --no-audit --no-fund`, `./scripts/translate`, `npm test`). Then, from the repository root:

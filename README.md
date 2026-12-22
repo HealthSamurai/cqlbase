@@ -32,4 +32,4 @@ Run the same definition for everyone, count the matches, or ask about one patien
 
 ![Running the calcium query on five synthetic patients](docs/quickstart.gif)
 
-[User guide](docs/usage.md) | [Playground](web/README.md) | [Benchmarks](bench/dashboard/README.md) | [Tests](docs/testing.md) | [Apache 2.0](LICENSE)
+[User guide](docs/usage.md) | [Playground](web/README.md) | [Benchmarks](bench/dashboard/README.md) | [Tests](docs/testing.md) | [Apache 2.0](LICENSE) | [LOINC notice](LOINC_short_license.txt)

@@ -28,10 +28,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y sbcl cl-yason cl-hunchentoot cl-who cl-ppcre
-      - name: Check snapshots, CQL and reference answers
+      - name: Check snapshots and reference answers
+        run: ./scripts/test-engine
+      - name: Compare native CQL with CQFramework
+        run: sbcl --script tests/compare-cql.lisp
+      - name: Check clinical queries and resource collections
         run: |
-          ./scripts/test-engine
-          sbcl --script tests/compare-cql.lisp
           node tests/clinical/check.cjs
           node tests/collections/check.cjs
       - name: Check playground and benchmark data
@@ -62,6 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          { cat docs/release.md; echo; cat LOINC_short_license.txt; } > build/notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
-            --title "CQLbase $GITHUB_REF_NAME" --notes-file docs/release.md \
+            --title "CQLbase $GITHUB_REF_NAME" --notes-file build/notes.md \
             build/cqlbase-linux-x86_64.tar.gz{,.sha256}

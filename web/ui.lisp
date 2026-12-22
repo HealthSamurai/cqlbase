@@ -54,7 +54,7 @@
                             (esc (total (engine::totals-conditions counts)))))))
        (:div :class "sidebar-foot"
         (:span :class "dot") "CQLbase online"
-        (:span :class "engine" "SBCL"))))))
+        (:a :class "engine" :href "/assets/licenses.txt" :target "_blank" :rel "noopener" "Licenses"))))))
 
 (defun topbar (ds selection)
   (markup

@@ -8,7 +8,7 @@ trap 'rm -rf -- "$work"' EXIT
 dest="$work/cqlbase"
 mkdir -p "$dest/licenses" "$dest/examples" "$dest/tests/data"
 cp build/engine "$dest/cqlbase"
-cp LICENSE "$dest/"
+cp LICENSE LOINC_short_license.txt "$dest/"
 cp examples/Cohort.cql "$dest/examples/"
 cp tests/data/{Patient,Observation}.ndjson "$dest/tests/data/"
 for package in sbcl cl-yason cl-alexandria cl-trivial-gray-streams; do

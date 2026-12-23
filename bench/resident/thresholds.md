@@ -6,7 +6,7 @@ A zero threshold can include patients with no such Observation. The full evaluat
 
 ## Open database results
 
-Seven timed calls per prepared query after checking a list and a count. Median wall time and median bytes allocated by SBCL per call, measured on the [5,000-patient v2 snapshot](../results/scale.md#reproduce-the-5000-patient-run). The [typed baseline](thresholds/typedbase.csv) is `c259adb`. The [optimized typed engine](thresholds/live.csv) is `d1a0d5a`. Both ran separately on CPUs 2 and 3 of the same Linux VM, with a 4 GiB limit and no swap. These are warm calls. Startup, translation, opening the file, serialization and writing output are excluded.
+Seven timed calls per prepared query after checking a list and a count. Median wall time and median bytes allocated by SBCL per call, measured on the [5,000-patient v2 snapshot](../results/scale.md#reproduce-the-5000-patient-run). The [typed baseline](thresholds/typedbase.csv) is `1d52e33`. The [optimized typed engine](thresholds/live.csv) is `c66e320`. Both ran separately on CPUs 2 and 3 of the same Linux VM, with a 4 GiB limit and no swap. These are warm calls. Startup, translation, opening the file, serialization and writing output are excluded.
 
 | Selection | Patients | Before ms | After ms | Before bytes | After bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -14,7 +14,7 @@ Seven timed calls per prepared query after checking a list and a count. Median w
 | At least two calcium tests | 565 | 11.56 | 4.39 | 4,687,904 | 66,512 |
 | At least two high calcium tests in 2025 | 44 | 21.82 | 17.34 | 7,979,472 | 6,206,864 |
 
-The first row also benefits from using the importer's existing eight-byte newline search and a specialized comparison for the ID prefix. The filtered case still decodes dates and quantities. A large event can grow the temporary input buffer. Allocation estimates use SBCL's process counters, which update in chunks. They do not measure peak process memory. [Earlier baseline](thresholds/before.csv) and [earlier optimization](thresholds/after.csv) show the same experiment before typed execution, at `29e4ed1` and `7d55785`.
+The first row also benefits from using the importer's existing eight-byte newline search and a specialized comparison for the ID prefix. The filtered case still decodes dates and quantities. A large event can grow the temporary input buffer. Allocation estimates use SBCL's process counters, which update in chunks. They do not measure peak process memory. [Earlier baseline](thresholds/before.csv) and [earlier optimization](thresholds/after.csv) show the same experiment before typed execution, at `8e4e6d5` and `3705aeb`.
 
 ## Reproduce
 
@@ -24,7 +24,7 @@ Use the [resident setup](README.md#reproduce) with the same snapshot at an absol
 set -e
 out=$(mktemp -d)
 driver="$PWD/bench/resident/thresholds.lisp"
-for rev in c259adb d1a0d5a; do
+for rev in 1d52e33 c66e320; do
     mkdir "$out/$rev"
     git archive "$rev" | tar xf - -C "$out/$rev"
     (cd "$out/$rev" && sbcl --script "$driver" "$rev" "$db") >"$out/$rev.csv"

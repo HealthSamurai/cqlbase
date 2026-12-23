@@ -15,7 +15,7 @@ Both engines returned the same 620,260 distinct IDs. There were 1,024,273 matchi
 
 ## What was timed
 
-- CQLbase at `3522827` on SBCL 2.2.9 opened the existing dashboard v2 snapshot. It prepared both CQL files once, then ran the actual ID query and the [playground histogram](../../../web/query.lisp) in process.
+- CQLbase at `2c21460` on SBCL 2.2.9 opened the existing dashboard v2 snapshot. It prepared both CQL files once, then ran the actual ID query and the [playground histogram](../../../web/query.lisp) in process.
 - Python 3.12.3 and chDB 4.5.1 (ClickHouse 26.11.1.1) opened a MergeTree with typed columns ordered by coding system, code, UTC year, patient and time. This places one year's weights together. It stores all events. SQL parsing and execution are included on every call. Query and query-condition caches were disabled.
 - The ID timer ends with a complete collection of strings. For chDB this includes decoding the TSV response in Python. Its median to the TSV buffer alone was 0.488 s. The chart timer includes assembling counts. Both exclude ingestion, startup, validation, JSON logging, HTTP and rendering.
 - On the same shared Linux VM, workers ran sequentially on CPU 0 with a 3,584 MiB cgroup limit and swap disabled. An untimed data import ran on other CPUs. OS file caches were uncontrolled. Each fresh process ran the list followed by the chart three times. The median pools rounds two and three from each of two processes per engine. Four warm samples per cell give a comparison for this fixture and layout only.

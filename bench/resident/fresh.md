@@ -18,12 +18,12 @@ The typed CLI introduced generic JSON encoding for scalar outputs. A first-use c
 
 ## Reproduce
 
-Use the [5k database and generated cases](mixed.md#reproduce) with absolute paths in `db` and `cases`. Run from `ffcdcfc` with SBCL 2.2.9 and cl-yason installed. The old build uses `9e70d76`, which already includes typed evaluation, live views and the optimized scans. Choose an available CPU on your own host.
+Use the [5k database and generated cases](mixed.md#reproduce) with absolute paths in `db` and `cases`. Run from `dd28c3a` with SBCL 2.2.9 and cl-yason installed. The old build uses `2ac81da`, which already includes typed evaluation, live views and the optimized scans. Choose an available CPU on your own host.
 
 ```bash
 set -e
 old=$(mktemp -d)
-git archive 9e70d76 | tar xf - -C "$old"
+git archive 2ac81da | tar xf - -C "$old"
 (cd "$old" && ./scripts/build)
 ./scripts/build
 taskset -c 3 python3 -B bench/resident/fresh.py "$db" "$cases/answers.tsv" \

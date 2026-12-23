@@ -26,7 +26,7 @@
   ],
   "workers": {
     "cqlbase": {
-      "version": "e2f7efe",
+      "version": "e9917be",
       "max_rss_kib": 106980,
       "database_bytes": 93255770
     },

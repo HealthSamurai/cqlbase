@@ -30,7 +30,7 @@ For [Cohort 1.0.0](../../examples/Cohort.cql), LOINC 17861-6 matched 677 patient
 
 ## Follow-up on the newer clinical build
 
-The [newer engine](https://github.com/HealthSamurai/cqlbase/commit/caeb4a6) imported the same 5,000 patients and 1,963,721 Observations in **61.15 s** in [one additional run](5000-clinical-import.jsonl). That is 2.65× faster than the original 162.18 s. Cgroup peak rose from 1,065.66 to 1,514.34 MiB. Maximum process RSS was 95.79 MiB. The expanded database occupied 338,984,816 bytes. The build changes both the reader and the clinical projection. This is a separate import observation, with no change to the paired query timings above.
+The [newer engine](https://github.com/HealthSamurai/cqlbase/commit/88a76f2) imported the same 5,000 patients and 1,963,721 Observations in **61.15 s** in [one additional run](5000-clinical-import.jsonl). That is 2.65× faster than the original 162.18 s. Cgroup peak rose from 1,065.66 to 1,514.34 MiB. Maximum process RSS was 95.79 MiB. The expanded database occupied 338,984,816 bytes. The build changes both the reader and the clinical projection. This is a separate import observation, with no change to the paired query timings above.
 
 All five code lookups matched the independent ID files. The full `Count([Observation])` result contained the correct integer for **every one of the 5,000 patients**. Counts ranged from 21 to 13,195 and summed to 1,963,721. A separate [five-patient check](https://github.com/HealthSamurai/cqlbase/issues/45) covers the zero case.
 
@@ -40,7 +40,7 @@ Use the [clinical checkout](clinical.md#reproduce) for this follow-up. Set `d` t
 set -eo pipefail
 mkdir -p results/new5
 db=results/new5/study.db
-scope /usr/bin/python3 bench/measure.py --input "$d/input" --build caeb4a6+d3e9a79 \
+scope /usr/bin/python3 bench/measure.py --input "$d/input" --build 88a76f2+d56d717 \
   --threads 1 --memory-mib 3584 --timeout 480 --mode load --stage import --query none \
   --database "$db" --out results/new5/import --file-cache uncontrolled --result-cache none \
   -- ./cqlbase import "$db" "$d/input"
@@ -68,7 +68,7 @@ PY
 
 ## Reproduce the 5,000-patient run
 
-Use the [same host setup, pinned engine and dependencies](README.md#reproduce). Keep engine `44bebcb` and extract the [updated benchmark files](https://github.com/HealthSamurai/cqlbase/commit/54ea7a5) with `git archive 54ea7a5 bench | tar xf - -C "$work"` before changing directory. Run the following in that prepared tree with the [scope function](../README.md#linux-setup).
+Use the [same host setup, pinned engine and dependencies](README.md#reproduce). Keep engine `88cdba8` and extract the [updated benchmark files](https://github.com/HealthSamurai/cqlbase/commit/aeb27a9) with `git archive aeb27a9 bench | tar xf - -C "$work"` before changing directory. Run the following in that prepared tree with the [scope function](../README.md#linux-setup).
 
 ```bash
 mkdir -p data results
@@ -76,7 +76,7 @@ scope timeout 15m bash bench/synthea/generate.sh data/synthetic5000 5000
 diff -u bench/synthea/5000.json data/synthetic5000/manifest.json
 scope python3 bench/synthea/snapshot.py data/synthetic5000/input 1000 data/prefix1000
 diff -u bench/synthea/1000.json data/prefix1000/manifest.json
-scope env BUILD=44bebcb+54ea7a5 TIMEOUT_SECONDS=480 bash bench/compare.sh data/synthetic5000 results/paired5000 --reuse-import
+scope env BUILD=88cdba8+aeb27a9 TIMEOUT_SECONDS=480 bash bench/compare.sh data/synthetic5000 results/paired5000 --reuse-import
 ```
 
 The [paired driver](../compare.sh) checks each engine's first and changed result against independent sorted ID lists before repeat timing. The [exporter](../verify_samples.py) checks every output, input checksum, CPU set, parent and command memory limit, and sample count. `--reuse-import` skips the separate second import plus query measurement. The first import remains timed for each engine.

@@ -2,7 +2,7 @@
 
 > Historical results for the revisions below. The current [Lisp reader](../../src/json.lisp) replaces Jansson. New imports preserve the source digits of quantities, so serialized bytes and numeric filter timings can differ.
 
-A code lookup alone skips the event payload. These queries need a date and sometimes a numeric value from the **same Observation**. The baseline uses engine `70eb019` and [the comparison scripts](https://github.com/HealthSamurai/cqlbase/tree/a287a13/bench/resident) from `a287a13`. The two revisions have identical engine source.
+A code lookup alone skips the event payload. These queries need a date and sometimes a numeric value from the **same Observation**. The baseline uses engine `ceccbe0` and [the comparison scripts](https://github.com/HealthSamurai/cqlbase/tree/5ce6471/bench/resident) from `5ce6471`. The two revisions have identical engine source.
 
 ## Baseline on 5,000 synthetic patients
 
@@ -23,15 +23,15 @@ These are medians of seven prepared executions through materialized IDs, using t
 
 ## Reproduce
 
-Use the [resident prerequisites and databases](README.md#reproduce) at `6722d5c` for the baseline (engine unchanged from `70eb019`). For the optimized run use `9a42617` and replace both build labels below with `9a42617`. Keep the same `d`, `out` and `TMPDIR`. The typed table here replaces the code-only control for this comparison. Give the import and each measurement a fresh destination.
+Use the [resident prerequisites and databases](README.md#reproduce) at `cebd9f0` for the baseline (engine unchanged from `ceccbe0`). For the optimized run use `6d88eaf` and replace both build labels below with `6d88eaf`. Keep the same `d`, `out` and `TMPDIR`. The typed table here replaces the code-only control for this comparison. Give the import and each measurement a fresh destination.
 
 ```bash
 scope .venv/bin/python bench/resident/filters.py "$d/input" "$out/events.db" > "$out/filters.json"
 diff -u bench/resident/filters.json "$out/filters.json"
 scope env TMPDIR="$TMPDIR" /usr/bin/python3 bench/resident/compare.py "$d" \
   "$out/clinical.db" "$out/fhir4ds.db" "$out/events.db" "$out/filtered" \
-  --filters "$out/filters.json" --build 70eb019
-scope sbcl --script bench/resident/profile.lisp 70eb019 "$out/clinical.db" "$out/filtered" \
+  --filters "$out/filters.json" --build ceccbe0
+scope sbcl --script bench/resident/profile.lisp ceccbe0 "$out/clinical.db" "$out/filtered" \
   calcium_date calcium_high weight_date weight_high
 ```
 
@@ -41,7 +41,7 @@ The projection prints the counts of patients, unique Observations and coding row
 
 The [later measurements with the standalone Lisp engine](predicates.md) include date and quantity scans, count-only allocation and direct patient reads on both storage layouts.
 
-The [rerun at 9a42617](event-queries.csv) used the same three databases, four queries and measurement protocol. All 108 ID arrays again matched the source oracle. Medians use the last seven of nine calls. Speedup divides the original CQLbase time by the new time for the same predicate. Typed SQL remained faster on all four filters.
+The [rerun at 6d88eaf](event-queries.csv) used the same three databases, four queries and measurement protocol. All 108 ID arrays again matched the source oracle. Medians use the last seven of nine calls. Speedup divides the original CQLbase time by the new time for the same predicate. Typed SQL remained faster on all four filters.
 
 | Predicate | CQLbase ms (range) | Speedup | Typed SQL ms | FHIR4DS ms |
 | --- | ---: | ---: | ---: | ---: |

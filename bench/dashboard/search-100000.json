@@ -12,7 +12,7 @@
     }
   },
   "versions": {
-    "cqlbase": "c1e8a5f",
+    "cqlbase": "950cb6b",
     "aidbox": "edge:b77e14a1f0",
     "blaze": "1.14.0"
   },

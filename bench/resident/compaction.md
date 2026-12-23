@@ -32,8 +32,8 @@ From the repository root on Linux, [build the engine](../../README.md#quickstart
 
 ```bash
 set -euo pipefail
-new=91357ae5b15b28f83c277ba40ae2094b948ddf46
-old=103fa1946579dedbb8dcad1be3d4647455e5f96b
+new=33e30bf148f1c2f4601947acb7a976bdf00ca732
+old=ed1a1cb3e95a27c09d8c3e3cf1b63bc80f24fe9c
 work=$(mktemp -d)
 diff -u bench/synthea/1000.json data/synthea-1000/manifest.json
 ./build/engine import-full "$work/archive.db" data/synthea-1000/input

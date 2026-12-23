@@ -40,7 +40,7 @@ All engines ran sequentially on CPUs 2 and 3 of the [same Linux host](../results
 
 ## Reproduce
 
-Use the [clinical checkout instructions](../results/clinical.md#reproduce) with engine `caeb4a6` and benchmark archive `f6cf567`. Use the pinned [Python environment](../fhir4ds/README.md), a writable private TMPDIR and the [scope function](../README.md#linux-setup). Set `d` to the [verified 5,000-patient snapshot](../results/scale.md#reproduce-the-5000-patient-run). The original run reused the previously measured CQLbase clinical database and the FHIR4DS database from that comparison. These commands create the three databases anew.
+Use the [clinical checkout instructions](../results/clinical.md#reproduce) with engine `88a76f2` and benchmark archive `30e3bd2`. Use the pinned [Python environment](../fhir4ds/README.md), a writable private TMPDIR and the [scope function](../README.md#linux-setup). Set `d` to the [verified 5,000-patient snapshot](../results/scale.md#reproduce-the-5000-patient-run). The original run reused the previously measured CQLbase clinical database and the FHIR4DS database from that comparison. These commands create the three databases anew.
 
 ```bash
 out=results/resident
@@ -52,7 +52,7 @@ scope ./cqlbase import "$out/clinical.db" "$d/input"
 scope env TMPDIR="$TMPDIR" .venv/bin/python bench/fhir4ds/persistent.py import "$out/fhir4ds.db" "$d/input"
 scope .venv/bin/python research/duckdb/control.py import "$out/typed.db" "$d/input"
 scope env TMPDIR="$TMPDIR" /usr/bin/python3 bench/resident/compare.py "$d" \
-  "$out/clinical.db" "$out/fhir4ds.db" "$out/typed.db" "$out/paired" --build caeb4a6+f6cf567
+  "$out/clinical.db" "$out/fhir4ds.db" "$out/typed.db" "$out/paired" --build 88a76f2+30e3bd2
 ```
 
 The [driver](compare.py) writes portable CSVs only after checking all outputs and matching the source files against the manifest. Use a new output directory. Keep raw resources, ID lists, database files and host metadata outside Git.

@@ -1,6 +1,6 @@
 # Looking up one patient in a database of 5,000 synthetic patients
 
-Prepared CQL ran on one open database. Every pass visited each patient once, in a different order each round. The [driver](mixed.lisp) checked every answer against [independent results from NDJSON](mixed.py). The starting point is `7c5da89` from the [first comparison](mixed.md). The measured reader and the Snappy RocksDB adapter use `45b8672`. Both use the same [event predicates](predicates.md).
+Prepared CQL ran on one open database. Every pass visited each patient once, in a different order each round. The [driver](mixed.lisp) checked every answer against [independent results from NDJSON](mixed.py). The starting point is `5a9007f` from the [first comparison](mixed.md). The measured reader and the Snappy RocksDB adapter use `17c844c`. Both use the same [event predicates](predicates.md).
 
 ## End-to-end lookup on an open handle
 
@@ -28,7 +28,7 @@ A separate [file-only run](lookup/repeat.csv) gave 31.48 → 3.33 µs for calciu
 
 The [reader](../../src/seek.lisp) keeps a bounded set of binary search separators and rounds the last level up, still capped at 2,047 separators per accessed group. The final probe can read ahead to the end of the coding group. A filter or count continues inside that same 8 KiB buffer when possible. A probe now uses the resource kind, system and code directly. Temporary keys have stack lifetime. The database caches no patient answers.
 
-To isolate this change, compare `06e1902` with `f852e03`. The [timings](lookup/samples.csv) and [instrumented reads](lookup/reads.csv) came from separate processes. The table counts calls to `pread` and requested bytes across 5,000 lookups after warmup. The OS may satisfy these from memory.
+To isolate this change, compare `d2bf2aa` with `17e6e69`. The [timings](lookup/samples.csv) and [instrumented reads](lookup/reads.csv) came from separate processes. The table counts calls to `pread` and requested bytes across 5,000 lookups after warmup. The OS may satisfy these from memory.
 
 | Query | µs per patient | Read requests | Requested MB |
 | --- | ---: | ---: | ---: |
@@ -47,12 +47,12 @@ Use the [mixed benchmark setup](mixed.md#reproduce) to prepare absolute paths to
 set -e
 out=$(mktemp -d)
 driver="$PWD/bench/resident/reads.lisp"
-for rev in 7c5da89 45b8672 06e1902 f852e03; do
+for rev in 5a9007f 17c844c d2bf2aa 17e6e69; do
     mkdir "$out/$rev"
     git archive "$rev" | tar xf - -C "$out/$rev"
     (cd "$out/$rev" && sbcl --script bench/resident/mixed.lisp ./worker)
 done
-for rev in 45b8672 f852e03; do
+for rev in 17c844c 17e6e69; do
     (cd "$out/$rev" && sbcl --script bench/resident/mixed.lisp ./control rocks)
 done
 run_lookup() (
@@ -64,20 +64,20 @@ run_lookup() (
     /usr/bin/time -f 'max_rss_kib=%M' taskset -c 3 "$bin" "$label" "$path" "$cases" \
       >"$out/$2.csv" 2>"$out/$2.log"
 )
-run_lookup 06e1902 before1
-run_lookup f852e03 after1
-run_lookup f852e03 after2
-run_lookup 06e1902 before2
-run_lookup f852e03 rocks
-for rev in 06e1902 f852e03; do
+run_lookup d2bf2aa before1
+run_lookup 17e6e69 after1
+run_lookup 17e6e69 after2
+run_lookup d2bf2aa before2
+run_lookup 17e6e69 rocks
+for rev in d2bf2aa 17e6e69; do
     (cd "$out/$rev" && sbcl --script "$driver" "$db" "$cases" >reads.csv)
 done
-run_lookup 7c5da89 start1
-run_lookup 45b8672 rocks1
-run_lookup 45b8672 end1
-run_lookup 45b8672 end2
-run_lookup 45b8672 rocks2
-run_lookup 7c5da89 start2
+run_lookup 5a9007f start1
+run_lookup 17c844c rocks1
+run_lookup 17c844c end1
+run_lookup 17c844c end2
+run_lookup 17c844c rocks2
+run_lookup 5a9007f start2
 ```
 
 For the file-only repeat, omit the two adapter calls in the last series. The combined CSVs use the run labels in the first column. The adapter itself always receives `rocks`. Use `sbcl --script bench/resident/check-groups.lisp "$db"` to check every directory entry, group boundary, cohort and count against a line-by-line scan. It also accepts multiple snapshots. The v1, v2 and v3 fixtures checked 240, 248 and 6 groups respectively.

@@ -4,7 +4,7 @@ The first point query on a retained snapshot scans and validates the base once, 
 
 ## Measurement
 
-A synthetic snapshot held 1,000 patients with five Observations each. The query returned one patient's Observation IDs. Each process ran one read, then ten for other patients, on SBCL 2.2.9 pinned to CPU 0. Base `11b84d5` and the patched tree alternated twice and returned identical result hashes.
+A synthetic snapshot held 1,000 patients with five Observations each. The query returned one patient's Observation IDs. Each process ran one read, then ten for other patients, on SBCL 2.2.9 pinned to CPU 0. Base `fd55de5` and the patched tree alternated twice and returned identical result hashes.
 
 | Build | First read, ms | Later reads, ms each |
 | --- | ---: | ---: |

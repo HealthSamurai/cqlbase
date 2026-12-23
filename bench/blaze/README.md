@@ -105,7 +105,7 @@ The [wide export](../dashboard/results/100000.json) contains 100,000 patients an
 
 The [matrix](../dashboard/README.md) shows the subject-list requests. Blaze compiled and evaluated the measure and the client fetched the stored List. FHIR search uses a different operation and host. The short-history export has a different distribution from Synthea, so the two sizes cannot establish a scaling factor.
 
-Use the same 5 GiB systemd limit and CPU pair as the 1,000-patient run, with swap disabled. The run used revision `9225587`. The published report replaces local paths with placeholders and ID lists with the verified sorted-ID digests.
+Use the same 5 GiB systemd limit and CPU pair as the 1,000-patient run, with swap disabled. The run used revision `eaaf1fb`. The published report replaces local paths with placeholders and ID lists with the verified sorted-ID digests.
 
 ```bash
 python3 bench/dashboard/wide.py data/wide-100000

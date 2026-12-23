@@ -4,7 +4,7 @@
 
 **Keep the single file for bulk cohort reads.** Test a direct patient lookup in that file before attributing the point-read gain to RocksDB. Synchronous incremental writes are the strongest reason here to consider a mutable store. The [latest comparison](#shared-byte-evaluator) uses the same event evaluator on both paths. The original measurements below show how the adapter affected the results.
 
-This probe uses [revision 388f635](https://github.com/HealthSamurai/cqlbase/commit/388f635) with the engine from `6722d5c`. It changes no CLI commands or production dependencies. Both readers start with the same v2 snapshot from the [5,000-patient Synthea export](../../bench/results/scale.md) and CQFramework ELM. The experiment retains the existing sorted code index, patient counts and event rows. The [adapter](store.lisp) copies each run of rows for one patient into a single value. Its key is the directory prefix (resource type, system, code), a tab and the patient ID. A separate P key holds each patient’s Observation count. The adapter uses the existing ELM resolver and same-event predicate evaluator. Only the eight measured Observation predicates are supported.
+This probe uses [revision 69261c9](https://github.com/HealthSamurai/cqlbase/commit/69261c9) with the engine from `cebd9f0`. It changes no CLI commands or production dependencies. Both readers start with the same v2 snapshot from the [5,000-patient Synthea export](../../bench/results/scale.md) and CQFramework ELM. The experiment retains the existing sorted code index, patient counts and event rows. The [adapter](store.lisp) copies each run of rows for one patient into a single value. Its key is the directory prefix (resource type, system, code), a tab and the patient ID. A separate P key holds each patient’s Observation count. The adapter uses the existing ELM resolver and same-event predicate evaluator. Only the eight measured Observation predicates are supported.
 
 ## Results
 
@@ -37,7 +37,7 @@ On a disposable copy, [31 synchronous writes](update.lisp) each added a syntheti
 
 ## Reproduce
 
-From the checkout containing this report, use the [code](../../bench/resident/README.md#reproduce) and [filter](../../bench/resident/filters.md#reproduce) preparations to produce the original v2 database and two directories of ELM files. Pass the eight original ELM files in their respective directories. To repeat the recorded baseline on a newer engine, use the engine sources at `388f635`. Run on Ubuntu 24.04 x86-64 with SBCL 2.2.9, cl-cffi 0.24.1, GNU time and the [benchmark scope](../../bench/README.md#linux-setup). RocksDB 8.9.1-2 was unpacked privately. No service is needed.
+From the checkout containing this report, use the [code](../../bench/resident/README.md#reproduce) and [filter](../../bench/resident/filters.md#reproduce) preparations to produce the original v2 database and two directories of ELM files. Pass the eight original ELM files in their respective directories. To repeat the recorded baseline on a newer engine, use the engine sources at `69261c9`. Run on Ubuntu 24.04 x86-64 with SBCL 2.2.9, cl-cffi 0.24.1, GNU time and the [benchmark scope](../../bench/README.md#linux-setup). RocksDB 8.9.1-2 was unpacked privately. No service is needed.
 
 ```bash
 mkdir deps
@@ -55,7 +55,7 @@ Workers ran sequentially in the order Snappy, file, uncompressed on CPUs 2 and 3
 
 The [recovery test](recover.py) uses a new private copy of the closed, unmodified Snappy database for each trial. The [writer](recover.lisp) issues the same [two-key batch](batch.lisp) as the latency probe. After the requested number of synchronous acknowledgements it sends SIGKILL to itself with the database still open. The parent checks the signal and completion marker. A fresh SBCL process opens the copy and compares it to the original v2 snapshot. This does not terminate any service.
 
-From revision `aa703ea`, after the runner above, execute the following command. Pass `rocks.db`, before synthetic additions. The runner's `disposable.db` already contains the updates.
+From revision `c58e72c`, after the runner above, execute the following command. Pass `rocks.db`, before synthetic additions. The runner's `disposable.db` already contains the updates.
 
 ```bash
 scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
@@ -71,11 +71,11 @@ scope env LD_LIBRARY_PATH="$PWD/deps/usr/lib/x86_64-linux-gnu" \
 
 Both ID arrays matched exactly. Each inserted row matched its expected bytes after UTF-8 decoding. These trials cover a process crash after a successful sync write, plus an unwritten control. They do not simulate power loss, a torn write, failure during a batch, concurrent commits, or recovery of the regular CQLbase file.
 
-The [rerun at aa703ea](recheck/samples.csv) checked the original 433 observations again with the [new event evaluator](../../bench/resident/filters.md#reading-only-the-requested-event-fields). All result digests and point answers agreed. Its [worker totals](recheck/workers.csv) include a peak RSS of 84.13 MiB for the file and 125.49 MiB for Snappy. The median for all 31 sync writes was 0.314 ms. The file now reads bytes directly. This initial RocksDB adapter still decodes each run as text and converts each filtered row back to bytes, so this rerun also measures a conversion cost outside the storage engine.
+The [rerun at c58e72c](recheck/samples.csv) checked the original 433 observations again with the [new event evaluator](../../bench/resident/filters.md#reading-only-the-requested-event-fields). All result digests and point answers agreed. Its [worker totals](recheck/workers.csv) include a peak RSS of 84.13 MiB for the file and 125.49 MiB for Snappy. The median for all 31 sync writes was 0.314 ms. The file now reads bytes directly. This initial RocksDB adapter still decodes each run as text and converts each filtered row back to bytes, so this rerun also measures a conversion cost outside the storage engine.
 
 ## Shared byte evaluator
 
-The [third run](bytes/samples.csv) at `3ad7d87` uses the same `event-test-at` for both stores. The adapter copies each borrowed value once into a Lisp byte vector. A point query without predicates only checks key presence, so it skips the extra UTF-8 conversion of the posting. RocksDB still returns the value. The original data, typed ELM plans, snapshot layout, query order and timing protocol are unchanged.
+The [third run](bytes/samples.csv) at `f06ca65` uses the same `event-test-at` for both stores. The adapter copies each borrowed value once into a Lisp byte vector. A point query without predicates only checks key presence, so it skips the extra UTF-8 conversion of the posting. RocksDB still returns the value. The original data, typed ELM plans, snapshot layout, query order and timing protocol are unchanged.
 
 | Query | File ms | RocksDB Snappy ms | RocksDB uncompressed ms |
 | --- | ---: | ---: | ---: |

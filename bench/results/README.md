@@ -39,13 +39,13 @@ The [direct DuckDB control](../../research/duckdb/README.md) shows why the choic
 
 The original run used Ubuntu 24.04 x86_64 on an AMD EPYC-Genoa VM, Linux 6.8, four vCPUs and 7.6 GiB host RAM. Both engines used CPUs 2 and 3 in sequence, a 4 GiB outer service, 3,584 MiB per command, no swap and a 180 s timeout. The importer used single-threaded external sort. DuckDB used two threads. The CQLbase launcher starts a JVM for source translation. File cache was uncontrolled, and no CLI result cache was used.
 
-Use the engine from [44bebcb](https://github.com/HealthSamurai/cqlbase/commit/44bebcb3d6c78b1e43ae3db0375018e649dec193) with the benchmark files from [219d9d0](https://github.com/HealthSamurai/cqlbase/commit/219d9d0). The original FHIR4DS runs used 4dac9aa for import and source, then e24b9b8 for saved SQL and the whole run. The latter adds translation commands. The paired entry point uses those same commands together. Until [PR #46](https://github.com/HealthSamurai/cqlbase/pull/46) lands, combine the two trees in a fresh directory as below. Run the Git commands in a clone with both revisions available.
+Use the engine from [88cdba8](https://github.com/HealthSamurai/cqlbase/commit/88cdba81ca12d0839c3fcb7446f3faeef6db7075) with the benchmark files from [8665efc](https://github.com/HealthSamurai/cqlbase/commit/8665efc). The original FHIR4DS runs used 3126181 for import and source, then feaee91 for saved SQL and the whole run. The latter adds translation commands. The paired entry point uses those same commands together. Until [PR #46](https://github.com/HealthSamurai/cqlbase/pull/46) lands, combine the two trees in a fresh directory as below. Run the Git commands in a clone with both revisions available.
 
 ```bash
 git fetch origin engine/first-query
 work=$(mktemp -d)
-git archive 44bebcb | tar xf - -C "$work"
-git archive 219d9d0 bench | tar xf - -C "$work"
+git archive 88cdba8 | tar xf - -C "$work"
+git archive 8665efc bench | tar xf - -C "$work"
 cd "$work"
 ./scripts/test-engine
 python3.12 -m venv .venv
@@ -55,10 +55,10 @@ bash bench/synthea/generate.sh data/synthetic 1000
 diff -u bench/synthea/1000.json data/synthetic/manifest.json
 ```
 
-Install the [engine prerequisites](https://github.com/HealthSamurai/cqlbase/blob/44bebcb3d6c78b1e43ae3db0375018e649dec193/README.md) and define [the scope function](../README.md) in the working directory. We used SBCL 2.2.9, cl-yason 0.7.6, libjansson 2.14, CQFramework 3.29.0, JDK 21.0.13.1, Python 3.12.3, fhir4ds-v2 0.0.30 and DuckDB 2.0.1. Both native extensions were loaded.
+Install the [engine prerequisites](https://github.com/HealthSamurai/cqlbase/blob/88cdba81ca12d0839c3fcb7446f3faeef6db7075/README.md) and define [the scope function](../README.md) in the working directory. We used SBCL 2.2.9, cl-yason 0.7.6, libjansson 2.14, CQFramework 3.29.0, JDK 21.0.13.1, Python 3.12.3, fhir4ds-v2 0.0.30 and DuckDB 2.0.1. Both native extensions were loaded.
 
 ```bash
-scope env BUILD=44bebcb+219d9d0 bash bench/compare.sh data/synthetic results/paired
+scope env BUILD=88cdba8+8665efc bash bench/compare.sh data/synthetic results/paired
 ```
 
 The [paired script](../compare.sh) holds the commands and arguments. Run it with a new output directory. It saves logs, including per-command timings, and checks inputs, limits, sample completeness, duplicate IDs and cohort membership before writing the portable CSV. Keep raw databases, host-specific paths and patient data outside Git.

@@ -1,3 +1,3 @@
-{"build":"44bebcb3d6c78b1e43ae3db0375018e649dec193","sample":"run-1","outcome":"ok","exit_code":0,"wall_ns":28975054935,"max_rss_kib":99112,"cgroup_peak_bytes":230625280,"database_bytes":26005505,"index_bytes":null}
-{"build":"446cd14bb25afcd41f1bd21710a76f7ec36dbaa9","sample":"run-1","outcome":"ok","exit_code":0,"wall_ns":9630952914,"max_rss_kib":88352,"cgroup_peak_bytes":422932480,"database_bytes":26005505,"index_bytes":null}
-{"build":"caeb4a6d22c2510a964a808bf4fdd5002f458232","sample":"run-1","outcome":"ok","exit_code":0,"wall_ns":10871675633,"max_rss_kib":89444,"cgroup_peak_bytes":312750080,"database_bytes":60298649,"index_bytes":null}
+{"build":"88cdba81ca12d0839c3fcb7446f3faeef6db7075","sample":"run-1","outcome":"ok","exit_code":0,"wall_ns":28975054935,"max_rss_kib":99112,"cgroup_peak_bytes":230625280,"database_bytes":26005505,"index_bytes":null}
+{"build":"14e70e53639ea53e1a21dd62c9cdb5e58f8fd75b","sample":"run-1","outcome":"ok","exit_code":0,"wall_ns":9630952914,"max_rss_kib":88352,"cgroup_peak_bytes":422932480,"database_bytes":26005505,"index_bytes":null}
+{"build":"88a76f2567a0b6ff0515d765b89c09adfde9549a","sample":"run-1","outcome":"ok","exit_code":0,"wall_ns":10871675633,"max_rss_kib":89444,"cgroup_peak_bytes":312750080,"database_bytes":60298649,"index_bytes":null}

@@ -21,7 +21,7 @@ The directory must contain `Patient.ndjson` and `Observation.ndjson`. Their size
 
 The script builds in a temporary directory inside the output directory and moves the files into place after every step succeeds. If a step fails or the script is interrupted before that point, it exits with a nonzero status, removes the temporary directory and leaves the previous files unchanged. Files are replaced one at a time, so restart the web process after a rebuild. Hidden files, such as the `._*` copies that macOS `tar` creates, are ignored. Running without the Synthea argument leaves an existing `synthea.db` and `synthea.json` in place.
 
-The SBCL preparation and the previous implementation at `8f9b54d` produced byte-identical directories on the 1,000-patient input (347,693 Observations) and both small datasets. One shared-host run took 22.2 s in SBCL and 14.7 s in Python, including process startup and input verification.
+The SBCL preparation and the previous implementation at `49c8c24` produced byte-identical directories on the 1,000-patient input (347,693 Observations) and both small datasets. One shared-host run took 22.2 s in SBCL and 14.7 s in Python, including process startup and input verification.
 
 ## Output
 

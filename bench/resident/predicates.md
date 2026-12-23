@@ -8,7 +8,7 @@ The [reader](../../src/events.lisp) parses the timestamp in place. It checks the
 
 The [5k input](../results/scale.md#reproduce-the-5000-patient-run) contains 1,963,721 Observations. The filters require a 2025 timestamp and optionally an unqualified quantity with the specified system, unit and minimum value on that same Observation. Thresholds here are synthetic workload parameters.
 
-Each cell shows a median over seven passes following one warmup, from `7f771c9` to `2143851`. Both versions used the same v2 snapshot. The [cohort driver](filter-cost.lisp) verifies every ordered ID vector and every count against answers computed from NDJSON. The [raw samples](predicates/cohorts.csv) separate allocating an ID list from returning its size.
+Each cell shows a median over seven passes following one warmup, from `792de38` to `4b88aa1`. Both versions used the same v2 snapshot. The [cohort driver](filter-cost.lisp) verifies every ordered ID vector and every count against answers computed from NDJSON. The [raw samples](predicates/cohorts.csv) separate allocating an ID list from returning its size.
 
 | Query | Patients | List ms | Count ms | Lisp bytes allocated per count |
 | --- | ---: | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ Follow the [mixed benchmark setup](mixed.md#reproduce). Use absolute paths to th
 set -e
 out=$(mktemp -d)
 driver="$PWD/bench/resident/filter-cost.lisp"
-for rev in 7f771c9 2143851; do
+for rev in 792de38 4b88aa1; do
     mkdir "$out/$rev"
     git archive "$rev" | tar xf - -C "$out/$rev"
     (
@@ -56,7 +56,7 @@ done
 
 In a filtered population scan of at least 1,024 postings, the reader keeps up to 1,024 decoded quantities. It reuses a value only when the entire serialized quantity matches, including its length. It copies at most 256 bytes per key because the input buffer is refilled in place. Longer quantities and individual lookups take the regular parser path. A collision replaces one entry. No patient IDs or answers are cached. The table goes away when the scan ends.
 
-The [raw results](predicates/quantity.json) compare `8f9b54d` with `4a067e2` in both execution orders. Each cell gives two warm medians in milliseconds, one for each order. All 576 returned cohorts passed the count, duplicate and sorted ID digest checks.
+The [raw results](predicates/quantity.json) compare `49c8c24` with `48480cf` in both execution orders. Each cell gives two warm medians in milliseconds, one for each order. All 576 returned cohorts passed the count, duplicate and sorted ID digest checks.
 
 | Input | Query | Before (ms) | With reuse (ms) |
 | --- | --- | ---: | ---: |

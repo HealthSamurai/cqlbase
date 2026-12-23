@@ -32,7 +32,7 @@ The absent lookup was 0.053 ms slower in this run. It never entered either posti
 
 ## Verification and reproduction
 
-Run the [resident benchmark](README.md#reproduce) from revision `e4aaed4` with `--build e4aaed4` and a new output directory. The profile uses the same prepared ELM files and database. Set `profile` to the absolute path of [profile.lisp](profile.lisp), `db` to the clinical snapshot and `plans` to the directory containing the four ELM files. Run once from each clean checkout with `revision` set to `caeb4a6` or `e4aaed4` respectively.
+Run the [resident benchmark](README.md#reproduce) from revision `143b71a` with `--build 143b71a` and a new output directory. The profile uses the same prepared ELM files and database. Set `profile` to the absolute path of [profile.lisp](profile.lisp), `db` to the clinical snapshot and `plans` to the directory containing the four ELM files. Run once from each clean checkout with `revision` set to `88a76f2` or `143b71a` respectively.
 
 ```bash
 scope sbcl --script "$profile" "$revision" "$db" "$plans"
@@ -44,9 +44,9 @@ The clean engine, offline, clinical and 14 source tests passed. All five ID list
 
 ## Directory lookup follow-up
 
-The absent query only reads the directory. In `1d05ada` the reader compares the complete resource type, system and code key, including delimiters, and parses the offset and row count only on a match. It keeps no cache. This reduced the median miss from 0.320 to **0.085 ms** and the rare hit from 0.152 to **0.088 ms**. Both storage versions use their existing files.
+The absent query only reads the directory. In `5973ef8` the reader compares the complete resource type, system and code key, including delimiters, and parses the offset and row count only on a match. It keeps no cache. This reduced the median miss from 0.320 to **0.085 ms** and the rare hit from 0.152 to **0.088 ms**. Both storage versions use their existing files.
 
-The [third run](directory-queries.csv) used the same databases, [resident protocol](README.md) and limits. Each number is the median of seven executions. The last column compares the first CQLbase build in this series, `caeb4a6`, with the final build after both changes. It measures the combined effect of the posting and directory readers.
+The [third run](directory-queries.csv) used the same databases, [resident protocol](README.md) and limits. Each number is the median of seven executions. The last column compares the first CQLbase build in this series, `88a76f2`, with the final build after both changes. It measures the combined effect of the posting and directory readers.
 
 | Code | IDs | CQLbase ms (range) | Typed SQL ms | FHIR4DS ms | Combined CQLbase speedup |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -59,7 +59,7 @@ The [whole-worker peaks](directory-workers.csv) were 16.04 MiB cgroup / 41.13 Mi
 
 In the separate [30-call profile](directory-profile.csv), a miss allocated about 46,852 bytes per call, down from 130,797. Its mean CPU time fell from 0.293 to 0.068 ms. The frequent code used more CPU in that profile (2.477 vs 2.058 ms), despite a small wall-time improvement in the resident run. The directory change is most useful on misses and sparse lookups.
 
-To reproduce, use revision `1d05ada` with `--build 1d05ada` in the same resident commands. Use the profile above on `e4aaed4` and `1d05ada`. The [group checker](check-groups.lisp) verifies directory offsets, group sizes, ordered IDs and cohort counts against line-by-line decoding without any dependency on the timed workers.
+To reproduce, use revision `5973ef8` with `--build 5973ef8` in the same resident commands. Use the profile above on `143b71a` and `5973ef8`. The [group checker](check-groups.lisp) verifies directory offsets, group sizes, ordered IDs and cohort counts against line-by-line decoding without any dependency on the timed workers.
 
 ```bash
 scope sbcl --script bench/resident/check-groups.lisp "$v1" "$v2" "$clinical_fixture"

@@ -1,5 +1,7 @@
 # Local command measurements
 
+The revision IDs in the reports, samples and scripts refer to the public Git history. Each revision has the same file tree as the original benchmark build. Only the revision labels changed when the history was prepared for publication.
+
 For prepared queries on open databases, see the [resident benchmark](resident/README.md) and [reader improvements](resident/scan.md#directory-lookup-follow-up). The `resident` stage runs one worker per system. Its peak covers the whole worker and its internal samples time each query separately.
 
 The [RocksDB experiment](../research/rocks/README.md) compares the same v2 data with compressed and uncompressed key-value storage, including single-patient reads and synchronous updates.

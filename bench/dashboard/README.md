@@ -38,7 +38,7 @@ All timed runs use the same Linux x86-64 AMD EPYC VM, CPU 3, a 3,584 MiB per-pro
 
 | Product | Timed path | Peak memory per group of eight |
 | --- | --- | --- |
-| CQLbase `e95e609` | Prepared CQL on one open v2 snapshot. The individual call supplies the Patient ID. | SBCL process peak RSS |
+| CQLbase `798111d` | Prepared CQL on one open v2 snapshot. The individual call supplies the Patient ID. | SBCL process peak RSS |
 | Blaze 1.14.0 | CQL over loopback HTTP. Population requests use POST `$evaluate-measure` and GET the resulting List. Individual requests use GET with `reportType=subject` and a Patient reference. | JVM peak RSS |
 | Aidbox `edge:b77e14a1f0` | Parameterized SQL over loopback HTTP via `/$sql`, with Basic authentication, coding and subject indexes and PostgreSQL 18.7. | Maximum sampled sum of proportional resident memory (PSS) across the JVM, postmaster and its children |
 | FHIR4DS 0.0.30 | Prepared CQL translated to SQL over the full JSON resource table in DuckDB 2.0.1. Both native extensions are loaded. | Python and embedded DuckDB process peak RSS |
@@ -59,7 +59,7 @@ For the 90 kg query, see the [separate comparison with handwritten ClickHouse SQ
 
 ## Earlier prepared population comparison
 
-The population runs use the engine at `e2f7efe` on the [shared Linux host](../results/README.md#reproduce). The [driver](run.py) is from `170e08c` for populations up to 100,000 and `278b025` for one million. It runs four processes sequentially, each pinned to CPU 3 under its own 3,584 MiB cgroup with swap off. Synthetic data generation on another CPU and OS file caches can affect timings. There is one process per reader and dataset. Do not interpret small differences as a stable ranking.
+The population runs use the engine at `e9917be` on the [shared Linux host](../results/README.md#reproduce). The [driver](run.py) is from `93a4b92` for populations up to 100,000 and `f3a561b` for one million. It runs four processes sequentially, each pinned to CPU 3 under its own 3,584 MiB cgroup with swap off. Synthetic data generation on another CPU and OS file caches can affect timings. There is one process per reader and dataset. Do not interpret small differences as a stable ranking.
 
 - CQLbase prepares source CQL and executes it through one open v2 snapshot.
 - The RocksDB 8.9.1 control prepares the same CQL, scans the [Snappy projection](../../research/rocks/README.md#shared-byte-evaluator) and uses the CQLbase event evaluator. It measures this storage adapter.
@@ -96,7 +96,7 @@ These older runs use separate timing boundaries. The main comparison excludes th
 
 ## Reproduce a population run
 
-Use the [Linux scope](../README.md#linux-setup), the [pinned Python environment](../fhir4ds/README.md#reproduce), SBCL with cl-yason and [RocksDB dependencies](../../research/rocks/README.md#reproduce). To reproduce the engine revision, create a clean tree at `e2f7efe` and copy in `bench/dashboard`, `bench/resident/compare.py` and `bench/resident/sql.py` from the driver revision above. The 10k manifest is available from `8571f37`. Keep source exports and ID-level outputs outside Git. Set `PROJECT_USER` and the RocksDB path for your machine. Use one of the following inputs.
+Use the [Linux scope](../README.md#linux-setup), the [pinned Python environment](../fhir4ds/README.md#reproduce), SBCL with cl-yason and [RocksDB dependencies](../../research/rocks/README.md#reproduce). To reproduce the engine revision, create a clean tree at `e9917be` and copy in `bench/dashboard`, `bench/resident/compare.py` and `bench/resident/sql.py` from the driver revision above. The 10k manifest is available from `a465257`. Keep source exports and ID-level outputs outside Git. Set `PROJECT_USER` and the RocksDB path for your machine. Use one of the following inputs.
 
 ```bash
 set -e
@@ -134,7 +134,7 @@ Use the actual engine revision and library version for new measurements. Inspect
 
 ## Reproduce the four-product comparison
 
-Generate the same exports and stores as above. Work in a private directory on the benchmark VM. Keep raw resources, database files and credentials outside Git. Set `n` to the Patient count, `d` to its export directory and `out` to the folder containing the two prepared databases. The original CQLbase import used the v2 snapshot layout. The measurement checkout is `e95e609` plus the new dashboard runners. The Python environment is the [pinned FHIR4DS environment](../fhir4ds/README.md#reproduce). Use a delegated scope as in the [Linux setup](../README.md#linux-setup). For HTTP runs and individual lookups, set the scope itself to CPU 3, 3,584 MiB RAM and no swap. The population driver applies the same limit to its measured child.
+Generate the same exports and stores as above. Work in a private directory on the benchmark VM. Keep raw resources, database files and credentials outside Git. Set `n` to the Patient count, `d` to its export directory and `out` to the folder containing the two prepared databases. The original CQLbase import used the v2 snapshot layout. The measurement checkout is `798111d` plus the new dashboard runners. The Python environment is the [pinned FHIR4DS environment](../fhir4ds/README.md#reproduce). Use a delegated scope as in the [Linux setup](../README.md#linux-setup). For HTTP runs and individual lookups, set the scope itself to CPU 3, 3,584 MiB RAM and no swap. The population driver applies the same limit to its measured child.
 
 Run these sequentially from the repository root, using a fresh output directory for each run. The population driver checks hashes and CPU affinity and allows 7,200 s for the full reader, including fetching and writing all 72 results. The earlier 900 s outcome remains in the archive.
 

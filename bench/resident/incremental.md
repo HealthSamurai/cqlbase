@@ -31,7 +31,7 @@ The measured base had SHA-256 `0d1f1974cde6bb18b61799cb2b1c16f81d85064fdb5247c15
 
 ## Run log
 
-Engine and harness `c19477a6f1f787be0c0060568634b7cbba7056e9` on 2026-12-18, SBCL 2.2.9 on a shared Linux VM, one logical CPU. A separate Synthea generation job ran on CPU 2. The full rewrite ran first. The OS page cache was left in place. SBCL's clock has about 1 ms resolution here. Linux `/proc/self/io` reports `wchar`, which includes temporary files and excludes filesystem write amplification. These numbers describe this run only. The insert comparison is a single sample for each path. It cannot establish a typical latency or a percentile.
+Engine and harness `54f3197b7fb61f68e1a3671e84fe91661d1ccb7a` on 2026-12-18, SBCL 2.2.9 on a shared Linux VM, one logical CPU. A separate Synthea generation job ran on CPU 2. The full rewrite ran first. The OS page cache was left in place. SBCL's clock has about 1 ms resolution here. Linux `/proc/self/io` reports `wchar`, which includes temporary files and excludes filesystem write amplification. These numbers describe this run only. The insert comparison is a single sample for each path. It cannot establish a typical latency or a percentile.
 
 ```text
 Base snapshot 450951321 B

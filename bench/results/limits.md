@@ -33,12 +33,12 @@ Only listing IDs was timed. FHIR4DS computes Boolean rows and the adapter projec
 
 ## Reproduce
 
-Follow the [paired run setup](README.md#reproduce) with engine `44bebcb` and replace the benchmark archive with `git archive 54ea7a5 bench | tar xf - -C "$work"`. Use the 1,000-patient snapshot and a new results directory. The private temporary directory created by the first command remains in place for the checks.
+Follow the [paired run setup](README.md#reproduce) with engine `88cdba8` and replace the benchmark archive with `git archive aeb27a9 bench | tar xf - -C "$work"`. Use the 1,000-patient snapshot and a new results directory. The private temporary directory created by the first command remains in place for the checks.
 
 ```bash
-scope env BUILD=44bebcb+54ea7a5 bash bench/compare.sh data/synthetic results/paired
+scope env BUILD=88cdba8+aeb27a9 bash bench/compare.sh data/synthetic results/paired
 scope env TMPDIR="$PWD/results/paired/tmp" .venv/bin/python bench/check_membership.py data/synthetic results/paired
-scope env TMPDIR="$PWD/results/paired/tmp" .venv/bin/python bench/limits.py data/synthetic results/paired results/limits --build 44bebcb+54ea7a5
+scope env TMPDIR="$PWD/results/paired/tmp" .venv/bin/python bench/limits.py data/synthetic results/paired results/limits --build 88cdba8+aeb27a9
 ```
 
 The driver writes `results/limits/limits.csv` and keeps per-process logs in the corresponding subdirectories. Unexpected IDs or input digests abort verification. A failed command is retained with a blank cohort and digest.

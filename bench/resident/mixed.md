@@ -38,13 +38,13 @@ The input contains 1,963,721 Observations. Each worker ran separately on CPUs 2 
 
 ## Reproduce
 
-Use the [5k input](../results/scale.md#reproduce-the-5000-patient-run), an existing v2 snapshot from that input, SBCL and Python 3.12. The adapter also requires the [RocksDB dependencies](../../research/rocks/README.md#reproduce). Run from revision `bd17fb7` with absolute `db` and `d` paths to the snapshot and input directory, respectively. Set `LD_LIBRARY_PATH` for RocksDB if needed. Use the same CPU and memory limits for every worker. The original run reused a verified Snappy projection from the previous experiment.
+Use the [5k input](../results/scale.md#reproduce-the-5000-patient-run), an existing v2 snapshot from that input, SBCL and Python 3.12. The adapter also requires the [RocksDB dependencies](../../research/rocks/README.md#reproduce). Run from revision `15153b9` with absolute `db` and `d` paths to the snapshot and input directory, respectively. Set `LD_LIBRARY_PATH` for RocksDB if needed. Use the same CPU and memory limits for every worker. The original run reused a verified Snappy projection from the previous experiment.
 
 ```bash
 set -e
 out=$(mktemp -d)
 mkdir "$out/old"
-git archive 7c5da89 | tar xf - -C "$out/old"
+git archive 5a9007f | tar xf - -C "$out/old"
 python3 -B bench/resident/mixed.py "$d/input" "$out/cases"
 sbcl --script research/rocks/load.lisp "$db" "$out/kv"
 (cd "$out/old" && sbcl --script bench/resident/mixed.lisp "$out/baseline")
@@ -58,4 +58,4 @@ for backend in baseline rocks native; do
 done
 ```
 
-Revision `7c5da89` adds the harness and restores the adapter's own byte comparison on top of the original engine at `770dbe7`. Keep the generated cases, resources, databases and individual patient IDs outside Git.
+Revision `5a9007f` adds the harness and restores the adapter's own byte comparison on top of the original engine at `3367173`. Keep the generated cases, resources, databases and individual patient IDs outside Git.

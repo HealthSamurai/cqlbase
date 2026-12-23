@@ -7,9 +7,7 @@
   (equal (ht:header-in* "X-Forwarded-Proto") "https"))
 
 (defun live-cookie-name ()
-  (if (eq *live-application* :measure)
-      (if (live-https-p) "__Host-cqlbase-measure" "cqlbase-measure-local")
-      (if (live-https-p) "__Host-cqlbase-live" "cqlbase-live-local")))
+  (if (live-https-p) "__Host-cqlbase-live" "cqlbase-live-local"))
 
 (defun set-live-cookie (session)
   (setf (ht:header-out "Set-Cookie")
@@ -55,8 +53,7 @@
                                  :draft (unless (equal action "delete") draft)
                                  :message (princ-to-string e)))))))))
 
-(defun live-request (method &key (initializer #'build-sandbox) (dispatch #'live-dispatch)
-                                 (intro #'live-intro))
+(defun live-request (method)
   (when (eq method :head) (return-from live-request ""))
   (when (and (eq method :post) (not (live-post-allowed-p)))
     (return-from live-request (live-failure 403 "Expected a same-origin request.")))
@@ -70,11 +67,11 @@
       (return-from live-request (live-failure 503 "The playground is busy. Please retry.")))
     (unwind-protect
          (handler-case
-             (call-with-live-session token start initializer
-               (lambda (session) (funcall dispatch session method start)))
+             (call-with-live-session token start #'build-sandbox
+               (lambda (session) (live-dispatch session method start)))
            (live-session-missing ()
              (if (and (eq method :get) (not (ht:header-in* "HX-Request")))
-                 (funcall intro)
+                 (live-intro)
                  (live-failure 403 "Session expired. Reload to start a new database.")))
            (live-session-full () (live-failure 503 "All playground sessions are in use. Try again later."))
            (error (cause)

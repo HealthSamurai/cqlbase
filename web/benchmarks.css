@@ -82,12 +82,10 @@ select { height: 100%; padding: 0 32px 0 12px; appearance: none; min-width: 0; w
 .axis span { width: 0; display: flex; justify-content: center; }
 .chart-row:last-child { min-height: 23px; font-size: 11px; color: var(--muted); }
 .chart-row:last-child > :last-child { text-align: right; }
-.cqlbase, .end, .total_ms { color: #186bd5; }
-.list_request_ms { color: #8960bf; }
-.server_evaluation_ms { color: #078679; }
+.cqlbase { color: #186bd5; }
 .aidbox { color: #268197; }
 .blaze { color: #c34a59; }
-.fhir4ds, .start, .server_compile_ms { color: #c56826; }
+.fhir4ds { color: #c56826; }
 #limits { color: #90451e; font-size: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
 #caption, #note { font-size: 12px; line-height: 18px; }
 .query { border-left: 1px solid var(--line); min-width: 0; padding: 19px 20px 20px; display: flex; flex-direction: column; }
@@ -135,7 +133,6 @@ tr[data-case]:is(:hover, :focus-within) button { color: var(--blue); }
 #note { display: flex; align-items: center; gap: 7px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .key { margin-right: 4px; }
 #fastest:not([hidden]) + #boundary { margin-left: 12px; }
-#details a { display: inline-block; font-size: 13px; margin: 8px 18px 0 0; color: var(--blue); }
 .hint { margin-left: auto; }
 dialog { width: min(590px, 94vw); color: var(--ink); padding: 0; max-height: 85dvh; }
 dialog::backdrop { background: #13233954; }

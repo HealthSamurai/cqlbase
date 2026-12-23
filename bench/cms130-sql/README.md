@@ -27,7 +27,7 @@ Period 2026-01-01 to 2026-12-31, PostgreSQL 18.7 on arm64, 2026-12-18.
 | `cqframework` | 64 | 57 | 57 | 20 | 8 | 256 of 256 |
 | `aidbox` | 64 | 57 | 57 | 20 | 8 | 256 of 256 |
 
-Patient IDs match the original case IDs. The [SBCL experiment](../qi/README.md) agrees with SQL on all 256 reported memberships on each input. From the repository root, run `python3 bench/qi/check.py --sql bench/cms130-sql/work/results` after reproducing both sets of reference results. The checker saves any differences by ID and group, including those hidden by equal totals.
+Patient IDs match the original case IDs. The [embedded CQLbase check](../cms130/README.md#run-the-embedded-engine) scores the same four groups against the same expected reports. Compare the results by patient ID and group, since equal totals can hide different membership.
 
 ## Output
 

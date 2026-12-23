@@ -12,7 +12,6 @@
 (setf (html-mode) :html5)
 (load "web/query.lisp")
 (load "web/ui.lisp")
-(load "web/replay.lisp")
 (load "web/live-sessions.lisp")
 (load "web/live-data.lisp")
 (load "web/live-ui.lisp")

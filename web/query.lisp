@@ -24,7 +24,6 @@
 (defstruct program source plan elm)
 (defstruct answer dataset source rows show-all-p millis elm plan matches bins events)
 (defvar *datasets*)
-(defvar *measure* nil)
 (defvar *templates*)
 (defvar *recent* nil)
 (defvar *cache-lock* (sb-thread:make-mutex))
@@ -205,11 +204,3 @@
                         (search filter id :test #'char-equal)
                         (search filter (gethash "name" (gethash id people)) :test #'char-equal)))
             collect (cons id value))))
-
-(defun export-csv (rows)
-  ;; Snapshot IDs are FHIR IDs. Only IDs with the literal Patient/ prefix
-  ;; and typed values are exported. There are no user-supplied CSV fields.
-  (with-output-to-string (out)
-    (format out "patient,result~C~%" #\Return)
-    (loop for (id . value) in rows do
-      (format out "Patient/~A,~A~C~%" id (display-value value) #\Return))))

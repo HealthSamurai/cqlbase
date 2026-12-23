@@ -257,7 +257,7 @@ The catalog includes copies of the bound helper libraries and ValueSets. Recover
 
 ### Subscribe to CQL changes
 
-The embedded API supports pull-based subscriptions to persistent views. The [change feed dashboard](../web/README.md#try-it) opens at a correction that moves an Observation from C to B. The cohort stays at two. At service startup the [recorder](../web/replay.lisp) creates a temporary store, subscribes, commits four synthetic changes and checks the feed against the live view. It then discards the store. Playback and event selection only read the recorded results. For an interactive database, open [Live Playground](../web/README.md#live-playground). For a live subscription, continue the `views.store` example after removing D’s test.
+The embedded API supports pull-based subscriptions to persistent views. In the [Live Playground](../web/README.md#live-playground), move an Observation from C to B. The cohort size stays at two and the change log shows both membership changes. For a live subscription, continue the `views.store` example after removing D’s test.
 
 ```lisp
 (cqlbase:with-live-database (live "views.store" :durable t)

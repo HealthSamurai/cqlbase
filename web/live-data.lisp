@@ -8,6 +8,29 @@
 (defstruct sandbox root cursor revision records history)
 (defparameter *calcium-source* (uiop:read-file-string "web/examples/calcium.cql"))
 
+(defun demo-observation (id patient)
+  (format nil "{\"resourceType\":\"Observation\",\"id\":\"~A\",\"status\":\"final\",\"subject\":{\"reference\":\"Patient/~A\"},\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"17861-6\"}]}}" id patient))
+
+(defun demo-patient (id)
+  (format nil "{\"resourceType\":\"Patient\",\"id\":\"~A\"}" id))
+
+;; Each Playground write changes one resource. Keep its exact text before and after the commit.
+(defstruct generation label description count rows changes resource)
+
+(defun entered-p (change)
+  (and (eq t (getf change :after)) (not (eq t (getf change :before)))))
+(defun left-p (change)
+  (and (eq t (getf change :before)) (not (eq t (getf change :after)))))
+
+(defun apply-changes (rows changes)
+  "Advance a copy of the subscribed snapshot and check it against the feed."
+  (let ((next (make-hash-table :test 'equal)))
+    (maphash (lambda (id value) (setf (gethash id next) value)) rows)
+    (dolist (change changes next)
+      (let ((id (getf change :patient)) (after (getf change :after)))
+        (assert (eq (getf change :before) (gethash id next :absent)))
+        (if (eq after :absent) (remhash id next) (setf (gethash id next) after))))))
+
 (defun live-records (root)
   (engine:with-store (db root)
     (let ((records nil))
@@ -22,7 +45,8 @@
          (progn
            (unless (probe-file input)
              (with-open-file (out input :direction :output)
-               (dolist (json (append *demo-resources* (list (demo-observation "test" "C"))))
+               (dolist (json (list (demo-observation "original" "A") (demo-observation "test" "C")
+                                   (demo-patient "A") (demo-patient "B") (demo-patient "C")))
                  (write-line json out))))
            (engine:create-store root (list input))
            (engine:with-live-database (live root :durable t)
@@ -74,7 +98,7 @@
                  (step (make-generation :label (cond ((null before) "Created")
                                                      ((null after) "Deleted") (t "Updated"))
                                         :rows rows :changes changes :count (getf entry :after-count)
-                                        :resources (list (list key before after)))))
+                                        :resource (list key before after))))
             (assert (and key (= number (getf entry :generation) (1+ (live-number box)))))
             (assert (= (generation-count step)
                        (loop for value being the hash-values of rows count (eq t value))))

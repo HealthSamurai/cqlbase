@@ -35,11 +35,6 @@
                 (str (icon "layers-3")) "1M patient queries" (str (icon "chevron-right")))))
        (:a :class "page-link" :href "/live" :target "_blank" :rel "noopener" :title "Open in a new tab"
         (str (icon "database")) "Live Playground" (str (icon "arrow-up-right")))
-       (when *measure*
-         (htm (:a :class "page-link" :href "/cms130" :target "_blank" :rel "noopener"
-               (str (icon "stethoscope")) "Live CMS130" (str (icon "arrow-up-right")))))
-       (:a :class "page-link" :href "/?replay=3" :target "_blank" :rel "noopener" :title "Open in a new tab"
-        (str (icon "activity")) "Change feed" (str (icon "arrow-up-right")))
        (:a :class "page-link" :href "/assets/benchmarks.html"
         (str (icon "chart-no-axes-column-increasing")) "Benchmarks" (str (icon "chevron-right")))
        (:div :class "dataset"
@@ -80,7 +75,7 @@
 
 (defun editor (ds example source)
   (markup
-   (:form :id "editor" :hx-post "/query" :hx-target "#results" :hx-swap "outerHTML"
+   (:form :id "editor" :hx-post "/query" :hx-target "#results" :hx-swap "outerHTML settle:0ms"
           :hx-indicator "#editor" :hx-disabled-elt "#run" :method "post" :action "/query"
      (:input :type "hidden" :name "dataset" :value (dataset-id ds))
      (:div :class "bar"
@@ -113,7 +108,7 @@
      (:p "This is a read-only sandbox. Use synthetic data only. The console keeps a small in-memory translation cache shared by visitors.")
      (when (find-if #'population-p *datasets*)
        (htm (:h3 "Population · 1,000,000")
-            (:p "Select Weight distribution to group patients by event count. Edit 90.0 to 91.0, or append >= 2 to count patients with repeated matches. Population queries use one Observation code. The other datasets support individual rows and CSV export.")))
+            (:p "Select Weight distribution to group patients by event count. Edit 90.0 to 91.0, or append >= 2 to count patients with repeated matches. Population queries use one Observation code. The other datasets support individual rows.")))
      (:h3 "Try a query")
      (:p "Choosing an example loads its CQL and clears the previous results. Click Run query to execute it.")
      (:p "Change the code in Calcium test from " (:code "17861-6") " to "
@@ -127,7 +122,7 @@
      (:h3 "Choose a dataset")
      (:p "Synthea contains 1,000 synthetic patients. Five patients covers repeated and missing observations. Clinical cases includes diagnoses and 2026 measurements for 12 patients. A dash means the field is unavailable.")
      (:h3 "Read the results")
-     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. CSV includes every filtered row. Plan shows the access paths and remaining filters for the table. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
+     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. Plan shows the access paths and remaining filters for the table. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
 
 (defun result-value (value)
   (markup
@@ -201,7 +196,7 @@
                                          (list "Last page" "chevrons-right" last))
               do (htm (:button :type "button" :disabled (or (= page at) (< at 1) (> at last))
                                :aria-label label :title label :hx-post "/rows" :hx-include "#filters"
-                               :hx-target "#rows" :hx-swap "outerHTML" :name "page" :value at
+                               :hx-target "#rows" :hx-swap "outerHTML settle:0ms" :name "page" :value at
                                (str (icon pic)))))))))))
 
 (defun render-plan (result)
@@ -278,21 +273,19 @@
       (if (answer-matches result)
           (str (render-population result))
           (htm (:div :class "result-body"
-        (:form :id "filters" :method "post" :action "/export"
+        (:form :id "filters" :method "post" :action "/rows"
           (str (hidden-inputs result))
           (:label :class "search" (str (icon "search"))
            (:input :type "search" :aria-label "Search patients" :name "search"
                    :placeholder "Search by name or ID" :autocomplete "off" :maxlength "100"
                    :hx-post "/rows" :hx-trigger "input changed delay:250ms, search"
-                   :hx-include "#filters" :hx-target "#rows" :hx-swap "outerHTML"))
+                   :hx-include "#filters" :hx-target "#rows" :hx-swap "outerHTML settle:0ms"))
           (unless show-all
             (htm (:label :class "picker"
               (:select :name "scope" :aria-label "Patient filter" :hx-post "/rows"
-                       :hx-target "#rows" :hx-swap "outerHTML" :hx-include "#filters"
+                       :hx-target "#rows" :hx-swap "outerHTML settle:0ms" :hx-include "#filters"
                (:option :value "matches" "Matches only") (:option :value "all" "All patients"))
-              (str (icon "chevron-down")))))
-          (:button :class "export" :type "submit" :aria-label "Export CSV" :title "Export filtered rows as CSV"
-             (str (icon "download")) (:span "Export CSV")))
+              (str (icon "chevron-down"))))))
         (str (render-rows result rows 1)))))))))
 
 (defun render-error (reason)
@@ -300,7 +293,7 @@
            (:div :class "error" (str (icon "circle-alert"))
              (:div (:h3 "Query failed") (:p (esc reason)))))))
 
-(defun page-head (title &key live measure)
+(defun page-head (title &key live)
   (markup
     (:head
      (:meta :charset "utf-8")
@@ -311,7 +304,6 @@
      (:link :rel "stylesheet" :href "/assets/tokens.css")
      (:link :rel "stylesheet" :href "/assets/console.css")
      (when live (htm (:link :rel "stylesheet" :href "/assets/live.css")))
-     (when measure (htm (:link :rel "stylesheet" :href "/assets/measure.css")))
      (:script :src "/assets/htmx.min.js" :defer t "")
      (when live (htm (:script :src "/assets/live.js" :defer t "")))
      (:script :src "/assets/console.js" :defer t ""))))

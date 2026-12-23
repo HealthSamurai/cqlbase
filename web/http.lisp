@@ -14,14 +14,9 @@
        (let* ((filter (param "search"))
               (rows (visible-rows result (equal "all" (param "scope"))
                                   (subseq filter 0 (min 100 (length filter))))))
-         (if (equal path "/export")
-             (progn
-               (setf (ht:content-type*) "text/csv; charset=utf-8"
-                     (ht:header-out "Content-Disposition") "attachment; filename=cqlbase.csv")
-               (export-csv rows))
-             (render-rows result rows
-                          (if (cl-ppcre:scan "^[0-9]{1,4}$" (param "page"))
-                              (parse-integer (param "page")) 1))))))))
+         (render-rows result rows
+                      (if (cl-ppcre:scan "^[0-9]{1,4}$" (param "page"))
+                          (parse-integer (param "page")) 1)))))))
 
 (defun bad-query (message)
   (when (ht:header-in* "HX-Request")
@@ -36,16 +31,8 @@
   (handler-case
       (let ((path (ht:script-name*)) (method (ht:request-method*)))
         (cond
-          ((and (member method '(:get :head)) (equal path "/cms130"))
-           (measure-request method))
           ((and (member method '(:get :head)) (equal path "/live"))
            (live-request method))
-          ((and (member method '(:get :head)) (equal path "/") (ht:get-parameter "replay"))
-           (let ((step (ht:get-parameter "replay")))
-             (if (cl-ppcre:scan "\\A[0-4]\\z" step)
-                 (let ((generation (aref *replay* (parse-integer step))))
-                   (if (ht:header-in* "HX-Request") generation (render-replay-page generation)))
-                 (progn (setf (ht:return-code*) 404) "Unknown replay step"))))
           ((and (member method '(:get :head)) (equal path "/"))
            (let* ((example (find-example (ht:get-parameter "example")))
                   (dataset (find-dataset (or (ht:get-parameter "dataset")
@@ -54,7 +41,7 @@
              (render-page dataset (if (population-p dataset)
                                       (find-example (ht:get-parameter "example") *population-examples*)
                                       example))))
-          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/export" "/live" "/cms130") :test #'equal))
+          ((and (eq method :post) (member path '("/query" "/rows" "/patient" "/live") :test #'equal))
            (cond
              ((not (equal (first (uiop:split-string (or (ht:header-in* "Content-Type") "")
                                                      :separator ";"))
@@ -67,7 +54,6 @@
                    (not (member (ht:header-in* "Sec-Fetch-Site") '("same-origin" "none") :test #'equal)))
               (setf (ht:return-code*) 403) "Expected a same-origin request")
              ((equal path "/live") (live-request method))
-             ((equal path "/cms130") (measure-request method))
              (t (console-request path))))
           (t (setf (ht:return-code*) 404) "Not found")))
     (query-error (e) (bad-query (princ-to-string e)))

@@ -5,13 +5,12 @@
    "<!DOCTYPE html>"
    (:html :lang "en"
     (str (page-head "Live Playground" :live t))
-    (:body :class "feed live"
+    (:body :class "live"
      (:header
       (:a :class "brand" :href "/" (:img :alt "" :src "/assets/mark.svg") "CQLbase")
       (:span :class "slash" "/") (:span :class "page-name" "Live Playground")
       (:div :class "top-actions"
        (:span :class "synthetic" (str (icon "flask-conical")) "Synthetic data only")
-       (:a :href "/?replay=3" (str (icon "history")) "Replay demo")
        (:a :href "/" (str (icon "square-terminal")) "CQL console")))
      (:main :hx-target "#live-workspace" :hx-sync "this:drop" :hx-swap "outerHTML settle:0ms" :hx-history "false"
       (str fragment))
@@ -139,6 +138,63 @@
        (:div (:span "G0") (if (> n 1) (htm (:span "G" (esc (total (1- n)))))
                                (htm (:span :class "baseline-label" "Initial snapshot")))))))))
 
+(defun change-summary (step previous)
+  (let ((entered (count-if #'entered-p (generation-changes step)))
+        (left (count-if #'left-p (generation-changes step)))
+        (count (generation-count step)))
+    (cond ((= 0 entered left) "Cohort membership is unchanged.")
+          (t (format nil "~:[~*~;~D entered~]~:[~;, ~]~:[~*~;~D left~]. ~A"
+                     (plusp entered) entered (and (plusp entered) (plusp left)) (plusp left) left
+                     (if (= count (generation-count previous))
+                         (format nil "The total stays at ~D." count)
+                         (format nil "The total changes from ~D to ~D."
+                                 (generation-count previous) count)))))))
+
+(defun roster-value (value)
+  (if (eq value :absent)
+      (markup (:span :class "value absent" "absent"))
+      (result-value value)))
+
+(defun roster (step)
+  (let* ((changes (generation-changes step))
+         (removed (loop for change in changes
+                        when (eq :absent (getf change :after)) collect (getf change :patient)))
+         (ids (sort (append removed (loop for id being the hash-keys of (generation-rows step) collect id))
+                    #'string<)))
+    (markup
+     (:ul :class "members" :aria-label "Patient results"
+      (dolist (id ids)
+        (let ((change (find id changes :test #'equal :key (lambda (row) (getf row :patient)))))
+          (htm
+           (:li :class "member"
+            (:strong "Patient " (esc id))
+            (when change
+              (destructuring-bind (class label)
+                  (cond ((entered-p change) '("entered" "Entered"))
+                        ((left-p change) '("left" "Left"))
+                        ((eq :absent (getf change :after)) '("left" "Deleted"))
+                        (t '("added" "Added")))
+                (htm (:span :class (format nil "change ~A" class) (esc label)))))
+            (:span :class "values"
+             (when change
+               (htm (str (roster-value (getf change :before))) (str (icon "chevron-right"))))
+             (str (roster-value (gethash id (generation-rows step) :absent))))))))))))
+
+(defun version-view (title class json other)
+  (let ((compare (when other (live-json-lines other))))
+    (markup
+     (:div :class class (:h3 (esc title))
+      (:pre :tabindex 0 :aria-label (format nil "FHIR JSON, ~A" title)
+       (dolist (line (live-json-lines json))
+         (htm (:span :class (when (and other (not (member line compare :test #'equal))) "differs")
+               (cl-ppcre:register-groups-bind (indent key value) ("^( *)(\"[^\"]*\": )?(.*)$" line)
+                 (htm (str indent)
+                      (when key (htm (:b :class "type" (esc key))))
+                      (if (uiop:string-prefix-p "\"" value)
+                          (htm (:i :class "string" (esc value)))
+                          (htm (esc value)))))
+               (fmt "~%")))))))))
+
 (defun live-cohort (box)
   (let* ((history (sandbox-history box)) (step (first history))
          (count (generation-count step)) (population (hash-table-count (generation-rows step))))
@@ -163,7 +219,7 @@
                 (esc (change-summary step (second history)))))))))))
 
 (defun live-commit (step i)
-  (destructuring-bind (key old new) (first (generation-resources step))
+  (destructuring-bind (key old new) (generation-resource step)
     (markup
      (:details :class "resource live-change"
       (:summary
@@ -181,15 +237,15 @@
        (:span :class "feed-count" (esc (total (generation-count step))) " in cohort")
        (str (icon "chevron-down")))
       (:div :class "versions"
-       (when old (htm (str (version-view "Before" "before" old new #'live-json-lines))))
-       (when new (htm (str (version-view "After" "after" new old #'live-json-lines)))))))))
+       (when old (htm (str (version-view "Before" "before" old new))))
+       (when new (htm (str (version-view "After" "after" new old)))))))))
 
 (defun live-log (box)
   (let ((seed (car (last (sandbox-history box)))))
     (markup
      (:section :class "card live-log"
       (:div :class "card-head"
-       (:h2 (str (icon "activity")) "Change feed")
+       (:h2 (str (icon "activity")) "Changes")
        (:span (esc (format nil "~D of ~D commits" (live-number box) +live-writes+))))
       (loop for step in (sandbox-history box) for i downfrom (live-number box)
             while (plusp i) do (str (live-commit step i)))

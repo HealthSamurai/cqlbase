@@ -49,7 +49,7 @@ The two code queries returned A and D, then E. Counts for A through E were 2, 1,
 
 ## CMS130 on the live server
 
-After [preparing the pinned cases](../cms130/README.md) and [checking the native runner](../qi/README.md), reconnect to the isolated instance. Add the separate 201-resource bundle to the five-patient fixture. Each entry returned 201 Created. Only the 64 CMS130 subject IDs are evaluated, preserving their original IDs. Population mode over this mixed server would include unrelated patients.
+After [preparing the pinned cases](../cms130/README.md) and [running the embedded check](../cms130/README.md#run-the-embedded-engine), reconnect to the isolated instance. Add the separate 201-resource bundle to the five-patient fixture. Each entry returned 201 Created. Only the 64 CMS130 subject IDs are evaluated, preserving their original IDs. Population mode over this mixed server would include unrelated patients.
 
 ```bash
 cd "$example"
@@ -67,7 +67,7 @@ if not result["ok"]:
     raise SystemExit("Materialization failed")
 PY
 cd "$repo"
-python3 -B bench/aidbox/evaluate.py build/qi/aidbox.json
+python3 -B bench/aidbox/evaluate.py build/embedded/aidbox.json
 ```
 
 ### Stock example returned HTTP 500
@@ -86,12 +86,12 @@ sed 's|^CANONICAL_BASE = "https://health-samurai.io/fhir/Library"|CANONICAL_BASE
     app/sqlquery_transport.py > transport-cqlbase.py
 "${compose[@]}" -f adapted.yml up -d --no-deps sql-evaluate-app
 cd "$repo"
-python3 -B bench/aidbox/evaluate.py build/qi/aidbox.json
+python3 -B bench/aidbox/evaluate.py build/embedded/aidbox.json
 ```
 
 Each GET to `/Measure/$evaluate-measure` used `measure=cms130`, `reportType=subject`, `subject=Patient/<id>`, and January 1 through December 31, 2026 UTC. All 64 individual reports matched both SBCL and the expected reports. Totals were 57 initial population, 57 denominator, 20 exclusions and 8 numerator. The [plain PostgreSQL check](../cms130-sql/README.md) agreed independently. The adapted run is evidence for these cases only.
 
-The collector saves the individual reports, membership and differences under the ignored `results/aidbox-live/` directory. Append `--offline` to the collector command to repeat the comparison against those saved reports. When the CLI runs on a different host, copy its `build/qi/aidbox.json` back and pass that path to the collector.
+The collector saves the individual reports, membership and differences under the ignored `results/aidbox-live/` directory. Append `--offline` to the collector command to repeat the comparison against those saved reports. When the CLI runs on a different host, copy its `build/embedded/aidbox.json` back and pass that path to the collector.
 
 ## Stop the example
 

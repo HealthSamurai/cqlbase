@@ -116,7 +116,7 @@ Expected totals: initial population 57, denominator 57, denominator exclusion 20
 | Denominator exclusion | 58 | 23 | 30 | 15 | 15 |
 | Numerator | 39 | 14 | 6 | 5 | 1 |
 
-Use a full snapshot for the original resources, including birth dates and Encounters. The [earlier SBCL experiment](../qi/README.md) remains available to reproduce its historical measurements.
+Use a full snapshot for the original resources, including birth dates and Encounters.
 
 ### Compare CQLbase
 

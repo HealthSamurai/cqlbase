@@ -37,7 +37,8 @@ async function checkBenchmarks(page) {
   const currentSize = () => page.locator('#sizes [aria-pressed=true]').getAttribute('value');
   const selectSize = n => sizeButton(n).click();
   const chart = page.locator('#chart');
-  assert.ok(data.archive.prepared[100000].workers.rocks && data.archive.prepared[100000].workers.duckdb);
+  assert.ok(!('archive' in data));
+  assert.equal(await page.locator('a[download]').count(), 0);
   assert.equal(data.protocol.cpu, 3);
   assert.equal(data.protocol.memory_mib, 3584);
   const columns = ['cqlbase', 'blaze', 'aidbox', 'fhir4ds'];
@@ -125,15 +126,8 @@ async function checkBenchmarks(page) {
   await stat.selectOption('time');
   await selectSize('100000');
   await page.locator('#method').click();
-  await page.getByRole('link', {name:'FHIR search over HTTP'}).click();
-  await page.locator('#inspect[open]').waitFor();
-  await scenario.selectOption('frequent');
-  await page.reload();
-  await page.locator('#inspect[open]').waitFor();
-  assert.equal(await currentSize(), '100000');
-  assert.match(await page.locator('#caption').textContent(), /10 pages/);
-  assert.match(await chart.textContent(), /Blaze.+Aidbox/);
-  await close();
+  assert.doesNotMatch(await page.locator('#guide').textContent(), /Archive|FHIR search over HTTP|Blaze request breakdown/);
+  await page.keyboard.press('Escape');
   await page.setViewportSize({width:375,height:820});
   const scroll = page.locator('.scroll');
   const label = page.locator('#cohort [data-case=original] th');
@@ -145,10 +139,8 @@ async function checkBenchmarks(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await selectSize('1000');
   await page.locator('#method').click();
-  await page.getByRole('link', {name:'Blaze request breakdown'}).click();
-  await page.locator('#inspect[open]').waitFor();
-  assert.match(await chart.textContent(), /128.7 ms/);
-  await close();
+  assert.equal(await page.locator('#guide a').count(), 0);
+  await page.keyboard.press('Escape');
   await open('cohort', 'calcium_high');
   await page.reload();
   await page.locator('#report').waitFor();
@@ -160,9 +152,11 @@ async function checkBenchmarks(page) {
   await runExample(page);
   await page.locator('.badge').filter({hasText:/^14$/}).waitFor();
   assert.match(await page.locator('#source').inputValue(), /@2025-01-01/);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByLabel('Export CSV').click()]);
-  const csv = await fs.readFile(await download.path(), 'utf8');
-  const ids = csv.trim().split('\r\n').slice(1).map(row => row.split(',')[0].replace(/^Patient\//, ''));
+  const ids = await page.locator('tbody .patient').evaluateAll(buttons => buttons.map(b => b.value));
+  await page.getByLabel('Next page').click();
+  await page.locator('footer').filter({hasText:'Page 2 of 2'}).waitFor();
+  ids.push(...await page.locator('tbody .patient').evaluateAll(buttons => buttons.map(b => b.value)));
+  assert.equal(ids.length, 14);
   const digest = createHash('sha256').update(ids.sort().join('\n') + '\n').digest('hex');
   assert.equal(digest, data.cohorts[1000].queries.calcium_high.ids_sha256);
   console.log('Benchmark samples, mobile, shared scenario links and sandbox cohort digest passed.');
@@ -233,100 +227,10 @@ async function checkPopulation(page) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({width:1360,height:900});
   const form = {dataset:'million',source:original};
-  for (const path of ['/rows','/patient','/export']) {
+  for (const path of ['/rows','/patient']) {
     assert.match(await (await page.request.post(path, {form})).text(), /Only population counts/);
   }
   console.log('Million-patient counts, histogram, changed threshold, plan, empty cohort and mobile passed.');
-}
-
-async function checkFeed(page, errors) {
-  page.on('pageerror', err => errors.push(err.message));
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  page.setDefaultTimeout(18000);
-  const play = page.locator('#play'), restart = page.getByRole('button', {name:'Restart'});
-  const selected = n => page.locator('#event-' + n + '[aria-current=step]').waitFor();
-  const json = async css => JSON.parse(await page.locator(css + ' pre').first().textContent());
-  const changes = () => page.locator('.member:has(.change)').evaluateAll(rows => rows.map(row =>
-    [row.querySelector('strong').textContent, row.querySelector('.change').textContent,
-     ...Array.from(row.querySelectorAll('.value'), v => v.textContent)].join(' ')));
-
-  // The correction changes two members while the size stays the same.
-  await selected(3);
-  assert.equal(new URL(page.url()).search, '?replay=3');
-  assert.deepEqual(await changes(), ['Patient B Entered false true', 'Patient C Left true false']);
-  assert.match(await page.locator('#event-summary').textContent(), /2 patients in cohort.*1 entered, 1 left\. The total stays at 2\./);
-  const before = await json('.before'), after = await json('.after');
-  assert.equal(before.subject.reference, 'Patient/C');
-  assert.deepEqual(after, {...before, status:'corrected', subject:{reference:'Patient/B'}});
-  assert.equal(await page.locator('.before .differs').count(), 2);
-  assert.equal(await page.locator('.after .differs').count(), 2);
-  assert.deepEqual(await page.locator('.chart-value').allTextContents(), ['1','1','2','2','1']);
-
-  // Every event can be selected directly and has a shareable address.
-  for (const [n, patients, members, rows, versions] of [
-    [0, '1 patient in', 3, [], 4], [1, '1 patient in', 4, ['Patient D Added absent false'], 1],
-    [2, '2 patients in', 4, ['Patient C Entered false true'], 1],
-    [4, '1 patient in', 4, ['Patient A Left true absent'], 2]]) {
-    await page.locator('#event-' + n).click();
-    await selected(n);
-    await page.waitForURL('**/?replay=' + n);
-    assert.ok((await page.locator('#event-summary').textContent()).startsWith(patients));
-    assert.equal(await page.locator('.member').count(), members);
-    assert.deepEqual(await changes(), rows);
-    assert.equal(await page.locator('.versions pre').count(), versions);
-  }
-  await page.reload();
-  await selected(4);
-  await page.locator('.resource summary').first().click();
-  assert.equal(await page.locator('.resource[open]').count(), 1);
-
-  // Arrow keys stop at both ends. A fast sequence settles on the last choice.
-  await page.locator('#event-4').focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
-  await selected(2);
-  await page.waitForFunction(() => document.activeElement.id === 'event-2');
-  await page.waitForFunction(() => document.querySelector('#announce').textContent.includes('New test for C'));
-
-  // Play, pause, resume and reach the end. Restart plays from the beginning.
-  await play.click();
-  await selected(3);
-  assert.equal(await play.textContent(), 'Pause');
-  await play.click();
-  assert.equal(await play.textContent(), 'Play');
-  await page.waitForTimeout(2500);
-  await selected(3);
-  await play.click();
-  await selected(4);
-  await page.locator('#play').filter({hasText:'Play'}).waitFor();
-  await restart.click();
-  await selected(0);
-  await selected(1);
-  await page.locator('#event-3').click();
-  await selected(3);
-  assert.equal(await play.textContent(), 'Play');
-
-  // A failed request stops playback and leaves the page usable.
-  const known = errors.length;
-  await page.route('**/?replay=4', route => route.abort());
-  await play.click();
-  await page.locator('#toast').filter({hasText:'Request failed'}).waitFor();
-  assert.equal(await play.textContent(), 'Play');
-  await selected(3);
-  await page.unroute('**/?replay=4');
-  errors.length = known;
-
-  for (const width of [390, 320]) {
-    await page.setViewportSize({width, height:844});
-    for (const n of [0, 1, 2, 3, 4]) {
-      await page.locator('#event-' + n).click();
-      await selected(n);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), width + ' ' + n);
-    }
-    assert.ok(await play.isVisible() && await restart.isVisible());
-  }
-  console.log('Change feed membership, FHIR versions, selection, keyboard, playback, failure and mobile passed.');
 }
 
 async function main() {
@@ -348,9 +252,10 @@ async function main() {
     await expectText('.badge', /^129$/);
     assert.equal(await page.locator('tbody tr').count(), 12);
     await source.fill('// Unsaved edit');
-    const [feed] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', {name:'Change feed'}).click()]);
-    await checkFeed(feed, errors);
-    await feed.close();
+    assert.equal(await page.locator('#sidebar a[href*="replay"], #sidebar a[href="/cms130"], #results [action="/export"]').count(), 0);
+    const [live] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', {name:'Live Playground'}).click()]);
+    await live.locator('#live-workspace').waitFor();
+    await live.close();
     assert.equal(await source.inputValue(), '// Unsaved edit');
     await control('Reset example').click();
     await control('Next page').click();
@@ -361,9 +266,7 @@ async function main() {
     await expectText('footer', 'Page 1 of 11');
     await control('Search patients').fill('001f311e');
     await expectText('footer', /1–1 of 1/);
-    const [download] = await Promise.all([page.waitForEvent('download'), control('Export CSV').click()]);
-    const csv = await fs.readFile(await download.path(), 'utf8');
-    assert.match(csv, /^patient,result\r\nPatient\/001f311e-[\da-f-]+,true\r\n$/);
+    assert.match(await page.locator('.patient').getAttribute('value'), /^001f311e-[\da-f-]+$/);
     await page.locator('.patient').first().click();
     await expectText('#person[open]', 'Patient/001f311e');
     await page.keyboard.press('Escape');
@@ -417,7 +320,7 @@ async function main() {
     await page.goto('/');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await control('Toggle sidebar').click();
-    assert.ok(await page.getByRole('link', {name:'Change feed'}).isVisible());
+    assert.ok(await page.getByRole('link', {name:'Live Playground'}).isVisible());
     await page.getByText('Missing calcium test', {exact:true}).click();
     await page.waitForURL(/example=missing/, {waitUntil:'load'});
     await runExample(page);
@@ -430,18 +333,16 @@ async function main() {
     await checkBenchmarks(page);
     await checkPopulation(page);
     assert.deepEqual(errors, []);
-    console.log('HTMX, CQL, ELM, filtering, CSV, individual values, clinical examples and mobile passed.');
+    console.log('HTMX, CQL, ELM, filtering, individual values, clinical examples and mobile passed.');
 
     const api = page.request;
     for (const path of ['/general.md','/discussions/','/build/demo/fixture.db','/web/query.lisp','/assets/query.lisp']) {
       assert.equal((await api.get(path)).status(), 404, path);
     }
-    for (const step of ['5', '-1', '', '3x']) {
-      assert.equal((await api.get('/?replay=' + step)).status(), 404, 'replay ' + step);
+    assert.equal((await api.get('/cms130')).status(), 404);
+    for (const path of ['/cms130', '/export']) {
+      assert.equal((await api.post(path, {form:{}})).status(), 404, path);
     }
-    assert.equal((await api.post('/?replay=3', {form:{}})).status(), 404);
-    assert.match(await (await api.get('/?replay=1')).text(), /^<!DOCTYPE html>/);
-    assert.doesNotMatch(await (await api.get('/?replay=1', {headers:{'HX-Request':'true'}})).text(), /<html/);
     const form = {dataset:'fixture',source:await example('calcium')};
     assert.equal((await api.post('/query',{data:form})).status(),415);
     assert.equal((await api.post('/query',{form,headers:{'Sec-Fetch-Site':'cross-site'}})).status(),403);

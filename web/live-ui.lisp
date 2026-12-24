@@ -4,14 +4,9 @@
   (markup
    "<!DOCTYPE html>"
    (:html :lang "en"
-    (str (page-head "Live Playground" :live t))
+    (str (page-head "Live Change" :live t))
     (:body :class "live"
-     (:header
-      (:a :class "brand" :href "/" (:img :alt "" :src "/assets/mark.svg") "CQLbase")
-      (:span :class "slash" "/") (:span :class "page-name" "Live Playground")
-      (:div :class "top-actions"
-       (:span :class "synthetic" (str (icon "flask-conical")) "Synthetic data only")
-       (:a :href "/" (str (icon "square-terminal")) "CQL console")))
+     (:aside :id "sidebar" (str (navigation "live")))
      (:main :hx-target "#live-workspace" :hx-sync "this:drop" :hx-swap "outerHTML settle:0ms" :hx-history "false"
       (str fragment))
      (:div :id "toast" :role "status" :hidden t "")))))
@@ -22,7 +17,7 @@
    (markup
     (:section :class "card loading" :id "start-live"
      :hx-post "/live" :hx-vals "{\"action\":\"start\"}" :hx-trigger "load" :hx-target "this"
-     (:h1 "Live Playground")
+     (:h1 "Live Change")
      (:p "Opening a private database for your browser…")
      (:noscript "Enable JavaScript to start the interactive editor.")))))
 
@@ -36,7 +31,7 @@
 (defun live-heading (session)
   (markup
    (:div :class "feed-heading"
-    (:div (:h1 "Live Playground")
+    (:div (:h1 "Live Change")
      (:p "Edit synthetic FHIR resources in a private database. Sessions expire after 20 minutes of inactivity."))
     (:form :method "post" :action "/live" :hx-post "/live"
      :hx-confirm "Reset your database? All edits and commit history in this session will be removed."

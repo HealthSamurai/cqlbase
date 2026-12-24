@@ -21,10 +21,6 @@ button, select { background: none; border: 0; padding: 0; font-weight: 500; }
 :is(button, a, select):hover { color: var(--blue); }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-header { display: flex; padding: 0 28px; height: 60px; background: white; border-bottom: 1px solid var(--line); align-items: center; gap: 14px; font-weight: 500; }
-.brand { font-size: 19px; font-weight: 650; letter-spacing: -.7px; }
-.slash { font-weight: 350; font-size: 18px; color: var(--hs-border-primary); }
-.return { margin-left: auto; font-size: 13px; color: var(--muted); }
 main { width: min(1160px, 100% - 64px); margin: 26px auto 44px; }
 .heading, .matrix-head, .query-head, .controls, .try, .filter, .actions, dialog form {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -141,11 +137,11 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
 #details h3 { font-weight: 570; font-size: 14px; margin: 16px 0 5px; }
 #details h3:first-child { margin-top: 0; }
 #details code { display: block; font: 11px/1.5 var(--mono); overflow-wrap: anywhere; color: var(--muted); margin: 4px 0 8px; }
-@media (max-width: 1120px) {
+@media (max-width: 1336px) {
   thead th:first-child, tbody tr:not(.band) th { position: sticky; left: 0; box-shadow: 1px 0 #e9edf3; }
   tbody tr:not(.band) th { min-width: 128px; max-width: 162px; white-space: normal; }
 }
-@media (max-width: 960px) {
+@media (max-width: 1176px) {
   main { width: calc(100% - 32px); }
   .grid { grid-template-columns: 1fr; }
   .query { border-left: none; border-top: 1px solid var(--line); }
@@ -159,10 +155,6 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   .actions > :is(a, button) { padding: 0 8px; gap: 5px; }
   .actions svg { display: none; }
   main { margin: 20px auto 36px; width: calc(100% - 24px); }
-  header { gap: 9px; padding: 0 14px; height: 53px; font-size: 12px; }
-  .brand { font-size: 16px; gap: 5px; }
-  .brand img { width: 22px; }
-  .return { font-size: 12px; gap: 4px; }
   .heading, .filter { flex-wrap: wrap; gap: 10px; }
   h1 { font-size: 24px; line-height: 30px; }
   .heading p { font-size: 12px; }
@@ -221,7 +213,6 @@ dialog form { padding: 18px 22px; border-bottom: 1px solid var(--line); position
   tbody button { font-size: 12px; white-space: normal; }
 }
 @media (max-width: 400px) {
-  .return svg { display: none; }
   #summary { max-width: 140px; text-align: right; }
   .controls { flex-wrap: wrap; }
   .chart-row { grid-template-columns: 78px minmax(0, 1fr) 76px; }

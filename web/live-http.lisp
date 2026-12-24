@@ -38,7 +38,7 @@
                                                   :template (ht:get-parameter "new"))))
              (if (ht:header-in* "HX-Request") fragment (live-page fragment))))
           ((not (equal (param "csrf") (live-session-csrf session)))
-           (live-failure 403 "Reload Live Playground to refresh your session."))
+           (live-failure 403 "Reload Live Change to refresh your session."))
           ((not (equal (param "revision") (sandbox-revision (sync-sandbox box))))
            (live-failure 409 "Another tab changed the database. Copy your edits and reload."))
           ((equal action "reset")

@@ -10,10 +10,12 @@ modules = Path("node_modules")
 public = Path("public")
 public.mkdir(exist_ok=True)
 for path in ("console.css", "console.js", "tokens.css", "mark.svg", "live.css", "live.js",
-             "benchmarks.html", "benchmarks.css", "benchmarks.js", "clickhouse.css"):
+             "navigation.css", "navigation.js", "benchmarks.css", "benchmarks.js", "clickhouse.css"):
     shutil.copyfile(path, public / path)
 (public / "benchmarks.json").write_text(json.dumps(bundle(), separators=(",", ":")) + "\n")
-(public / "clickhouse.html").write_text(comparison())
+navigation = Path("navigation.html").read_text().replace('data-page="benchmarks"', 'aria-current="page"')
+for name, html in [("benchmarks.html", Path("benchmarks.html").read_text()), ("clickhouse.html", comparison())]:
+    (public / name).write_text(html.replace("<!-- navigation -->", navigation))
 shutil.copyfile(modules / "htmx.org/dist/htmx.min.js", public / "htmx.min.js")
 libraries = ["htmx.org", "lucide-static"]
 for name in ["inter", "jetbrains-mono"]:

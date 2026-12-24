@@ -16,27 +16,16 @@
    (:input :type "hidden" :name "dataset" :value (dataset-id (answer-dataset result)))
    (:textarea :hidden t :name "source" (esc (answer-source result)))))
 
-(defun sidebar (ds selection)
+(defparameter *navigation* (uiop:read-file-string "web/navigation.html"))
+
+(defun navigation (page)
+  (cl-ppcre:regex-replace (format nil "data-page=\"~A\"" page) *navigation* "aria-current=\"page\""))
+
+(defun sidebar (ds)
   (let ((counts (dataset-counts ds)))
     (markup
      (:aside :id "sidebar"
-       (:div :class "section-title" "Query examples")
-       (:nav :aria-label "Query examples"
-        (loop for (key title pic file clinical) in (if (population-p ds) *population-examples* *examples*)
-              for target = (if clinical (find-dataset "clinical") ds)
-              do (htm
-                  (:a :href (query-link target key) :data-example key :data-file file
-                      :aria-current (when (equal key selection) "page")
-                      :title (when clinical "Use the 12-patient clinical dataset")
-                    (str (icon pic)) (esc title)
-                    (:template (esc (program-source (cdr (assoc key *templates* :test #'equal)))))))))
-       (when (and (not (population-p ds)) (find-if #'population-p *datasets*))
-         (htm (:a :class "page-link" :href "/?dataset=million"
-                (str (icon "layers-3")) "1M patient queries" (str (icon "chevron-right")))))
-       (:a :class "page-link" :href "/live" :target "_blank" :rel "noopener" :title "Open in a new tab"
-        (str (icon "database")) "Live Playground" (str (icon "arrow-up-right")))
-       (:a :class "page-link" :href "/assets/benchmarks.html"
-        (str (icon "chart-no-axes-column-increasing")) "Benchmarks" (str (icon "chevron-right")))
+       (str (navigation "query"))
        (:div :class "dataset"
          (:div :class "section-title" "Dataset")
          (:div :class "metric" (str (icon "users")) "Patients"
@@ -46,19 +35,12 @@
          (:div :class "metric" (str (icon "clipboard-list")) "Conditions"
                (:strong (if (zerop (engine::totals-conditions counts))
                             (htm (:span :title "Conditions not imported" "—"))
-                            (esc (total (engine::totals-conditions counts)))))))
-       (:div :class "sidebar-foot"
-        (:span :class "dot") "CQLbase online"
-        (:a :class "engine" :href "/assets/licenses.txt" :target "_blank" :rel "noopener" "Licenses"))))))
+                            (esc (total (engine::totals-conditions counts)))))))))))
 
 (defun topbar (ds selection)
   (markup
    (:header
-    (:button :id "toggle" :title "Toggle sidebar" :aria-label "Toggle sidebar"
-             :aria-controls "sidebar" (str (icon "panel-left")))
-    (:a :class "brand" :href "/" (:img :alt "" :src "/assets/mark.svg") "CQLbase")
-    (:span :class "slash" "/")
-    (:h1 "CQL Console")
+    (:h1 "Query")
     (:div :class "top-actions"
       (:span :class "synthetic" (str (icon "flask-conical")) "Synthetic data")
       (:form :id "dataset-picker" :action "/" :method "get"
@@ -73,12 +55,27 @@
       (:button :id "guide-button" :title "Query guide" :aria-label "Query guide"
                (str (icon "book-open")) (:span "Guide"))))))
 
+(defun example-picker (ds selection)
+  (markup
+   (:details :id "examples"
+     (:summary "Examples" (str (icon "chevron-down")))
+     (:div
+       (loop for (key title pic file clinical) in (if (population-p ds) *population-examples* *examples*)
+             for target = (if clinical (find-dataset "clinical") ds)
+             do (htm
+                 (:a :href (query-link target key) :data-example key :data-file file
+                     :aria-current (when (equal key selection) "true")
+                   (str (icon pic)) (esc title)
+                   (when (and clinical (not (eq target ds))) (htm (:small "Clinical cases")))
+                   (:template (esc (program-source (cdr (assoc key *templates* :test #'equal))))))))))))
+
 (defun editor (ds example source)
   (markup
    (:form :id "editor" :hx-post "/query" :hx-target "#results" :hx-swap "outerHTML settle:0ms"
           :hx-indicator "#editor" :hx-disabled-elt "#run" :method "post" :action "/query"
      (:input :type "hidden" :name "dataset" :value (dataset-id ds))
      (:div :class "bar"
+      (str (example-picker ds (first example)))
       (:div :class "filename" (str (icon "file-code-2")) (esc (fourth example)) ".cql")
       (:div :class "actions"
        (:button :type "button" :id "copy" :title "Copy CQL" :aria-label "Copy CQL"
@@ -122,7 +119,8 @@
      (:h3 "Choose a dataset")
      (:p "Synthea contains 1,000 synthetic patients. Five patients covers repeated and missing observations. Clinical cases includes diagnoses and 2026 measurements for 12 patients. A dash means the field is unavailable.")
      (:h3 "Read the results")
-     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. Plan shows the access paths and remaining filters for the table. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")))))
+     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. Plan shows the access paths and remaining filters for the table. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")
+     (:p (:a :href "/assets/licenses.txt" "Licenses"))))))
 
 (defun result-value (value)
   (markup
@@ -303,6 +301,7 @@
      (:link :rel "icon" :href "/assets/mark.svg")
      (:link :rel "stylesheet" :href "/assets/tokens.css")
      (:link :rel "stylesheet" :href "/assets/console.css")
+     (:link :rel "stylesheet" :href "/assets/navigation.css")
      (when live (htm (:link :rel "stylesheet" :href "/assets/live.css")))
      (:script :src "/assets/htmx.min.js" :defer t "")
      (when live (htm (:script :src "/assets/live.js" :defer t "")))
@@ -314,11 +313,11 @@
     (markup
      "<!DOCTYPE html>"
      (:html :lang "en"
-      (str (page-head "CQL Console"))
+      (str (page-head "Query"))
       (:body
+       (str (sidebar ds))
        (str (topbar ds key))
        (:div :class "workspace"
-         (str (sidebar ds key))
          (:main (str (editor ds example source))
                 (:section :id "results" :class "ready"
                   (:div (str (icon "square-terminal"))

@@ -1,6 +1,6 @@
 (in-package #:playground)
 
-;; Temporary private workspaces for Live Playground visitors. USERS counts the
+;; Temporary private workspaces for Live Change visitors. USERS counts the
 ;; requests running in a session or waiting for its lock. Only a session without
 ;; users can be removed, so its directory stays valid for the whole callback.
 ;;

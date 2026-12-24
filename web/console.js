@@ -31,7 +31,8 @@ for (const name of ['responseError', 'sendError', 'timeout'])
     document.addEventListener('htmx:' + name, () => toast('Request failed. Please try again.'));
 
 function startExamples() {
-  const links = [...document.querySelectorAll('#sidebar nav a[data-example]')];
+  const menu = $('examples');
+  const links = [...menu.querySelectorAll('a[data-example]')];
   const example = $('dataset-picker').elements.example;
   const initial = example.value;
   const empty = $('results').cloneNode(true);
@@ -40,17 +41,26 @@ function startExamples() {
     // Drop the previous response even if its query is still running.
     htmx.trigger($('editor'), 'htmx:abort');
     $('results').replaceWith(empty.cloneNode(true));
-    document.querySelector('#sidebar [aria-current]')?.removeAttribute('aria-current');
-    link.setAttribute('aria-current', 'page');
+    document.querySelector('#examples [aria-current]')?.removeAttribute('aria-current');
+    link.setAttribute('aria-current', 'true');
     example.value = link.dataset.example;
     source.defaultValue = source.value = link.querySelector('template').content.textContent;
     source.setSelectionRange(0, 0);
     source.scrollTo(0, 0);
     document.querySelector('.filename').lastChild.textContent = link.dataset.file + '.cql';
-    if (matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
+    menu.open = false;
     paint();
   }
 
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
+  });
   for (const link of links) link.addEventListener('click', event => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (new URL(link.href).searchParams.get('dataset') !== $('editor').elements.dataset.value) return;
@@ -82,14 +92,9 @@ function startEditor() {
   });
   $('editor').onreset = () => requestAnimationFrame(paint);
   $('dataset-picker').onchange = e => e.currentTarget.requestSubmit();
-  $('toggle').onclick = () => document.body.classList.toggle('toggled');
   $('guide-button').onclick = () => $('guide').showModal();
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.type === 'search') e.preventDefault();
-    if (e.key === 'Escape' && matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
-  });
-  document.querySelector('main').addEventListener('click', () => {
-    if (matchMedia('(max-width: 760px)').matches) document.body.classList.remove('toggled');
   });
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(source.value); toast('CQL copied'); }
@@ -102,7 +107,19 @@ function startEditor() {
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector('kbd').textContent = 'Ctrl ↵';
   paint();
   source.parentNode.classList.add("enhanced");
-  window.addEventListener('DOMContentLoaded', openBenchmark);
+  window.addEventListener('DOMContentLoaded', async () => {
+    const resume = location.hash === '#resume';
+    if (resume) history.replaceState(null, '', location.pathname + location.search);
+    await openBenchmark();
+    if (!resume || source.value !== source.defaultValue) return;
+    try {
+      const draft = sessionStorage.getItem('cqlbase.draft');
+      if (draft !== null && sessionStorage.getItem('cqlbase.search') === location.search) {
+        source.value = draft;
+        paint();
+      }
+    } catch { /* The example is still available without storage. */ }
+  });
 }
 
 // Only load a named, published query. The sandbox has its own 1,000-patient snapshot.
@@ -120,7 +137,7 @@ async function openBenchmark() {
     source.defaultValue = source.value = query.cql.replace(/^library \w+ /, 'library Playground ')
       .replace('define InInitialPopulation:', 'define Result:').trim();
     document.querySelector('.filename').lastChild.textContent = 'Benchmark.cql';
-    document.querySelector('#sidebar [aria-current]')?.removeAttribute('aria-current');
+    document.querySelector('#examples [aria-current]')?.removeAttribute('aria-current');
     paint();
   } catch {
     toast('Could not load the benchmark query.');

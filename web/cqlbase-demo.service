@@ -1,5 +1,5 @@
 [Unit]
-Description=CQLbase synthetic query console and Live Playground
+Description=CQLbase synthetic query console and Live Change
 After=network.target
 
 [Service]

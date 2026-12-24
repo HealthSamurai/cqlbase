@@ -9,7 +9,7 @@ parser.add_argument("output", type=Path, help="a new directory")
 dest = parser.parse_args().output.resolve()
 root = Path(__file__).resolve().parents[1]
 dest.mkdir(parents=True, exist_ok=False)
-patterns = ["src/*.lisp", "web/*.lisp", "web/examples/*.cql",
+patterns = ["src/*.lisp", "web/*.lisp", "web/navigation.html", "web/examples/*.cql",
             "web/public/*", "build/demo/*.json", "build/demo/*.db"]
 for pattern in patterns:
     paths = sorted(root.glob(pattern))
@@ -23,4 +23,4 @@ for pattern in patterns:
         shutil.copyfile(src, target)
         target.chmod(0o644)
 
-print(f"Staged the console and Live Playground in {dest}")
+print(f"Staged the console and Live Change in {dest}")

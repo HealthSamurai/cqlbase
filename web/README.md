@@ -1,8 +1,10 @@
 # CQLbase playground
 
-The [local console](http://127.0.0.1:8080/) runs on Linux. Follow the [build instructions](#build) below. Use synthetic data only. There is no login or connection to a clinical service. Live Playground gives each browser session its own temporary database for writes.
+The [local console](http://127.0.0.1:8080/) runs on Linux. Follow the [build instructions](#build) below. Use synthetic data only. There is no login or connection to a clinical service. Live Change gives each browser session its own temporary database for writes.
 
 ## Try it
+
+Use **Query**, **Benchmarks** and **Live Change** to switch sections in the same tab. On narrow screens the navigation moves to the top. In **Query**, open **Examples** above the editor to pick a query. When you switch sections, the browser keeps your query and dataset in this tab’s session storage. Select **Query** to resume editing. A direct link still opens the shared example.
 
 Opening the console, choosing an example or following a benchmark link loads CQL into the editor. Choose **Run query** or press Ctrl/⌘ + Enter in the editor to execute it. Switching examples clears previous results and replaces unsaved edits. Examples on the same dataset switch locally. Examples that need diagnoses open the Clinical cases dataset.
 
@@ -28,9 +30,9 @@ The CQL counts qualifying measurements per patient. The console groups those cou
 
 Population mode accepts one Observation read using `exists`, `Count` or `Count(…) >= N` with a positive integer threshold. It returns aggregates only. Choose a smaller dataset for individual results. The live console uses a separate CPU allocation from the recorded benchmark and returns a different result shape. Use [Benchmarks](http://127.0.0.1:8080/assets/benchmarks.html?size=1000000) to compare complete lists of patient IDs across products.
 
-## Live Playground
+## Live Change
 
-Open [Live Playground](http://127.0.0.1:8080/live) from the sidebar. Use only synthetic JSON. Each browser session starts with three patients, A, B and C. A and C have a calcium test. The saved CQL predicate is [the calcium example](examples/calcium.cql). The editor changes the data underlying that predicate.
+Open [Live Change](http://127.0.0.1:8080/live) from the sidebar. Use only synthetic JSON. Each browser session starts with three patients, A, B and C. A and C have a calcium test. The saved CQL predicate is [the calcium example](examples/calcium.cql). The editor changes the data underlying that predicate.
 
 1. In `Observation/test`, replace `Patient/C` with `Patient/B`. Clicking the blue **Patient/B** shortcut prepares this edit. Choose **Save changes** or press Ctrl/⌘ + Enter to commit it.
 2. B enters and C leaves. The line remains level at two patients. Expand G1 under **Changes** to see the stored JSON before and after the correction.
@@ -51,7 +53,7 @@ The [benchmark page](../bench/dashboard/README.md) serves checked static data. E
 
 SBCL serves HTML through Hunchentoot and CL-WHO. HTMX requests the result, filtered rows and patient detail. The small browser script handles editing, highlighting, keyboard shortcuts, copy and dialogs. Health Samurai's Aidbox UI supplies the [design tokens](tokens.css). Inter, JetBrains Mono and Lucide are served locally. No React runtime or frontend build framework is used.
 
-Live Playground subscribes to the calcium cohort in the session database. After a write it reads the [committed changes](../docs/usage.md#subscribe-to-cql-changes) from the last saved cursor and updates the patient list and history.
+Live Change subscribes to the calcium cohort in the session database. After a write it reads the [committed changes](../docs/usage.md#subscribe-to-cql-changes) from the last saved cursor and updates the patient list and history.
 
 The native Common Lisp compiler prepares the examples on startup. It also compiles edits in memory and keeps the last 24 custom translations in a shared cache. Keep private information out of queries, including comments. Each dataset has a pinned read-only handle. Opening patient details uses a direct indexed query. Patient names, birth dates and genders come from a verified companion file. The details are in [DATA.md](DATA.md).
 
@@ -76,7 +78,7 @@ CQLBASE_ASSETS="$PWD/web/public" caddy run --config web/Caddyfile
 
 For the full set of examples, supply the [verified Synthea directory](../bench/synthea/README.md) as the final argument to `./web/prepare build/demo /path/to/synthea-1000/input`. Use a fresh output directory when changing datasets.
 
-To enable **Population**, create the [one-million-patient input](../bench/dashboard/README.md#reproduce-a-population-run) and import the same two verified NDJSON files with `./cqlbase import build/demo/million.db /path/to/wide-1000000/input` before running `./web/stage`. The console opens this optional compact snapshot read-only, checks its patient count, and needs no names file. Without it, the population link and its browser checks are omitted.
+To enable **Population**, create the [one-million-patient input](../bench/dashboard/README.md#reproduce-a-population-run) and import the same two verified NDJSON files with `./cqlbase import build/demo/million.db /path/to/wide-1000000/input` before running `./web/stage`. The console opens this optional compact snapshot read-only, checks its patient count, and needs no names file. Without it, the Population dataset option and its browser checks are omitted.
 
 The runtime needs no JDK, JAR files or Maven classpath. The first SBCL start compiles system libraries. Port 8791 serves the HTML handlers. Caddy serves the assets and proxies application requests.
 

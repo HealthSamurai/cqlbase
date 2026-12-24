@@ -6,6 +6,22 @@ const {createHash} = require('node:crypto');
 const base = new URL(process.env.CQLBASE_URL || 'http://127.0.0.1:8080');
 const example = name => fs.readFile('examples/' + name + '.cql', 'utf8');
 
+async function chooseExample(page, name) {
+  await page.locator('#examples summary').click();
+  await page.locator('#examples').getByRole('link', {name}).click();
+  await page.locator('#examples[open]').waitFor({state:'hidden'});
+}
+
+async function checkNavigation(page, active) {
+  const links = page.locator('#sidebar nav a');
+  await links.first().waitFor();
+  assert.deepEqual(await links.allTextContents(), ['Query', 'Benchmarks', 'Live Change']);
+  assert.equal(await page.locator('#sidebar nav a[aria-current=page]').innerText(), active);
+  assert.equal(await page.locator('a[target="_blank"]').count(), 0);
+  assert.equal(page.context().pages().length, 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+
 async function runExample(page) {
   await page.locator('.code.enhanced #source').waitFor();
   await page.locator('#results.ready').waitFor();
@@ -17,6 +33,7 @@ async function runExample(page) {
 async function checkBenchmarks(page) {
   await page.goto('/assets/benchmarks.html?size=1000000&mode=cohort&case=weight_high');
   await page.getByRole('link', {name:'Compare with ClickHouse SQL'}).click();
+  await checkNavigation(page, 'Benchmarks');
   const control = JSON.parse(await fs.readFile('../bench/dashboard/weight/results.json', 'utf8'));
   assert.equal(await page.getByLabel('Measured CQL').textContent(), (await example('weight')).trim());
   assert.match(await page.getByLabel('Measured SQL').textContent(), /SELECT DISTINCT patient_id[\s\S]*amount >= 90\.0/);
@@ -148,7 +165,7 @@ async function checkBenchmarks(page) {
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByRole('link', {name:'Try in console'}).click();
-  await page.locator('.filename').filter({hasText:'Benchmark.cql'}).waitFor();
+  await page.locator('.filename').filter({hasText:'Benchmark.cql'}).waitFor({state:'attached'});
   await runExample(page);
   await page.locator('.badge').filter({hasText:/^14$/}).waitFor();
   assert.match(await page.locator('#source').inputValue(), /@2025-01-01/);
@@ -166,17 +183,18 @@ async function checkPopulation(page) {
   await page.setViewportSize({width:1360,height:900});
   await page.goto('/');
   if (!await page.locator('#dataset-picker option[value="million"]').count()) return;
-  await page.getByRole('link', {name:'1M patient queries'}).click();
+  await page.getByLabel('Dataset', {exact:true}).selectOption('million');
+  await page.waitForURL(/dataset=million/);
   await runExample(page);
   await page.locator('.figure strong').filter({hasText:/^620,260$/}).waitFor();
   assert.match(await page.locator('.dataset').innerText(), /8,910,746/);
   const requests = [];
   const track = request => requests.push(request.url());
   page.on('request', track);
-  await page.getByRole('link', {name:'Weight distribution'}).click();
+  await chooseExample(page, 'Weight distribution');
   await page.locator('#results.ready').waitFor();
   assert.equal(await page.locator('.figure').count(), 0);
-  await page.getByRole('link', {name:'Rare code'}).click();
+  await chooseExample(page, 'Rare code');
   await page.goBack();
   assert.equal(await page.locator('#source').inputValue(), (await example('distribution')).trim());
   assert.equal(await page.locator('.filename').innerText(), 'Distribution.cql');
@@ -253,11 +271,22 @@ async function main() {
     assert.equal(await page.locator('tbody tr').count(), 12);
     await source.fill('// Unsaved edit');
     assert.equal(await page.locator('#sidebar a[href*="replay"], #sidebar a[href="/cms130"], #results [action="/export"]').count(), 0);
-    const [live] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', {name:'Live Playground'}).click()]);
-    await live.locator('#live-workspace').waitFor();
-    await live.close();
+    await checkNavigation(page, 'Query');
+    await page.getByRole('link', {name:'Benchmarks'}).click();
+    await page.locator('#report').waitFor();
+    await checkNavigation(page, 'Benchmarks');
+    await page.getByRole('link', {name:'Live Change'}).click();
+    await page.locator('#live-workspace').waitFor();
+    await checkNavigation(page, 'Live Change');
+    await page.getByRole('link', {name:'Query', exact:true}).click();
+    await checkNavigation(page, 'Query');
+    await expectText('#pending', 'Edited');
     assert.equal(await source.inputValue(), '// Unsaved edit');
+    assert.equal(await page.locator('#results.ready').count(), 1);
     await control('Reset example').click();
+    await page.locator('#pending:empty').waitFor({state:'attached'});
+    await runExample(page);
+    await expectText('.badge', /^129$/);
     await control('Next page').click();
     await expectText('footer', 'Page 2 of 11');
     await control('Last page').click();
@@ -304,11 +333,11 @@ async function main() {
     await control('Patient filter').selectOption('all');
     await expectText('.unknown', 'null');
     assert.equal(await page.locator('.unknown').count(), 3);
-    await page.getByText('Observation count', {exact:true}).click();
+    await chooseExample(page, 'Observation count');
     await runExample(page);
     await expectText('.number', /^0$/);
     assert.deepEqual(await page.locator('.number').allTextContents(), ['2','1','0','1','1']);
-    await page.getByText('Diabetes care gap', {exact:true}).click();
+    await chooseExample(page, 'Diabetes care gap');
     await page.waitForURL(/example=gap/, {waitUntil:'load'});
     await runExample(page);
     await expectText('.badge', /^4$/);
@@ -319,16 +348,27 @@ async function main() {
     await page.setViewportSize({width:390,height:844});
     await page.goto('/');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await control('Toggle sidebar').click();
-    assert.ok(await page.getByRole('link', {name:'Live Playground'}).isVisible());
-    await page.getByText('Missing calcium test', {exact:true}).click();
+    await checkNavigation(page, 'Query');
+    await page.locator('#examples summary').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#examples[open]').count(), 0);
+    await chooseExample(page, 'Missing calcium test');
     await page.waitForURL(/example=missing/, {waitUntil:'load'});
     await runExample(page);
     await expectText('.badge', /^871$/);
-    assert.equal(await page.locator('aside').isVisible(), false);
+    assert.ok(await page.locator('#sidebar nav').isVisible());
     await page.locator('label[for=plan-view]').click();
     await expectText('#plan', 'All patient values');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('link', {name:'Live Change'}).click();
+    await page.locator('#live-workspace').waitFor();
+    await checkNavigation(page, 'Live Change');
+    await page.getByRole('link', {name:'Benchmarks'}).click();
+    await page.locator('#report').waitFor();
+    await checkNavigation(page, 'Benchmarks');
+    await page.getByRole('link', {name:'Query',exact:true}).click();
+    await page.locator('#results.ready').waitFor();
+    assert.equal(await source.inputValue(), (await example('missing')).trim());
     await page.setViewportSize({width:1360,height:900});
     await checkBenchmarks(page);
     await checkPopulation(page);

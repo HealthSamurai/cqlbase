@@ -41,6 +41,15 @@
            (live-failure 403 "Reload Live Change to refresh your session."))
           ((not (equal (param "revision") (sandbox-revision (sync-sandbox box))))
            (live-failure 409 "Another tab changed the database. Copy your edits and reload."))
+          ((equal action "watch")
+           (let ((expression (param "expression")) (key (param "key")) (template (param "new")))
+             (handler-case
+                 (progn
+                   (watch-expression session expression)
+                   (live-workspace session :key key :template template :draft (param "json" nil)))
+               (query-error (e)
+                 (live-workspace session :key key :template template :draft (param "json" nil)
+                                         :expression expression :query-error (princ-to-string e))))))
           ((equal action "reset")
            (reset-sandbox session)
            (live-workspace session))

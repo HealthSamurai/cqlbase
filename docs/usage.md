@@ -257,7 +257,7 @@ The catalog includes copies of the bound helper libraries and ValueSets. Recover
 
 ### Subscribe to CQL changes
 
-The embedded API supports pull-based subscriptions to persistent views. In [Live Change](../web/README.md#live-change), move an Observation from C to B. The cohort size stays at two and the change log shows both membership changes. For a live subscription, continue the `views.store` example after removing D’s test.
+The embedded API supports pull-based subscriptions to persistent views. In [Live Change](../web/README.md#live-change), keep the default calcium query and move an Observation from C to B. The cohort size stays at two and the change log shows both membership changes. For a live subscription, continue the `views.store` example after removing D’s test.
 
 ```lisp
 (cqlbase:with-live-database (live "views.store" :durable t)

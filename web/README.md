@@ -32,12 +32,16 @@ Population mode accepts one Observation read using `exists`, `Count` or `Count(�
 
 ## Live Change
 
-Open [Live Change](http://127.0.0.1:8080/live) from the sidebar. Use only synthetic JSON. Each browser session starts with three patients, A, B and C. A and C have a calcium test. The saved CQL predicate is [the calcium example](examples/calcium.cql). The editor changes the data underlying that predicate.
+Open [Live Change](http://127.0.0.1:8080/live) to watch a cohort in a private, writable sandbox. Its data is separate from the read-only snapshots in **Query**. Each session starts with three synthetic patients. A and C have a calcium test and B has a diabetes diagnosis. The default rule is the [calcium example](examples/calcium.cql).
+
+Select **Edit query** and choose an example or type a Boolean CQL expression such as `Count([Observation]) >= 2`. The editor supplies the FHIR R4 library, Patient context, LOINC and ICD-10-CM (`ICD`). **Apply query** shows the current matches. Changing the rule keeps saved FHIR resources and starts a fresh chart and change log at G0. A rejected rule leaves the previous subscription running. Unsaved JSON stays in the editor and does not affect the results.
+
+Try this with the default rule and synthetic data only.
 
 1. In `Observation/test`, replace `Patient/C` with `Patient/B`. Clicking the blue **Patient/B** shortcut prepares this edit. Choose **Save changes** or press Ctrl/⌘ + Enter to commit it.
 2. B enters and C leaves. The line remains level at two patients. Expand G1 under **Changes** to see the stored JSON before and after the correction.
 3. Choose **New resource**. Use the template menu to create a Patient, Observation or Condition. Give it a unique id. To bring C back into the cohort, create a calcium Observation referencing `Patient/C`. Saving a Condition records a commit and leaves this calcium predicate unchanged.
-4. Select a saved resource and choose **Delete**. To delete a patient, first move or delete the resources referencing it. Keep at least one patient. **Reset** replaces the database and clears this session’s history after confirmation.
+4. Select a saved resource and choose **Delete**. To delete a patient, first move or delete the resources referencing it. Keep at least one patient. **Reset** restores the initial query and data and clears this session’s history after confirmation.
 
 The editor accepts one JSON object. Keep the type and id fixed on an update. Observations require a valid status and a code object. Observation and Condition subjects must reference an existing relative `Patient/id`. The app checks these fields and the storage format. It does not validate full FHIR profiles.
 
@@ -53,7 +57,7 @@ The [benchmark page](../bench/dashboard/README.md) serves checked static data. E
 
 SBCL serves HTML through Hunchentoot and CL-WHO. HTMX requests the result, filtered rows and patient detail. The small browser script handles editing, highlighting, keyboard shortcuts, copy and dialogs. Health Samurai's Aidbox UI supplies the [design tokens](tokens.css). Inter, JetBrains Mono and Lucide are served locally. No React runtime or frontend build framework is used.
 
-Live Change subscribes to the calcium cohort in the session database. After a write it reads the [committed changes](../docs/usage.md#subscribe-to-cql-changes) from the last saved cursor and updates the patient list and history.
+Live Change subscribes to the selected CQL cohort. Changing the rule builds a new view from the session’s current resources and switches to it after the initial subscription succeeds. After a write it reads the [committed changes](../docs/usage.md#subscribe-to-cql-changes) from the last saved cursor and updates the patient list and history.
 
 The native Common Lisp compiler prepares the examples on startup. It also compiles edits in memory and keeps the last 24 custom translations in a shared cache. Keep private information out of queries, including comments. Each dataset has a pinned read-only handle. Opening patient details uses a direct indexed query. Patient names, birth dates and genders come from a verified companion file. The details are in [DATA.md](DATA.md).
 
@@ -117,7 +121,7 @@ npm test --prefix web
 node web/live-test.cjs
 ```
 
-On Linux run `web/test-live-sessions` and `web/test-live-data` from the repository root as an ordinary user. These checks cover expiry, concurrent requests, capacity, rollback, cursor recovery, exact decimal text and reset. The browser test creates two isolated synthetic sessions and exercises writes, request forgery protections, stale tabs, mobile layouts and the version history.
+After building the web assets on Linux, run `web/test-live-sessions` and `web/test-live-data` from the repository root as an ordinary user. These checks cover expiry, concurrent requests, capacity, rollback, cursor recovery, exact decimal text and reset. The browser test creates two isolated synthetic sessions and exercises writes, request forgery protections, stale tabs, mobile layouts and the version history.
 
 The console checks cover the real query and translation path, plan, ELM, individual results, filters, pagination, invalid queries, unavailable diagnosis data, a mobile viewport and public route boundaries. The test expects the unmodified synthetic datasets. It sends no real clinical information.
 

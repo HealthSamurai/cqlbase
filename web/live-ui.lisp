@@ -32,9 +32,9 @@
   (markup
    (:div :class "feed-heading"
     (:div (:h1 "Live Change")
-     (:p "Edit synthetic FHIR resources in a private database. Sessions expire after 20 minutes of inactivity."))
+     (:p "Set a CQL rule, then edit synthetic FHIR data to see who enters or leaves the cohort."))
     (:form :method "post" :action "/live" :hx-post "/live"
-     :hx-confirm "Reset your database? All edits and commit history in this session will be removed."
+     :hx-confirm "Reset the query, resources and history to the initial example?"
      (str (live-fields session "reset"))
      (:button :class "outline" :type "submit" (str (icon "rotate-ccw")) "Reset")))))
 
@@ -44,8 +44,7 @@
          (ref (or (and (record-text "Patient/B" records) "Patient/B")
                   (find-if (lambda (k) (uiop:string-prefix-p "Patient/" k)) (mapcar #'car records)))))
     (cond ((equal type "Patient") (demo-patient id))
-          ((equal type "Condition")
-           (format nil "{\"resourceType\":\"Condition\",\"id\":\"~A\",\"subject\":{\"reference\":\"~A\"},\"code\":{\"coding\":[{\"system\":\"http://hl7.org/fhir/sid/icd-10-cm\",\"code\":\"E11.9\"}]}}" id ref))
+          ((equal type "Condition") (demo-condition id ref))
           (t (demo-observation id (subseq ref 8))))))
 
 (defun resource-picker (records key template)
@@ -66,14 +65,15 @@
 (defun live-editor (session key template draft message)
   (let* ((box (live-session-data session))
          (records (sandbox-records box))
-         (text (or draft (live-json (if template (live-template template records) (record-text key records)))))
-         (intro (and (zerop (live-number box)) (not template) (equal key "Observation/test"))))
+         (text (live-json (if template (live-template template records) (record-text key records))))
+         (intro (and (zerop (session-writes box)) (not template) (equal key "Observation/test"))))
     (markup
      (:section :class "card edit-card" :aria-label "FHIR editor"
       (str (resource-picker records key template))
       (:form :id "live-form" :method "post" :action "/live" :hx-post "/live" :hx-disabled-elt "#save-resource"
        (str (live-fields session (if template "create" "update") (unless template key)))
        (when template (htm (:input :type "hidden" :name "new" :value template)))
+       (when (and draft (not (equal text draft))) (htm (:template :id "json-draft" (esc draft))))
        (:div :class "code"
         (:pre :class "gutter" :id "json-lines" :aria-hidden "true" "")
         (:pre :id "json-paint" :aria-hidden "true" "")
@@ -150,6 +150,13 @@
       (markup (:span :class "value absent" "absent"))
       (result-value value)))
 
+(defun change-label (change)
+  (cond ((entered-p change) "entered")
+        ((left-p change) "left")
+        ((eq (getf change :after) :absent) "deleted")
+        ((eq (getf change :before) :absent) "added")
+        (t "changed")))
+
 (defun roster (step)
   (let* ((changes (generation-changes step))
          (removed (loop for change in changes
@@ -164,12 +171,8 @@
            (:li :class "member"
             (:strong "Patient " (esc id))
             (when change
-              (destructuring-bind (class label)
-                  (cond ((entered-p change) '("entered" "Entered"))
-                        ((left-p change) '("left" "Left"))
-                        ((eq :absent (getf change :after)) '("left" "Deleted"))
-                        (t '("added" "Added")))
-                (htm (:span :class (format nil "change ~A" class) (esc label)))))
+              (let ((label (change-label change)))
+                (htm (:span :class (format nil "change ~A" label) (esc (string-capitalize label))))))
             (:span :class "values"
              (when change
                (htm (str (roster-value (getf change :before))) (str (icon "chevron-right"))))
@@ -190,17 +193,44 @@
                           (htm (esc value)))))
                (fmt "~%")))))))))
 
+(defun watch-dialog (session key template expression message)
+  (let ((box (live-session-data session)))
+    (markup
+     (:dialog :id "watch-dialog" :aria-labelledby "watch-title"
+      (:form :method "dialog"
+       (:h2 :id "watch-title" "Edit live query")
+       (:button :aria-label "Close" (str (icon "x"))))
+      (:form :id "watch-form" :method "post" :action "/live" :hx-post "/live"
+             :hx-include "#resource-json" :hx-disabled-elt "#apply-query"
+       (str (live-fields session "watch" key))
+       (when template (htm (:input :type "hidden" :name "new" :value template)))
+       (:label :class "picker"
+        (:select :id "watch-examples" :aria-label "Query examples"
+         (:option :value "" "Examples")
+         (loop for (name text) in *live-examples*
+               do (htm (:option :value (escape-string text) (esc name)))))
+        (str (icon "chevron-down")))
+       (:label :for "expression" "CQL expression")
+       (:textarea :id "expression" :name "expression" :rows "5" :maxlength "4096"
+                  :spellcheck "false" :autocapitalize "off" :autocomplete "off"
+                  :aria-invalid (when message "true")
+                  (esc (or expression (sandbox-expression box))))
+       (when message (htm (:p :id "watch-error" :role "alert" (esc message))))
+       (:p "Return true or false for each patient. LOINC and ICD are available.")
+       (:p "A new query keeps saved resources and starts a fresh chart and change log.")
+       (:button :id "apply-query" :class "primary" :type "submit" "Apply query"))))))
+
 (defun live-cohort (box)
   (let* ((history (sandbox-history box)) (step (first history))
          (count (generation-count step)) (population (hash-table-count (generation-rows step))))
     (markup
-     (:section :class "card cohort-card" :aria-label "Calcium cohort"
+     (:section :class "card cohort-card" :aria-label "Live cohort"
       (:div :class "card-head"
-       (:h2 "Calcium test")
-       (:span :class "live-status" (:span :class "dot" "") "Live"))
-      (:div :class "live-expression" :aria-label "Saved CQL expression"
-       (:span :class "keyword" "exists") " [" (:span :class "type" "Observation")
-       ": Code " (:span :class "string" "'17861-6'") " from LOINC]")
+       (:h2 "CQL query")
+       (:span :class "live-status" "Live")
+       (:button :id "edit-query" :class "outline" :type "button" :aria-haspopup "dialog"
+                (str (icon "pencil-line")) "Edit query"))
+      (:pre :class "live-expression" :aria-label "Active CQL expression" (esc (sandbox-expression box)))
       (:div :class "cohort-metrics"
        (:div (:span "In cohort")
         (:div :class "big-count" (:strong (esc (total count))) " / " (esc (total population)))
@@ -223,11 +253,9 @@
        (:span :class "pills"
         (if (generation-changes step)
             (dolist (change (generation-changes step))
-              (let ((in (entered-p change)) (out-p (left-p change)))
-                (htm (:span :class (cond (in "change entered") (out-p "change left") (t "change"))
-                      (esc (getf change :patient)) " "
-                      (esc (cond (in "entered") (out-p "left")
-                                 ((eq (getf change :after) :absent) "deleted") (t "added")))))))
+              (let ((label (change-label change)))
+                (htm (:span :class (format nil "change ~A" label)
+                      (esc (getf change :patient)) " " (esc label)))))
             (htm "No membership change")))
        (:span :class "feed-count" (esc (total (generation-count step))) " in cohort")
        (str (icon "chevron-down")))
@@ -241,7 +269,7 @@
      (:section :class "card live-log"
       (:div :class "card-head"
        (:h2 (str (icon "activity")) "Changes")
-       (:span (esc (format nil "~D of ~D commits" (live-number box) +live-writes+))))
+       (:span (esc (format nil "~D of ~D commits this session" (session-writes box) +live-writes+))))
       (loop for step in (sandbox-history box) for i downfrom (live-number box)
             while (plusp i) do (str (live-commit step i)))
       (:div :class "seed"
@@ -249,7 +277,7 @@
        (:span (esc (generation-description seed)))
        (:span :class "feed-count" (esc (total (generation-count seed))) " in cohort"))))))
 
-(defun live-workspace (session &key key template draft message)
+(defun live-workspace (session &key key template draft message expression query-error)
   (let* ((box (live-session-data session))
          (records (sandbox-records box))
          (key (cond ((record-text key records) key)
@@ -261,6 +289,7 @@
            :data-count (total (generation-count (first (sandbox-history box))))
       (str (live-heading session))
       (:div :class "live-grid"
-       (str (live-editor session key template draft message))
-       (str (live-cohort box)))
-      (str (live-log box))))))
+       (str (live-cohort box))
+       (str (live-editor session key template draft message)))
+      (str (live-log box))
+      (str (watch-dialog session key template expression query-error))))))

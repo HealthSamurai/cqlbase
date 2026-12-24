@@ -2,6 +2,23 @@
 function startJsonEditor() {
   const box = document.getElementById('resource-json');
   if (!box || box.parentNode.classList.contains('enhanced')) return;
+  const draft = document.getElementById('json-draft');
+  if (draft) box.value = draft.content.textContent;
+  const dialog = document.getElementById('watch-dialog');
+  const expression = document.getElementById('expression');
+  document.getElementById('edit-query').onclick = () => {
+    expression.value = document.querySelector('.live-expression').textContent;
+    document.getElementById('watch-error')?.remove();
+    expression.removeAttribute('aria-invalid');
+    dialog.showModal();
+    expression.focus();
+  };
+  document.getElementById('watch-examples').onchange = event => {
+    if (event.target.value) expression.value = event.target.value;
+    event.target.value = '';
+    expression.focus();
+  };
+  if (document.getElementById('watch-error')) dialog.showModal();
   const mirror = document.getElementById('json-paint');
   const gutter = document.getElementById('json-lines');
   const syncScroll = () => {

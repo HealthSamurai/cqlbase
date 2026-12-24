@@ -1,6 +1,6 @@
 # CQLbase benchmarks
 
-Open **Benchmarks** in the [local playground](../../web/README.md#build). **Patients** chooses one of five exports. **Compare** changes the metric for all 16 rows. Select a row to inspect the query, versions and timings. **Try in console** opens the expression in the 1,000-patient sandbox. Click **Run query** to execute it.
+Open the [benchmark site](https://healthsamurai.github.io/cqlbase/). **Patients** chooses one of five exports. **Compare** changes the metric for all 16 rows. Select a row to inspect the query, versions and timings. **Copy CQL** copies the expression for use on your own database.
 
 ## One million synthetic patients
 
@@ -55,7 +55,7 @@ The initial Aidbox run at 1M spent over seven minutes on one DISTINCT query. A C
 
 The first 1M Blaze population run stopped when the kernel killed the JVM at the group memory limit. The benchmark reader then failed while reading the exited process’s RSS. We reran the group from the start on the same loaded store. The runner releases each checked ID list before requesting the next one. If the JVM exits, the runner records the failed case, starts a new server on the same store and continues. It reports an out-of-memory failure only when the cgroup kill counter increases. The failed case has no ranked timings.
 
-For the 90 kg query, see the [separate comparison with handwritten ClickHouse SQL](weight/README.md). It tests the ID list and the playground chart independently.
+For the 90 kg query, see the [separate comparison with handwritten ClickHouse SQL](weight/README.md). It tests the ID list and the console histogram independently.
 
 ## Earlier prepared population comparison
 
@@ -186,4 +186,4 @@ python3 -B bench/dashboard/aidbox.py "$n" --pids "$JAVA_PID" "$POSTMASTER_PID" \
   --point "$d/input" --measure "$dest/aidbox-point.json"
 ```
 
-Only copy the verified aggregate `*-cohort.json` and `*-point.json` files to `coverage/$n/`. Use an existing verified FHIR4DS population result from `results/$n.json` when repeating it is unnecessary. From `web/`, run `npm run build` and the [browser smoke test](../../web/README.md). Missing exports, mismatched input hashes, wrong ID digests, inconsistent individual answers, invalid samples and mixed product versions stop the build.
+Only copy the verified aggregate `*-cohort.json` and `*-point.json` files to `coverage/$n/`. Use an existing verified FHIR4DS population result from `results/$n.json` when repeating it is unnecessary. From `web/`, run `npm run build`, `npm run site` and the [browser smoke test](../../web/README.md). Missing exports, mismatched input hashes, wrong ID digests, inconsistent individual answers, invalid samples and mixed product versions stop the build.

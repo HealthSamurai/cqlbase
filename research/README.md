@@ -1,6 +1,6 @@
 # Earlier experiments
 
-See the [four-product benchmark](../bench/dashboard/README.md) for the comparison shown in the playground. These reports preserve earlier experiments with [RocksDB](rocks/README.md) and [direct DuckDB SQL](duckdb/README.md), including the exact revisions used.
+See the [four-product benchmark](../bench/dashboard/README.md) for the comparison shown on the benchmark site. These reports preserve earlier experiments with [RocksDB](rocks/README.md) and [direct DuckDB SQL](duckdb/README.md), including the exact revisions used.
 
 For a mixed point-read check on a synthetic version 2 or 3 snapshot, run `sbcl --script bench/resident/point.lisp archive.db`. It permutes patients and compares 13 prepared expressions against their population results. This checks access paths that share an evaluator. The per-read CPU times are indicative only.
 

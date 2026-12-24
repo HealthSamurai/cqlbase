@@ -1,8 +1,9 @@
 {
-  "name": "cqlbase-playground-assets",
+  "name": "cqlbase-console",
   "private": true,
   "scripts": {
     "build": "python3 assets.py",
+    "site": "python3 site.py",
     "test": "node smoke.cjs"
   },
   "dependencies": {

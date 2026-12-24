@@ -1,20 +1,15 @@
-"""Stage only static assets for Caddy. Run after npm ci in web/."""
+"""Prepare files to embed in the executable. Run after npm ci in web/."""
 import hashlib
-import json
 from pathlib import Path
 import shutil
 
-from benchmarks import bundle
-from comparison import comparison
 
 modules = Path("node_modules")
 public = Path("public")
 public.mkdir(exist_ok=True)
-assets = ("console.css", "console.js", "tokens.css", "mark.svg", "live.css", "live.js",
-          "navigation.css", "navigation.js", "benchmarks.css", "benchmarks.js", "clickhouse.css")
+assets = ("console.css", "console.js", "tokens.css", "mark.svg", "live.css", "live.js", "navigation.css")
 for path in assets:
     shutil.copyfile(path, public / path)
-(public / "benchmarks.json").write_text(json.dumps(bundle(), separators=(",", ":")) + "\n")
 shutil.copyfile(modules / "htmx.org/dist/htmx.min.js", public / "htmx.min.js")
 libraries = ["htmx.org", "lucide-static"]
 for name in ["inter", "jetbrains-mono"]:
@@ -43,10 +38,5 @@ with (public / "icons.svg").open("w") as out:
         out.write(f'<symbol id="{icon}" viewBox="0 0 24 24">{body}</symbol>\n')
     out.write("</svg>\n")
 
-# Query and static benchmark pages share a cache key for this build.
-version = hashlib.sha256(b"".join((public / path).read_bytes() for path in (*assets, "icons.svg"))).hexdigest()[:16]
+version = hashlib.sha256(b"".join((public / path).read_bytes() for path in (*assets, "icons.svg", "htmx.min.js", "inter.woff2", "jetbrains-mono.woff2"))).hexdigest()[:16]
 (public / "version.txt").write_text(version)
-navigation = Path("navigation.html").read_text().replace('data-page="benchmarks"', 'aria-current="page"')
-for name, html in [("benchmarks.html", Path("benchmarks.html").read_text()), ("clickhouse.html", comparison())]:
-    page = html.replace("icons.svg#", "icons.svg?v=BUILD#").replace("<!-- navigation -->", navigation)
-    (public / name).write_text(page.replace("?v=BUILD", "?v=" + version))

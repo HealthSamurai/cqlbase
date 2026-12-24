@@ -55,10 +55,11 @@ out="$PWD/build/servers-$size"
 mkdir -p "$out"
 export BENCH_DB="$out/study.db"
 "${compose[@]}" build cqlbase
+./scripts/build
 docker run --rm --cpuset-cpus="$BENCH_CPUS" --memory=4g --memory-swap=4g \
-  -v "$PWD/src:/work/src:ro" -v "$PWD/scripts:/work/scripts:ro" \
+  -v "$PWD/build/engine:/work/engine:ro" \
   -v "$d:/work/input:ro" -v "$out:/work/build" \
-  cqlbase-search:local bash -ec './scripts/build && build/engine import build/study.db input'
+  cqlbase-search:local ./engine import build/study.db input
 "${compose[@]}" up -d aidbox blaze cqlbase
 ```
 

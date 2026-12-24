@@ -2,9 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+if [[ ! -d web/node_modules ]]; then
+    npm ci --prefix web --ignore-scripts --no-audit --no-fund
+fi
+(cd web && python3 assets.py)
 # Save the JSON encoder's first-call dispatch work in the CLI image.
 sbcl --noinform --no-sysinit --no-userinit --non-interactive \
-    --load src/load.lisp \
+    --load src/load.lisp --load web/start.lisp \
     --eval '(with-output-to-string (*standard-output*)
               (dolist (sample (list t nil :null 0 #("A") (make-hash-table)))
                 (cqlbase::write-result sample)))' \

@@ -283,7 +283,6 @@ function start(data) {
         getSelection().addRange(range);
       }
     };
-    $('open').href = '/?dataset=synthea&bench=' + size + '&case=' + scenario;
     $('test-method').onclick = () => showDetails(report, query);
     const rows = products.map(key => ({key, version: runs[key].version, samples: series(data, mode, size, scenario, key, metric)}));
     const measured = rows.filter(r => r.samples.length);

@@ -22,17 +22,17 @@ button, select { background: none; border: 0; padding: 0; font-weight: 500; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 main { width: min(1160px, 100% - 64px); margin: 26px auto 44px; }
-.heading, .matrix-head, .query-head, .controls, .try, .filter, .actions, dialog form {
+.heading, .matrix-head, .query-head, .controls, .filter, .actions, dialog form {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
 }
 h1 { font-size: 28px; line-height: 36px; letter-spacing: -.9px; font-weight: 640; }
 h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.35px; }
-p, .filter, .try, #summary { color: var(--muted); font-size: 13px; }
+p, .filter, #summary { color: var(--muted); font-size: 13px; }
 .heading p { margin-top: 5px; }
 .actions { gap: 10px; flex-wrap: wrap; justify-content: flex-start; }
 .actions a[href^="clickhouse.html"] { color: var(--blue); }
 #sql-study { margin: 16px 0 0 18px; font-size: 13px; color: var(--blue); }
-.actions > *, .picker, .try a { background: white; border: 1px solid #d6dde7; border-radius: 7px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 520; }
+.actions > *, .picker { background: white; border: 1px solid #d6dde7; border-radius: 7px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 520; }
 .actions > *:hover, .picker:hover { border-color: var(--color-neutral-400); }
 #status { margin-top: 24px; }
 .filter { justify-content: flex-start; flex-wrap: wrap; margin: 22px 0 14px; gap: 12px 26px; }
@@ -94,10 +94,6 @@ select { height: 100%; padding: 0 32px 0 12px; appearance: none; min-width: 0; w
 pre { flex: 1; height: 162px; min-height: 145px; max-height: 203px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; font: 12px/1.65 var(--mono); border: 1px solid #e8ebf0; border-radius: 7px; background: #f8fafc; }
 pre b { color: #864899; font-weight: 500; }
 pre span { color: #236449; }
-.try { margin-top: 16px; font-size: 12px; gap: 6px; flex-wrap: wrap; }
-.try a { background: var(--color-blue-500); color: white; border-color: transparent; }
-.try a:hover { background: var(--blue); }
-.try svg { width: 13px; fill: currentColor; }
 .matrix { overflow: hidden; }
 .matrix-head { padding: 13px 20px; }
 #summary { color: var(--muted); font-size: 12px; }

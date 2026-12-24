@@ -46,3 +46,6 @@ body { --sidebar: 216px; padding-left: var(--sidebar); }
   #sidebar nav a { font-size: 12px; padding: 0 5px; }
   .brand { padding: 0 3px; }
 }
+@media (max-width: 440px) {
+  #sidebar nav a[download] { display: none; }
+}

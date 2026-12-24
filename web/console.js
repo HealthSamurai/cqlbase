@@ -27,14 +27,13 @@ function toast(text) {
   setTimeout(() => { $('toast').hidden = true; }, 2500);
 }
 for (const name of ['responseError', 'sendError', 'timeout'])
-  if (name !== 'responseError' || !document.body.classList.contains('live'))
+  if ($('toast'))
     document.addEventListener('htmx:' + name, () => toast('Request failed. Please try again.'));
 
 function startExamples() {
   const menu = $('examples');
   const links = [...menu.querySelectorAll('a[data-example]')];
-  const example = $('dataset-picker').elements.example;
-  const initial = example.value;
+  const initial = links[0].dataset.example;
   const empty = $('results').cloneNode(true);
 
   function select(link) {
@@ -43,11 +42,10 @@ function startExamples() {
     $('results').replaceWith(empty.cloneNode(true));
     document.querySelector('#examples [aria-current]')?.removeAttribute('aria-current');
     link.setAttribute('aria-current', 'true');
-    example.value = link.dataset.example;
+    $('definition').value = 'Result';
     source.defaultValue = source.value = link.querySelector('template').content.textContent;
     source.setSelectionRange(0, 0);
     source.scrollTo(0, 0);
-    document.querySelector('.filename').lastChild.textContent = link.dataset.file + '.cql';
     menu.open = false;
     paint();
   }
@@ -63,7 +61,6 @@ function startExamples() {
   });
   for (const link of links) link.addEventListener('click', event => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (new URL(link.href).searchParams.get('dataset') !== $('editor').elements.dataset.value) return;
     event.preventDefault();
     if (location.href !== link.href) history.pushState(null, '', link.href);
     select(link);
@@ -71,7 +68,7 @@ function startExamples() {
   window.addEventListener('popstate', () => {
     const params = new URLSearchParams(location.search);
     const link = links.find(item => item.dataset.example === (params.get('example') || initial));
-    if (!link || params.has('bench')) return location.reload();
+    if (!link) return location.reload();
     select(link);
   });
 }
@@ -90,9 +87,6 @@ function startEditor() {
       if (!$('run').disabled) $('editor').requestSubmit();
     }
   });
-  $('editor').onreset = () => requestAnimationFrame(paint);
-  $('dataset-picker').onchange = e => e.currentTarget.requestSubmit();
-  $('guide-button').onclick = () => $('guide').showModal();
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.type === 'search') e.preventDefault();
   });
@@ -107,41 +101,12 @@ function startEditor() {
   if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector('kbd').textContent = 'Ctrl ↵';
   paint();
   source.parentNode.classList.add("enhanced");
-  window.addEventListener('DOMContentLoaded', async () => {
-    const resume = location.hash === '#resume';
-    if (resume) history.replaceState(null, '', location.pathname + location.search);
-    await openBenchmark();
-    if (!resume || source.value !== source.defaultValue) return;
-    try {
-      const draft = sessionStorage.getItem('cqlbase.draft');
-      if (draft !== null && sessionStorage.getItem('cqlbase.search') === location.search) {
-        source.value = draft;
-        paint();
-      }
-    } catch { /* The example is still available without storage. */ }
+  $('save')?.addEventListener('click', () => {
+    if (!$('editor').reportValidity()) return;
+    $('save-error').textContent = '';
+    $('save-dialog').showModal();
   });
 }
 
-// Only load a named, published query. The sandbox has its own 1,000-patient snapshot.
-async function openBenchmark() {
-  const params = new URLSearchParams(location.search);
-  if (!params.has('bench') || !params.has('case')) return;
-  const original = source.value, url = location.href;
-  try {
-    const data = await (await fetch('/assets/benchmarks.json')).json();
-    const query = data.cohorts[params.get('bench')]?.queries?.[params.get('case')];
-    if (typeof query?.cql !== 'string' || $('editor').elements.dataset.value !== 'synthea') {
-      return toast('This benchmark is unavailable in this sandbox.');
-    }
-    if (location.href !== url || source.value !== original) return;
-    source.defaultValue = source.value = query.cql.replace(/^library \w+ /, 'library Playground ')
-      .replace('define InInitialPopulation:', 'define Result:').trim();
-    document.querySelector('.filename').lastChild.textContent = 'Benchmark.cql';
-    document.querySelector('#examples [aria-current]')?.removeAttribute('aria-current');
-    paint();
-  } catch {
-    toast('Could not load the benchmark query.');
-  }
-}
-
+$('guide-button').onclick = () => $('guide').showModal();
 if (source) startEditor();

@@ -1,21 +1,16 @@
-(in-package #:playground)
+(in-package #:cqlbase-console)
 
 (defmacro markup (&body body)
   `(with-html-output-to-string (out nil :indent nil) ,@body))
 
 (defun total (n) (format nil "~:D" n))
-(defun query-link (ds key)
-  (format nil "/?dataset=~A&amp;example=~A" (dataset-id ds) key))
 
 (defun hidden-inputs (result)
   (markup
-   (:input :type "hidden" :name "dataset" :value (dataset-id (answer-dataset result)))
+   (:input :type "hidden" :name "definition" :value (escape-string (answer-definition result)))
    (:textarea :hidden t :name "source" (esc (answer-source result)))))
 
 (defparameter *asset-version* (uiop:read-file-string "web/public/version.txt"))
-(defparameter *navigation*
-  (cl-ppcre:regex-replace-all "v=BUILD" (uiop:read-file-string "web/navigation.html")
-                             (concatenate 'string "v=" *asset-version*)))
 
 (defun asset (name)
   (format nil "/assets/~A?v=~A" name *asset-version*))
@@ -24,70 +19,69 @@
   (markup (:svg :class "icon" :aria-hidden "true"
             (:use :href (format nil "~A#~A" (asset "icons.svg") name) ""))))
 
-(defun navigation (page)
-  (cl-ppcre:regex-replace (format nil "data-page=\"~A\"" page) *navigation* "aria-current=\"page\""))
-
-(defun sidebar (ds)
-  (let ((counts (dataset-counts ds)))
+(defun sidebar (page)
+  (let ((counts (engine::database-counts *db*)))
     (markup
      (:aside :id "sidebar"
-       (str (navigation "query"))
+       (:div :class "brand" (:img :src "/assets/mark.svg" :alt "" :width 27 :height 27)
+         (:span "CQLbase"))
+       (:nav :aria-label "Main"
+        (:a :href "/" :aria-current (when (eq page :query) "page")
+            (str (icon "square-terminal")) "Query")
+        (:a :href "/live" :aria-current (when (eq page :live) "page")
+            (str (icon "activity")) "Live Queries"))
        (:div :class "dataset"
-         (:div :class "section-title" "Dataset")
+         (:div :class "section-title" "Database")
          (:div :class "metric" (str (icon "users")) "Patients"
                (:strong (esc (total (engine::totals-patients counts)))))
          (:div :class "metric" (str (icon "activity")) "Observations"
                (:strong (esc (total (engine::totals-observations counts)))))
          (:div :class "metric" (str (icon "clipboard-list")) "Conditions"
-               (:strong (if (zerop (engine::totals-conditions counts))
-                            (htm (:span :title "Conditions not imported" "—"))
-                            (esc (total (engine::totals-conditions counts)))))))))))
+               (:strong (esc (total (engine::totals-conditions counts))))))))))
 
-(defun topbar (ds selection)
+(defun topbar (title)
   (markup
    (:header
-    (:h1 "Query")
+    (:h1 (esc title))
     (:div :class "top-actions"
-      (:span :class "synthetic" (str (icon "flask-conical")) "Synthetic data")
-      (:form :id "dataset-picker" :action "/" :method "get"
-        (:input :type "hidden" :name "example" :value selection)
-        (:label :class "picker" (str (icon "database"))
-          (:select :aria-label "Dataset" :name "dataset"
-            (dolist (item *datasets*)
-              (htm (:option :value (dataset-id item) :selected (eq item ds)
-                    (esc (dataset-title item)) " · "
-                    (esc (total (engine::totals-patients (dataset-counts item))))))))
-          (str (icon "chevron-down"))))
+      (:span :class "database-name" (str (icon "database"))
+        (:strong (esc (file-namestring (engine::native-path (string-right-trim "/" *path*)))))
+        (:span (if *store-p* (str "Durable store") (str "Read-only snapshot"))))
       (:button :id "guide-button" :title "Query guide" :aria-label "Query guide"
                (str (icon "book-open")) (:span "Guide"))))))
 
-(defun example-picker (ds selection)
+(defun example-picker (selection)
   (markup
    (:details :id "examples"
      (:summary "Examples" (str (icon "chevron-down")))
      (:div
-       (loop for (key title pic file clinical) in (if (population-p ds) *population-examples* *examples*)
-             for target = (if clinical (find-dataset "clinical") ds)
+       (loop for (key title pic source) in *examples*
              do (htm
-                 (:a :href (query-link target key) :data-example key :data-file file
+                 (:a :href (format nil "/?example=~A" key) :data-example key
                      :aria-current (when (equal key selection) "true")
                    (str (icon pic)) (esc title)
-                   (when (and clinical (not (eq target ds))) (htm (:small "Clinical cases")))
-                   (:template (esc (program-source (cdr (assoc key *templates* :test #'equal))))))))))))
+                   (:template (esc source)))))))))
 
-(defun editor (ds example source)
+(defun editor (example)
   (markup
    (:form :id "editor" :hx-post "/query" :hx-target "#results" :hx-swap "outerHTML settle:0ms"
           :hx-indicator "#editor" :hx-disabled-elt "#run" :method "post" :action "/query"
-     (:input :type "hidden" :name "dataset" :value (dataset-id ds))
      (:div :class "bar"
-      (str (example-picker ds (first example)))
-      (:div :class "filename" (str (icon "file-code-2")) (esc (fourth example)) ".cql")
+      (str (example-picker (first example)))
+      (:label :class "definition" "Definition"
+        (:input :name "definition" :id "definition" :required t :value "Result"))
       (:div :class "actions"
        (:button :type "button" :id "copy" :title "Copy CQL" :aria-label "Copy CQL"
                 (str (icon "copy")))
-       (:button :type "reset" :title "Reset example" :aria-label "Reset example"
-                (str (icon "rotate-ccw")))
+       (when *store-p*
+         (htm (:button :type "button" :id "save" :title "Save live query" :aria-label "Save live query"
+               (str (icon "activity")) (:span "Save live query"))))
+       (:label :class "picker"
+        (:select :aria-label "Output" :name "mode"
+         (:option :value "patients" "Patients")
+         (:option :value "summary" :selected (> (engine::totals-patients (engine::database-counts *db*)) 100000)
+                  "Summary"))
+        (str (icon "chevron-down")))
        (:button :type "submit" :id "run" :class "primary" :title "Run query (Ctrl or Cmd + Enter)"
           (str (icon "play")) (:span "Run query") (:kbd "⌘ ↵"))))
      (:div :class "code"
@@ -95,8 +89,7 @@
        (:pre :id "highlight" :aria-hidden "true" "")
        (:textarea :id "source" :name "source" :spellcheck "false"
                   :autocapitalize "off" :autocomplete "off" :wrap "off"
-                  :aria-label "CQL source" :maxlength "4096"
-                  (esc source)))
+                  :aria-label "CQL source" :maxlength "65536" (esc (fourth example))))
      (:div :class "editor-status"
          (:span "FHIR R4") (:span "Patient context")
          (:span :id "pending" :role "status" "")
@@ -108,24 +101,13 @@
     (:form :method "dialog" (:h2 "Query guide")
            (:button :aria-label "Close" (str (icon "x"))))
     (:section
-     (:p "This is a read-only sandbox. Use synthetic data only. The console keeps a small in-memory translation cache shared by visitors.")
-     (when (find-if #'population-p *datasets*)
-       (htm (:h3 "Population · 1,000,000")
-            (:p "Select Weight distribution to group patients by event count. Edit 90.0 to 91.0, or append >= 2 to count patients with repeated matches. Population queries use one Observation code. The other datasets support individual rows.")))
-     (:h3 "Try a query")
-     (:p "Choosing an example loads its CQL and clears the previous results. Click Run query to execute it.")
-     (:p "Change the code in Calcium test from " (:code "17861-6") " to "
-         (:code "14804-9") " and run it on Synthea. The number of matches changes from 129 to 11.")
-     (:p "Keep the first three lines and name the expression " (:code "Result") ". Use up to four definitions. Press Ctrl or ⌘ + Enter to run.")
-     (:h3 "Supported expressions")
-     (:p "Use " (:code "exists") " with an Observation or Condition code, "
-         (:code "not") ", " (:code "and") ", " (:code "or") ", " (:code "is null") " and "  (:code "Count([Observation])")
-         ". Count also accepts an Observation code and the clinical date and quantity filters. "
-         "Use " (:code "Count([Observation]) >= 2") " to select patients with repeated observations.")
-     (:h3 "Choose a dataset")
-     (:p "Synthea contains 1,000 synthetic patients. Five patients covers repeated and missing observations. Clinical cases includes diagnoses and 2026 measurements for 12 patients. A dash means the field is unavailable.")
-     (:h3 "Read the results")
-     (:p "Boolean queries start with matches. Select All patients to see false and null values. Counts include zero. Click a patient for the individual result. Plan shows the access paths and remaining filters for the table. ELM shows the translated library. The timer measures the SBCL query, excluding translation and rendering.")
+     (:p "Choose an example or paste a CQL library. Enter its definition name and press Ctrl or ⌘ + Enter.")
+     (:h3 "Output")
+     (:p "Patients shows a value per patient. Boolean queries start with matches only. Summary counts matching patients or groups them by Observation count.")
+     (:p "Plan shows the access paths. ELM shows the translated library. The timer excludes translation and rendering.")
+     (:h3 "Live Queries")
+     (:p "Save a scalar query on a durable store to track changes as new batches arrive. Query names are permanent within a store.")
+     (:p "This local console has no login. Use synthetic data only.")
      (:p (:a :href "/assets/licenses.txt" "Licenses"))))))
 
 (defun result-value (value)
@@ -134,38 +116,26 @@
      (when (eq value t) (htm (str (icon "check"))))
      (esc (display-value value)))))
 
-(defun field-text (person key)
-  (let ((v (gethash key person))) (if (equal v "") "—" v)))
-
-(defun short-id (id)
-  (if (> (length id) 18)
-      (format nil "~A…~A" (subseq id 0 8) (subseq id (- (length id) 4))) id))
-
-(defun person-view (ds plan id)
-  (let ((person (gethash id (dataset-people ds))))
-    (unless person (fail "Unknown patient."))
-    (let ((value (engine:execute-query (dataset-database ds) plan :patient id)))
-      (markup
-        (:form :method "dialog" (:h2 (esc (gethash "name" person)))
-               (:button :aria-label "Close" (str (icon "x"))))
-        (:section (:code "Patient/" (esc id))
-          (:dl
-           (:dt "Gender") (:dd (esc (field-text person "gender")))
-           (:dt "Birth date") (:dd (esc (field-text person "birthDate")))
-           (:dt "Observations") (:dd (esc (total (gethash "observations" person))))
-           (:dt "Conditions") (:dd (esc (if (plusp (engine::totals-conditions (dataset-counts ds)))
-                                          (total (gethash "conditions" person)) "—")))
-           (:dt "Result") (:dd (str (result-value value)))))))))
+(defun person-view (id)
+  (let* ((plan (engine:prepare-cql (source) (definition)))
+         (value (engine:execute-query *db* plan :patient id))
+         (record (when (engine::database-originals *db*)
+                   (engine:get-resource *db* (concatenate 'string "Patient/" id)))))
+    (markup
+      (:form :method "dialog" (:h2 "Patient/" (esc id))
+             (:button :aria-label "Close" (str (icon "x"))))
+      (:section
+        (:p "Result " (str (result-value value)))
+        (when record (htm (:pre (esc record))))))))
 
 (defparameter +page-size+ 12)
 
-(defun render-rows (result rows page)
+(defun render-rows (rows page)
   (let* ((n (length rows))
          (last (max 1 (ceiling n +page-size+)))
          (page (min last (max page 1)))
          (start (* (1- page) +page-size+))
-         (end (min n (+ start +page-size+)))
-         (people (dataset-people (answer-dataset result))))
+         (end (min n (+ start +page-size+))))
     (markup
      (:div :id "rows"
       (:div :class "scroll"
@@ -174,21 +144,15 @@
                        (:p "Try another code or change your filters.")))
             (htm
              (:table
-              (:thead (:tr (:th "Patient") (:th "Patient ID") (:th "Gender")
-                           (:th "Birth date") (:th :class "num" "Observations") (:th "Result")))
+              (:thead (:tr (:th "Patient ID") (:th "Observations") (:th "Result")))
               (:tbody
                (loop for (id . value) in (subseq rows start end)
-                     for person = (gethash id people)
                      do (htm
                          (:tr
                            (:td (:button :type "button" :class "patient" :name "patient" :value id
                                          :hx-post "/patient" :hx-target "#person-content"
-                                         :hx-include "#filters"
-                                  (esc (gethash "name" person))))
-                           (:td :class "mono" :title id (esc (short-id id)))
-                           (:td :class "gender" (esc (field-text person "gender")))
-                           (:td (esc (field-text person "birthDate")))
-                           (:td :class "num" (esc (total (gethash "observations" person))))
+                                         :hx-include "#filters" (esc id)))
+                           (:td (esc (total (engine::patient-total *db* id))))
                            (:td (str (result-value value)))))))))))
       (:footer
        (:span (fmt "~D–~D of ~:D" (if (zerop n) 0 (1+ start)) end n))
@@ -225,7 +189,8 @@
          (n (gethash "patients" plan))
          (matches (answer-matches result))
          (bins (answer-bins result))
-         (read (aref (gethash "reads" plan) 0)))
+         (reads (gethash "reads" plan))
+         (read (when (= 1 (length reads)) (aref reads 0))))
     (markup
      (:div :class "result-body population"
        (:form :id "filters" :hidden t (str (hidden-inputs result)))
@@ -236,14 +201,14 @@
          (:progress :max n :value matches :aria-label "Share of matching patients" "")
          (when bins
            (htm (:p (:strong (esc (total (answer-events result)))) " matching observations")))
-         (:p (when (gethash "code" read)
+         (:p (when (and read (gethash "code" read))
                (htm (esc (if (equal "http://loinc.org" (gethash "system" read))
                              "LOINC" (gethash "system" read)))
                     " " (esc (gethash "code" read)) " · "
                     (esc (total (gethash "postings" read))) " index entries before filtering"))
              (when (gethash "minimumEvents" plan)
                (htm " · ≥ " (esc (total (gethash "minimumEvents" plan))) " qualifying events per patient")))
-         (unless bins (htm (:p "Live count on a synthetic snapshot. Each matching patient counts once."))))
+         (unless bins (htm (:p "Each matching patient counts once."))))
        (when bins
          (htm (:section :class "bins"
                 (:h3 "Matching observations per patient")
@@ -281,7 +246,7 @@
           (str (hidden-inputs result))
           (:label :class "search" (str (icon "search"))
            (:input :type "search" :aria-label "Search patients" :name "search"
-                   :placeholder "Search by name or ID" :autocomplete "off" :maxlength "100"
+                   :placeholder "Search by patient ID" :autocomplete "off" :maxlength "100"
                    :hx-post "/rows" :hx-trigger "input changed delay:250ms, search"
                    :hx-include "#filters" :hx-target "#rows" :hx-swap "outerHTML settle:0ms"))
           (unless show-all
@@ -290,7 +255,7 @@
                        :hx-target "#rows" :hx-swap "outerHTML settle:0ms" :hx-include "#filters"
                (:option :value "matches" "Matches only") (:option :value "all" "All patients"))
               (str (icon "chevron-down"))))))
-        (str (render-rows result rows 1)))))))))
+        (str (render-rows rows 1)))))))))
 
 (defun render-error (reason)
   (markup (:section :id "results" :role "alert"
@@ -313,22 +278,34 @@
      (when live (htm (:script :src (asset "live.js") :defer t "")))
      (:script :src (asset "console.js") :defer t ""))))
 
-(defun render-page (ds example)
-  (let* ((key (first example))
-         (source (program-source (cdr (assoc key *templates* :test #'equal)))))
+(defun save-dialog ()
+  (markup
+   (:dialog :id "save-dialog"
+    (:form :method "dialog" (:h2 "Save live query")
+      (:button :aria-label "Close" (str (icon "x"))))
+    (:section
+     (:p "Track the selected definition for each patient. The name and query are saved permanently in this store.")
+     (:form :hx-post "/views" :hx-include "#editor" :hx-target "#save-error" :hx-disabled-elt "button"
+      (:input :name "name" :required t :maxlength "100" :placeholder "Query name" :aria-label "Query name")
+      (:button :class "primary" :type "submit" "Save"))
+     (:p :id "save-error" :role "alert" "")))))
+
+(defun render-page ()
+  (let ((example (or (assoc (ht:get-parameter "example") *examples* :test #'equal) (first *examples*))))
     (markup
      "<!DOCTYPE html>"
      (:html :lang "en"
       (str (page-head "Query"))
       (:body
-       (str (sidebar ds))
-       (str (topbar ds key))
+       (str (sidebar :query))
+       (str (topbar "Query"))
        (:div :class "workspace"
-         (:main (str (editor ds example source))
+         (:main (str (editor example))
                 (:section :id "results" :class "ready"
                   (:div (str (icon "square-terminal"))
                         (:h3 "Ready to run")
                         (:p "Run the query to see results, the plan and ELM.")))))
        (str (guide))
+       (when *store-p* (str (save-dialog)))
        (:dialog :id "person" (:div :id "person-content" ""))
        (:div :role "status" :id "toast" :hidden t ""))))))

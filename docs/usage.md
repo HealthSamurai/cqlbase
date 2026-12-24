@@ -1,6 +1,6 @@
 # Using CQLbase
 
-Run the commands below from the repository root. Use the [quickstart](../README.md#quickstart) to build the engine and import the five synthetic patients.
+Run the commands below from the repository root. Follow the [build instructions](../web/README.md#build) to compile the engine. Examples here use the five synthetic patients in `tests/data`.
 
 ## Native CQL in Common Lisp
 
@@ -10,7 +10,7 @@ The lexer and parser read a library, check aliases, definition types and referen
 
 ## Run CQLbase
 
-Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, install `sudo apt-get install sbcl cl-yason cl-alexandria cl-trivial-gray-streams` and run `./scripts/build`. The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Common Lisp [source adapters](#other-input-sources).
+Build on 64-bit little-endian Linux. On Ubuntu 24.04 x86-64, follow the [source build instructions](../web/README.md#build). The resulting `build/engine` runs the core commands directly, including JSON parsing, gzip decoding, external sorting, publication and CQL compilation. It uses the SBCL runtime and operating system file APIs. The `./cqlbase` Bash launcher forwards these commands and adds the optional Common Lisp [source adapters](#other-input-sources).
 
 With the [reference tools](testing.md) and gzip installed, run the integration and compiler comparison tests from the repository root. Tests use gzip to produce independent compressed inputs. The offline test runs the executable with no programs on its search path.
 
@@ -39,6 +39,18 @@ sed 's/17861-6/718-7/;s/InInitialPopulation/OtherPopulation/' examples/Cohort.cq
 ./cqlbase query study.db build/Other.json OtherPopulation
 # ["E"]
 ```
+
+### Local console and durable imports
+
+`./cqlbase ui study.db` opens the [local console](../web/README.md) for a snapshot. To persist live queries, initialize a new [durable directory](#durable-directories) from the original files. The directory must be absent. Both import paths accept NDJSON files, gzip NDJSON files and directories.
+
+```sh
+./cqlbase create study.store tests/data
+./cqlbase query study.store examples/Cohort.cql InInitialPopulation
+./cqlbase ui study.store
+```
+
+Use a store path with `inspect`, `query`, `explain` or `get`. The `verify` command works on full snapshot files. To add new resources and update registered views, run `./cqlbase insert study.store batch.ndjson`. Supply a single plain or gzip NDJSON file. The CLI holds the whole batch in memory, commits all inserts together and prints the number inserted. Duplicate IDs fail the batch. See [an end-to-end subscription example](../web/README.md#live-queries).
 
 ### Full resource snapshots
 
@@ -257,7 +269,7 @@ The catalog includes copies of the bound helper libraries and ValueSets. Recover
 
 ### Subscribe to CQL changes
 
-The embedded API supports pull-based subscriptions to persistent views. In [Live Change](../web/README.md#live-change), keep the default calcium query and move an Observation from C to B. The cohort size stays at two and the change log shows both membership changes. For a live subscription, continue the `views.store` example after removing D’s test.
+The embedded API supports pull-based subscriptions to persistent views. The [local console](../web/README.md#live-queries) uses the same API. For a live subscription, continue the `views.store` example after removing D’s test.
 
 ```lisp
 (cqlbase:with-live-database (live "views.store" :durable t)

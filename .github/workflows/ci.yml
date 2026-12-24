@@ -41,13 +41,8 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -r scripts/sources/requirements.txt
           CQLBASE_PYTHON="$PWD/.venv/bin/python" ./tests/sources/run
-      - name: Check playground and benchmark data
-        run: |
-          npm ci --prefix web --ignore-scripts --no-audit --no-fund
-          npm run build --prefix web
-          ./web/test-prepare
-          ./web/test-live-sessions
-          ./web/test-live-data
+      - name: Verify the console, benchmark site and packaged executable
+        run: ./scripts/package
 
   release:
     needs: test
@@ -60,10 +55,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and verify the Linux CLI
+      - name: Build and verify the Linux CLI and console
         run: |
           sudo apt-get update
-          sudo apt-get install -y sbcl cl-yason cl-alexandria cl-trivial-gray-streams
+          sudo apt-get install -y sbcl cl-yason cl-alexandria cl-trivial-gray-streams cl-hunchentoot cl-who cl-ppcre
           ./scripts/package
       - name: Publish experimental build
         env:

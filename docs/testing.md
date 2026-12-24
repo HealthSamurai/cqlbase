@@ -1,6 +1,6 @@
 # Testing CQLbase
 
-On Ubuntu 24.04, install [the engine prerequisites](../README.md#quickstart), JDK 21, Maven, Node.js 24, npm, gzip, jq and unzip. Run the same engine checks as CI from the repository root.
+On Ubuntu 24.04, install [the build prerequisites](../web/README.md#build), JDK 21, Maven, Node.js 24, npm, gzip, jq and unzip. Run the same engine checks as CI from the repository root.
 
 ```sh
 ./scripts/test-engine
@@ -9,7 +9,7 @@ node tests/clinical/check.cjs
 node tests/collections/check.cjs
 ```
 
-The first command includes the reference test below. CI also runs the [source adapter comparison](../scripts/sources/README.md#tests-and-comparison) and the [playground checks](../web/README.md#build).
+The first command includes the reference test below. CI also runs the [source adapter comparison](../scripts/sources/README.md#tests-and-comparison) and the [console and packaging checks](../web/README.md#build).
 
 ## Run the reference test
 

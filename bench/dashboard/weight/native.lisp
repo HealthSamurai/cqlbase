@@ -1,12 +1,12 @@
-;; Use the playground's actual histogram, including the zero bin.
+;; Use the console's actual histogram, including the zero bin.
 (require :asdf)
 (asdf:load-system :hunchentoot)
 (asdf:load-system :cl-ppcre)
 (load "src/load.lisp")
-(defpackage #:playground
+(defpackage #:cqlbase-console
   (:use #:cl)
   (:local-nicknames (#:ht #:hunchentoot) (#:engine #:cqlbase)))
-(in-package #:playground)
+(in-package #:cqlbase-console)
 (load "web/query.lisp")
 
 (defun clock-ns ()

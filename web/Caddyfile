@@ -39,6 +39,8 @@
 	route {
 		respond @oversize "Request too large" 413
 		handle_path /assets/* {
+			@pages path *.html *.json
+			header @pages Cache-Control "no-cache"
 			root * {$CQLBASE_ASSETS:/opt/cqlbase-demo/web/public}
 			file_server
 		}

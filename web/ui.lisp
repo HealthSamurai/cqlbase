@@ -16,7 +16,13 @@
    (:input :type "hidden" :name "dataset" :value (dataset-id (answer-dataset result)))
    (:textarea :hidden t :name "source" (esc (answer-source result)))))
 
-(defparameter *navigation* (uiop:read-file-string "web/navigation.html"))
+(defparameter *asset-version* (uiop:read-file-string "web/public/version.txt"))
+(defparameter *navigation*
+  (cl-ppcre:regex-replace-all "v=BUILD" (uiop:read-file-string "web/navigation.html")
+                             (concatenate 'string "v=" *asset-version*)))
+
+(defun asset (name)
+  (format nil "/assets/~A?v=~A" name *asset-version*))
 
 (defun navigation (page)
   (cl-ppcre:regex-replace (format nil "data-page=\"~A\"" page) *navigation* "aria-current=\"page\""))
@@ -299,13 +305,13 @@
      (:meta :name "htmx-config" :content "{\"allowEval\":false,\"allowScriptTags\":false,\"includeIndicatorStyles\":false,\"historyCacheSize\":0}")
      (:title (esc title) " · CQLbase")
      (:link :rel "icon" :href "/assets/mark.svg")
-     (:link :rel "stylesheet" :href "/assets/tokens.css")
-     (:link :rel "stylesheet" :href "/assets/console.css")
-     (:link :rel "stylesheet" :href "/assets/navigation.css")
-     (when live (htm (:link :rel "stylesheet" :href "/assets/live.css")))
+     (:link :rel "stylesheet" :href (asset "tokens.css"))
+     (:link :rel "stylesheet" :href (asset "console.css"))
+     (:link :rel "stylesheet" :href (asset "navigation.css"))
+     (when live (htm (:link :rel "stylesheet" :href (asset "live.css"))))
      (:script :src "/assets/htmx.min.js" :defer t "")
-     (when live (htm (:script :src "/assets/live.js" :defer t "")))
-     (:script :src "/assets/console.js" :defer t ""))))
+     (when live (htm (:script :src (asset "live.js") :defer t "")))
+     (:script :src (asset "console.js") :defer t ""))))
 
 (defun render-page (ds example)
   (let* ((key (first example))

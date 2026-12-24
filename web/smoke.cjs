@@ -22,6 +22,14 @@ async function checkNavigation(page, active) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
+async function checkDataset(page, values) {
+  const summary = page.locator('.dataset');
+  assert.ok(await summary.isVisible(), 'The current dataset is visible at this width');
+  assert.deepEqual(await summary.locator('.metric strong').allTextContents(), values);
+  assert.ok(await page.locator('#sidebar').evaluate(el =>
+    el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), 'Dataset totals fit without scrolling');
+}
+
 async function runExample(page) {
   await page.locator('.code.enhanced #source').waitFor();
   await page.locator('#results.ready').waitFor();
@@ -187,7 +195,7 @@ async function checkPopulation(page) {
   await page.waitForURL(/dataset=million/);
   await runExample(page);
   await page.locator('.figure strong').filter({hasText:/^620,260$/}).waitFor();
-  assert.match(await page.locator('.dataset').innerText(), /8,910,746/);
+  await checkDataset(page, ['1,000,000','8,910,746','—']);
   const requests = [];
   const track = request => requests.push(request.url());
   page.on('request', track);
@@ -345,8 +353,13 @@ async function main() {
     await control('Query guide').click();
     await expectText('#guide[open]', 'Supported expressions');
     await page.keyboard.press('Escape');
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize({width:960,height:844});
+    await checkDataset(page, ['12','14','8']);
     await page.goto('/');
+    await page.setViewportSize({width:320,height:844});
+    await page.reload();
+    await checkDataset(page, ['1,000','347,693','—']);
+    await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await checkNavigation(page, 'Query');
     await page.locator('#examples summary').click();
@@ -368,6 +381,7 @@ async function main() {
     await checkNavigation(page, 'Benchmarks');
     await page.getByRole('link', {name:'Query',exact:true}).click();
     await page.locator('#results.ready').waitFor();
+    await checkDataset(page, ['1,000','347,693','—']);
     assert.equal(await source.inputValue(), (await example('missing')).trim());
     await page.setViewportSize({width:1360,height:900});
     await checkBenchmarks(page);

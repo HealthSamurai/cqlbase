@@ -20,19 +20,27 @@ body { --sidebar: 216px; padding-left: var(--sidebar); }
   body { padding-left: 0; }
   #sidebar {
     position: static; width: 100%; flex: none; flex-direction: row; align-items: center;
-    height: 54px; gap: 14px; border-right: none; border-bottom: 1px solid var(--hs-border-secondary);
+    flex-wrap: wrap; column-gap: 14px; border-right: none; border-bottom: 1px solid var(--hs-border-secondary);
   }
-  .brand { min-height: 0; font-size: 16px; gap: 6px; padding: 0 6px; }
+  .brand { min-height: 53px; font-size: 16px; gap: 6px; padding: 0 6px; }
   .brand img { width: 23px; height: 23px; }
   #sidebar nav { display: flex; margin: 0; }
   #sidebar nav a { height: 36px; font-size: 13px; padding: 0 10px; gap: 7px; }
-  #sidebar .dataset { display: none; }
+  #sidebar .dataset {
+    flex-basis: 100%; display: flex; align-items: center; justify-content: space-between;
+    margin: 0; padding: 8px; border-top: 1px solid var(--hs-border-secondary);
+  }
+  .dataset .section-title { margin: 0; }
+  .dataset .metric { height: auto; gap: 6px; }
 }
 @media (max-width: 590px) {
-  #sidebar { gap: 4px; }
+  #sidebar { column-gap: 4px; }
   #sidebar nav { flex: 1; justify-content: space-evenly; gap: 0; }
   #sidebar nav svg, .brand span { display: none; }
   #sidebar nav a { padding: 0 7px; }
+  #sidebar .dataset { padding: 8px 4px; }
+  .dataset .metric { flex-direction: column; align-items: flex-start; gap: 1px; font-size: 11px; line-height: 16px; }
+  .dataset .metric strong { margin-left: 0; font-weight: 600; }
 }
 @media (max-width: 370px) {
   #sidebar nav a { font-size: 12px; padding: 0 5px; }

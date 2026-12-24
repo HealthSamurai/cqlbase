@@ -4,7 +4,7 @@ The [local console](http://127.0.0.1:8080/) runs on Linux. Follow the [build ins
 
 ## Try it
 
-Use **Query**, **Benchmarks** and **Live Change** to switch sections in the same tab. On narrow screens the navigation moves to the top. In **Query**, open **Examples** above the editor to pick a query. When you switch sections, the browser keeps your query and dataset in this tab’s session storage. Select **Query** to resume editing. A direct link still opens the shared example.
+Use **Query**, **Benchmarks** and **Live Change** to switch sections in the same tab. On narrow screens the navigation moves to the top. In **Query**, the dataset totals stay below the navigation at any width. Open **Examples** above the editor to pick a query. When you switch sections, the browser keeps your query and dataset in this tab’s session storage. Select **Query** to resume editing. A direct link still opens the shared example.
 
 Opening the console, choosing an example or following a benchmark link loads CQL into the editor. Choose **Run query** or press Ctrl/⌘ + Enter in the editor to execute it. Switching examples clears previous results and replaces unsaved edits. Examples on the same dataset switch locally. Examples that need diagnoses open the Clinical cases dataset.
 

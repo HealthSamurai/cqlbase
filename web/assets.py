@@ -15,12 +15,6 @@ assets = ("console.css", "console.js", "tokens.css", "mark.svg", "live.css", "li
 for path in assets:
     shutil.copyfile(path, public / path)
 (public / "benchmarks.json").write_text(json.dumps(bundle(), separators=(",", ":")) + "\n")
-# Query and static benchmark pages share a cache key for this build.
-version = hashlib.sha256(b"".join((public / path).read_bytes() for path in assets)).hexdigest()[:16]
-(public / "version.txt").write_text(version)
-navigation = Path("navigation.html").read_text().replace('data-page="benchmarks"', 'aria-current="page"')
-for name, html in [("benchmarks.html", Path("benchmarks.html").read_text()), ("clickhouse.html", comparison())]:
-    (public / name).write_text(html.replace("<!-- navigation -->", navigation).replace("?v=BUILD", "?v=" + version))
 shutil.copyfile(modules / "htmx.org/dist/htmx.min.js", public / "htmx.min.js")
 libraries = ["htmx.org", "lucide-static"]
 for name in ["inter", "jetbrains-mono"]:
@@ -48,3 +42,11 @@ with (public / "icons.svg").open("w") as out:
         body = svg.split("<svg", 1)[1].split(">", 1)[1].split("</svg>", 1)[0]
         out.write(f'<symbol id="{icon}" viewBox="0 0 24 24">{body}</symbol>\n')
     out.write("</svg>\n")
+
+# Query and static benchmark pages share a cache key for this build.
+version = hashlib.sha256(b"".join((public / path).read_bytes() for path in (*assets, "icons.svg"))).hexdigest()[:16]
+(public / "version.txt").write_text(version)
+navigation = Path("navigation.html").read_text().replace('data-page="benchmarks"', 'aria-current="page"')
+for name, html in [("benchmarks.html", Path("benchmarks.html").read_text()), ("clickhouse.html", comparison())]:
+    page = html.replace("icons.svg#", "icons.svg?v=BUILD#").replace("<!-- navigation -->", navigation)
+    (public / name).write_text(page.replace("?v=BUILD", "?v=" + version))

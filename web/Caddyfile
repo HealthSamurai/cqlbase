@@ -41,6 +41,7 @@
 		handle_path /assets/* {
 			@pages path *.html *.json
 			header @pages Cache-Control "no-cache"
+			header /icons.svg Cache-Control "public, max-age=86400"
 			root * {$CQLBASE_ASSETS:/opt/cqlbase-demo/web/public}
 			file_server
 		}

@@ -3,10 +3,6 @@
 (defmacro markup (&body body)
   `(with-html-output-to-string (out nil :indent nil) ,@body))
 
-(defun icon (name)
-  (markup (:svg :class "icon" :aria-hidden "true"
-            (:use :href (format nil "/assets/icons.svg#~A" name) ""))))
-
 (defun total (n) (format nil "~:D" n))
 (defun query-link (ds key)
   (format nil "/?dataset=~A&amp;example=~A" (dataset-id ds) key))
@@ -23,6 +19,10 @@
 
 (defun asset (name)
   (format nil "/assets/~A?v=~A" name *asset-version*))
+
+(defun icon (name)
+  (markup (:svg :class "icon" :aria-hidden "true"
+            (:use :href (format nil "~A#~A" (asset "icons.svg") name) ""))))
 
 (defun navigation (page)
   (cl-ppcre:regex-replace (format nil "data-page=\"~A\"" page) *navigation* "aria-current=\"page\""))
